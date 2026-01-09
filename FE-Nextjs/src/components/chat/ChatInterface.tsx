@@ -46,19 +46,24 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   isPreview = false
 }) => {
   const [currentModel, setCurrentModel] = useState(agent.model || 'GPT-4o');
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      role: 'agent',
-      content: `Hello! I'm ${agent.name}. How can I assist you with ${agent.description.toLowerCase()} today?`,
-      timestamp: new Date(),
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [expandedAttachments, setExpandedAttachments] = useState<Set<string>>(new Set());
   const hasProcessedInitial = useRef(false);
+
+  // Initialize welcome message on client side to avoid hydration mismatch with Dates
+  useEffect(() => {
+    if (messages.length === 0 && !initialMessage) {
+      setMessages([{
+        id: '1',
+        role: 'agent',
+        content: `Hello! I'm ${agent.name}. How can I assist you with ${agent.description.toLowerCase()} today?`,
+        timestamp: new Date(),
+      }]);
+    }
+  }, []); // Run once on mount
 
   useEffect(() => {
     if (initialMessage && !hasProcessedInitial.current) {
