@@ -1,0 +1,91 @@
+// Theme Variables
+// Colors from design system
+:root {
+  // Primary Colors
+  --color-primary: #0079E9;
+  --color-primary-light: #BFDDF9;
+  --color-primary-lighter: #E8F4FF;
+  
+  // Background Colors
+  --color-bg-primary: #FFFFFF;
+  --color-bg-secondary: #F7FAFC;
+  --color-bg-tertiary: #EDF2F7;
+  --color-bg-dark: #16192C;
+  --color-bg-darker: #17171B;
+  --color-bg-darkest: #000000;
+  --color-bg-accent: #F7936F;
+  
+  // Surface Colors
+  --color-surface-primary: #FFFFFF;
+  --color-surface-secondary: #F7FAFC;
+  --color-surface-dark: #1A202C;
+  --color-surface-darker: #27272E;
+  
+  // Gray Scale
+  --color-gray-50: #F7FAFC;
+  --color-gray-100: #EDF2F7;
+  --color-gray-200: #E2E8F0;
+  --color-gray-300: #CBD5E0;
+  --color-gray-400: #A0AEC0;
+  --color-gray-500: #718096;
+  --color-gray-600: #4A5568;
+  --color-gray-700: #2D3748;
+  --color-gray-800: #1A202C;
+  --color-gray-900: #171923;
+  
+  // Accent Colors
+  --color-accent-purple: #7A7A9D;
+  --color-accent-purple-dark: #505780;
+  --color-accent-orange: #F2994A;
+  --color-accent-neutral: #FAFAFA;
+  
+  // Gradients
+  --gradient-primary: radial-gradient(158.81% 162.37% at 100% 10.67%, #0085FF 0%, #003465 100%);
+  
+  // Spacing
+  --spacing-xs: 0.25rem;    // 4px
+  --spacing-sm: 0.5rem;     // 8px
+  --spacing-md: 1rem;       // 16px
+  --spacing-lg: 1.5rem;     // 24px
+  --spacing-xl: 2rem;       // 32px
+  --spacing-2xl: 3rem;      // 48px
+  --spacing-3xl: 4rem;      // 64px
+  
+  // Border Radius
+  --radius-sm: 0.25rem;     // 4px
+  --radius-md: 0.5rem;      // 8px
+  --radius-lg: 0.75rem;     // 12px
+  --radius-xl: 1rem;        // 16px
+  
+  // Shadows
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  
+  // Typography
+  --font-size-xs: 0.75rem;     // 12px
+  --font-size-sm: 0.875rem;    // 14px
+  --font-size-base: 1rem;      // 16px
+  --font-size-lg: 1.125rem;    // 18px
+  --font-size-xl: 1.25rem;     // 20px
+  --font-size-2xl: 1.5rem;     // 24px
+  --font-size-3xl: 1.875rem;   // 30px
+  --font-size-4xl: 2.25rem;    // 36px
+  
+  // Font Weights
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  
+  // Line Heights
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.75;
+  
+  // Transitions
+  --transition-fast: 150ms ease-in-out;
+  --transition-normal: 300ms ease-in-out;
+  --transition-slow: 500ms ease-in-out;
+}

@@ -1,0 +1,83 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Dashboard } from '@/components/dashboard/Dashboard';
+import { useSelector, useDispatch } from 'react-redux';
+import { RootState } from '@/store';
+import { setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
+import { addAgent } from '@/store/slices/agentSlice';
+import { ManageWorkspacesDialog } from '@/components/workspace/ManageWorkspacesDialog';
+import { toast } from 'sonner';
+import { useRouter } from 'next/navigation';
+import type { Agent } from '@/types/api';
+
+export default function DashboardPage() {
+    const { workspaces, currentWorkspace } = useSelector((state: RootState) => state.workspace);
+    const agents = useSelector((state: RootState) => state.agent.agents);
+    const dispatch = useDispatch();
+    const router = useRouter();
+    const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
+
+    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
+        const newWorkspace: any = {
+            id: Math.random().toString(36).substr(2, 9),
+            name: workspaceData.name,
+            icon: workspaceData.icon,
+            color: workspaceData.color,
+            agentCount: 0,
+        };
+        dispatch(addWorkspace(newWorkspace));
+        dispatch(setCurrentWorkspace(newWorkspace));
+        toast.success("Workspace created");
+    };
+
+    const handleEditWorkspace = (workspaceId: string, data: { name: string; color: string }) => {
+        dispatch(updateWorkspace({ id: workspaceId, data }));
+        toast.success("Workspace updated!");
+    };
+
+    const handleDeleteWorkspace = (workspaceId: string) => {
+        dispatch(removeWorkspace(workspaceId));
+        toast.success("Workspace deleted!");
+    };
+
+    const handleAgentCreated = (agentData: Partial<Agent>) => {
+        const newAgent: Agent = {
+            id: Math.random().toString(36).substr(2, 9),
+            name: agentData.name || 'New Agent',
+            description: agentData.description || 'A new AI agent',
+            model: agentData.model || 'GPT-4o',
+            status: 'idle',
+            tasksCompleted: 0,
+            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${agentData.name}`,
+            role: agentData.role || 'General',
+            lastActive: 'Never'
+        };
+        dispatch(addAgent(newAgent));
+        toast.success("Agent created successfully!");
+    };
+
+    return (
+        <>
+            <ManageWorkspacesDialog
+                isOpen={isManageWorkspacesOpen}
+                onClose={() => setIsManageWorkspacesOpen(false)}
+                workspaces={workspaces}
+                currentWorkspace={currentWorkspace || workspaces[0]}
+                onCreateWorkspace={handleCreateWorkspace}
+                onEditWorkspace={handleEditWorkspace}
+                onDeleteWorkspace={handleDeleteWorkspace}
+            />
+
+            <Dashboard
+                agents={agents as any[]}
+                onSelectAgent={(agent) => router.push(`/agent/${agent.id}`)}
+                onCreateAgent={handleAgentCreated}
+                workspaces={workspaces}
+                currentWorkspace={currentWorkspace || workspaces[0]}
+                onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
+                onOpenManageWorkspaces={() => setIsManageWorkspacesOpen(true)}
+            />
+        </>
+    );
+}

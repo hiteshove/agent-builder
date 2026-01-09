@@ -1,0 +1,32 @@
+import { ReactNode } from 'react';
+import { cn } from '../../lib/utils';
+import styles from './{{pascalCase name}}.module.scss';
+
+{{#if hasProps}}
+export interface {{pascalCase name}}Props {
+  children?: ReactNode;
+  className?: string;
+  // Add your props here
+}
+{{/if}}
+
+export function {{pascalCase name}}({{#if hasProps}}{ 
+  children,
+  className,
+  ...props 
+}: {{pascalCase name}}Props{{/if}}) {
+  return (
+    <div 
+      className={cn(styles.{{camelCase name}}, className)}
+      {{#if hasProps}}
+      {...props}
+      {{/if}}
+    >
+      {{#if hasProps}}
+      {children}
+      {{else}}
+      <p>{{description}}</p>
+      {{/if}}
+    </div>
+  );
+}

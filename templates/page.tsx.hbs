@@ -1,0 +1,45 @@
+{{#if isProtected}}
+'use client';
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAppSelector } from '../../store/hooks';
+{{/if}}
+import styles from './page.module.scss';
+
+export default function {{pascalCase name}}Page() {
+  {{#if isProtected}}
+  const router = useRouter();
+  const auth = useAppSelector((state) => (state as any).auth);
+
+  useEffect(() => {
+    if (!auth?.isAuthenticated) {
+      router.push('/login');
+    }
+  }, [auth?.isAuthenticated, router]);
+
+  if (!auth?.isAuthenticated) {
+    return (
+      <div className={styles.loading}>
+        <p>Checking authentication...</p>
+      </div>
+    );
+  }
+  {{/if}}
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.container}>
+        <header className={styles.header}>
+          <h1 className={styles.title}>{{title}}</h1>
+          <p className={styles.description}>{{description}}</p>
+        </header>
+        
+        <main className={styles.main}>
+          <p>Welcome to the {{title}} page!</p>
+          {/* Add your page content here */}
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,120 @@
+@use 'variables';
+@use 'mixins';
+
+// Global styles using :global() for CSS Modules compatibility
+:global(*) {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+:global(html),
+:global(body) {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100%;
+  background-color: var(--color-bg-primary-light);
+  color: var(--color-gray-900);
+  line-height: var(--line-height-normal);
+  font-size: var(--font-size-base);
+}
+
+:global(#__next) {
+  height: 100%;
+}
+
+// Dark theme overrides using :global()
+:global([data-theme="dark"]) {
+  --color-bg-primary: var(--color-bg-dark);
+  --color-bg-secondary: var(--color-bg-darker);
+  --color-surface-primary: var(--color-surface-dark);
+  --color-surface-secondary: var(--color-surface-darker);
+}
+
+// Typography
+:global(h1), :global(h2), :global(h3), :global(h4), :global(h5), :global(h6) {
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  margin-bottom: var(--spacing-sm);
+}
+
+:global(h1) { font-size: var(--font-size-4xl); }
+:global(h2) { font-size: var(--font-size-3xl); }
+:global(h3) { font-size: var(--font-size-2xl); }
+:global(h4) { font-size: var(--font-size-xl); }
+:global(h5) { font-size: var(--font-size-lg); }
+:global(h6) { font-size: var(--font-size-base); }
+
+:global(p) {
+  margin-bottom: var(--spacing-md);
+  line-height: var(--line-height-relaxed);
+}
+
+:global(a) {
+  color: var(--color-primary);
+  text-decoration: none;
+  transition: var(--transition-fast);
+  
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// Form elements
+:global(button) {
+  font-family: inherit;
+}
+
+:global(input), :global(textarea), :global(select) {
+  font-family: inherit;
+}
+
+// Utility classes
+:global(.sr-only) {
+  @include mixins.visually-hidden;
+}
+
+:global(.container) {
+  @include mixins.container;
+}
+
+:global(.container-sm) {
+  @include mixins.container-sm;
+}
+
+// Line clamp utilities
+:global(.line-clamp-1) {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+:global(.line-clamp-2) {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+:global(.line-clamp-3) {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+// Responsive text utilities
+:global(.text-responsive) {
+  font-size: clamp(0.875rem, 2.5vw, 1.25rem);
+}
+
+:global(.text-responsive-lg) {
+  font-size: clamp(1.125rem, 3vw, 1.875rem);
+}

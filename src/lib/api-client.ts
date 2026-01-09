@@ -1,0 +1,263 @@
+/**
+ * API Client
+ * Main API service with all endpoint methods using REST-style methods
+ */
+
+import { get, post, patch, del } from "./api-request";
+import { setAuthToken } from "./cookie-utils";
+import {
+  clearCache as clearApiCache,
+  clearPendingRequests as clearPendingApiRequests,
+  clearAllCache,
+} from "./api-cache";
+import type {
+  ApiResponse,
+  LoginRequest,
+  RegisterRequest,
+  AuthResponse,
+  OAuthResponse,
+  User,
+  Workspace,
+  CreateWorkspaceRequest,
+  KnowledgeBaseFile,
+  KnowledgeBaseUploadResponse,
+  KnowledgeBaseDeleteResponse,
+  Agent,
+} from "@/types/api";
+
+// ============================================================================
+// API Client
+// ============================================================================
+
+export const api = {
+  // ==========================================================================
+  // Authentication Endpoints
+  // ==========================================================================
+
+  /**
+   * Login with email and password
+   */
+  login: async (
+    credentials: LoginRequest
+  ): Promise<ApiResponse<AuthResponse>> => {
+    const response = await post<AuthResponse>("/auth/login", credentials);
+
+    if (response.data?.access_token) {
+      setAuthToken(response.data.access_token);
+    }
+
+    return response;
+  },
+
+  /**
+   * Register a new user
+   */
+  register: async (
+    userData: RegisterRequest
+  ): Promise<ApiResponse<AuthResponse>> => {
+    const nameParts = userData.name.split(' ');
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ') || firstName; // Fallback if no last name
+
+    const response = await post<AuthResponse>("/auth/signup", {
+      ...userData,
+      firstName,
+      lastName,
+    });
+
+    if (response.data?.access_token) {
+      setAuthToken(response.data.access_token);
+    }
+
+    return response;
+  },
+
+  /**
+   * Verify OAuth authorization code
+   */
+  verifyOAuthCode: async (
+    code: string
+  ): Promise<ApiResponse<OAuthResponse>> => {
+    const response = await post<OAuthResponse>("/auth/oauth/verify", { code });
+
+    if (response.data?.access_token) {
+      setAuthToken(response.data.access_token);
+    }
+
+    return response;
+  },
+
+  /**
+   * Get current authenticated user
+   */
+  getAboutMe: async (): Promise<ApiResponse<User>> => {
+    return get<User>("/auth/me");
+  },
+
+  /**
+   * Logout current user
+   */
+  logout: (): void => {
+    setAuthToken(null);
+    clearAllCache();
+  },
+
+  // ==========================================================================
+  // Workspace Endpoints
+  // ==========================================================================
+
+  /**
+   * Get all workspaces for current user
+   */
+  getWorkspaces: async (): Promise<ApiResponse<Workspace[]>> => {
+    return get<Workspace[]>("/workspaces");
+  },
+
+  /**
+   * Get a specific workspace by ID
+   */
+  getWorkspaceById: async (
+    workspaceId: string
+  ): Promise<ApiResponse<Workspace>> => {
+    return get<Workspace>(`/workspaces/${workspaceId}`);
+  },
+
+  /**
+   * Create a new workspace
+   */
+  createWorkspace: async (
+    workspaceData: CreateWorkspaceRequest
+  ): Promise<ApiResponse<Workspace>> => {
+    return post<Workspace>("/workspaces", workspaceData);
+  },
+
+  /**
+   * Update a workspace
+   */
+  updateWorkspace: async (
+    workspaceId: string,
+    workspaceData: Partial<CreateWorkspaceRequest>
+  ): Promise<ApiResponse<Workspace>> => {
+    return patch<Workspace>(`/workspaces/${workspaceId}`, workspaceData);
+  },
+
+  /**
+   * Delete a workspace
+   */
+  deleteWorkspace: async (
+    workspaceId: string
+  ): Promise<ApiResponse<void>> => {
+    return del<void>(`/workspaces/${workspaceId}`);
+  },
+
+  // ==========================================================================
+  // Knowledge Base Endpoints
+  // ==========================================================================
+
+  /**
+   * Fetch all knowledge base files for a workspace
+   */
+  getKnowledgeBaseFiles: async (
+    workspaceId: string
+  ): Promise<ApiResponse<KnowledgeBaseFile[]>> => {
+    return get<KnowledgeBaseFile[]>(`/knowledge-base/files/${workspaceId}`, {
+      skipCache: true,
+    });
+  },
+
+  /**
+   * Upload one or more knowledge base files for a workspace
+   */
+  uploadKnowledgeBaseFiles: async (
+    workspaceId: string,
+    files: File[]
+  ): Promise<ApiResponse<KnowledgeBaseUploadResponse>> => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append("files", file));
+
+    return post<KnowledgeBaseUploadResponse>(
+      `/knowledge-base/upload/${workspaceId}`,
+      formData,
+      {
+        skipCache: true,
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    );
+  },
+
+  /**
+   * Delete a knowledge base file by ID
+   */
+  deleteKnowledgeBaseFile: async (
+    fileId: string
+  ): Promise<ApiResponse<KnowledgeBaseDeleteResponse>> => {
+    return del<KnowledgeBaseDeleteResponse>(`/knowledge-base/file/${fileId}`, {
+      skipCache: true,
+    });
+  },
+
+  // ==========================================================================
+  // Agent Endpoints
+  // ==========================================================================
+
+  /**
+   * Get all agents
+   */
+  getAgents: async (workspaceId?: string): Promise<ApiResponse<Agent[]>> => {
+    const url = workspaceId ? `/agents?workspaceId=${workspaceId}` : '/agents';
+    return get<Agent[]>(url);
+  },
+
+  /**
+   * Get a specific agent by ID
+   */
+  getAgentById: async (agentId: string): Promise<ApiResponse<Agent>> => {
+    return get<Agent>(`/agents/${agentId}`);
+  },
+
+  /**
+   * Create a new agent
+   */
+  createAgent: async (agentData: Partial<Agent>): Promise<ApiResponse<Agent>> => {
+    return post<Agent>("/agents", agentData);
+  },
+
+  /**
+   * Update an agent
+   */
+  updateAgent: async (agentId: string, agentData: Partial<Agent>): Promise<ApiResponse<Agent>> => {
+    return patch<Agent>(`/agents/${agentId}`, agentData);
+  },
+
+  /**
+   * Delete an agent
+   */
+  deleteAgent: async (agentId: string): Promise<ApiResponse<void>> => {
+    return del<void>(`/agents/${agentId}`);
+  },
+
+  // ==========================================================================
+  // Cache Management Utilities
+  // ==========================================================================
+
+  /**
+   * Clear all cached responses
+   */
+  clearCache: (): void => {
+    clearApiCache();
+  },
+
+  /**
+   * Clear all pending requests
+   */
+  clearPendingRequests: (): void => {
+    clearPendingApiRequests();
+  },
+};
+
+// Export for backward compatibility
+export { setAuthToken, getAuthToken } from "./cookie-utils";
+export { axiosInstance as default } from "./axios-instance";
+export type { ApiResponse } from "@/types/api";
