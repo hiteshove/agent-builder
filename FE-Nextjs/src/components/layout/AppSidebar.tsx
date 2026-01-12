@@ -324,7 +324,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             )}
           >
             {(() => {
-              const WorkspaceIcon = iconMap[currentWorkspace.icon];
+              const WorkspaceIcon = iconMap[currentWorkspace?.icon ?? 'folder'];
               return (
                 <>
                   <div
@@ -332,11 +332,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       "rounded-full flex items-center justify-center shrink-0",
                       isExpanded ? "w-10 h-10" : "w-6 h-6"
                     )}
-                    style={{ backgroundColor: `${currentWorkspace.color}30` }}
+                    style={{ backgroundColor: `${currentWorkspace?.color}30` }}
                   >
                     <WorkspaceIcon
                       className={isExpanded ? "w-5 h-5" : "w-3.5 h-3.5"}
-                      style={{ color: currentWorkspace.color }}
+                      style={{ color: currentWorkspace?.color }}
                     />
                   </div>
                   {isExpanded && (
@@ -346,10 +346,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       className="ml-3 overflow-hidden flex-1"
                     >
                       <p className="text-xs font-semibold text-white truncate leading-none mb-1">
-                        {currentWorkspace.name}
+                        {currentWorkspace?.name}
                       </p>
                       <p className="text-[10px] text-zinc-500 font-medium leading-none">
-                        {currentWorkspace.agentCount} {currentWorkspace.agentCount === 1 ? 'agent' : 'agents'}
+                        {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
                       </p>
                     </motion.div>
                   )}

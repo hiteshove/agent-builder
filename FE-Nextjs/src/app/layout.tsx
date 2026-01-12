@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/Toast";
 import { AuthInitializer } from "@/components/auth/AuthInitializer";
 import { NextAuthProvider } from "@/components/NextAuthProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -51,6 +52,7 @@ export default function RootLayout({
             </NextAuthProvider>
           </ToastProvider>
         </ErrorBoundary>
+        <Toaster position="top-center" richColors closeButton />
       </body>
     </html>
   );

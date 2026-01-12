@@ -38,10 +38,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
 
     try {
       if (isLogin) {
-        const result = await signIn('credentials', {
+        const result = await api.login({
           email,
           password,
-          redirect: false,
         });
 
         if (result?.error) {

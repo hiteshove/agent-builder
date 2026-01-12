@@ -55,14 +55,9 @@ export const api = {
   register: async (
     userData: RegisterRequest
   ): Promise<ApiResponse<AuthResponse>> => {
-    const nameParts = userData.name.split(' ');
-    const firstName = nameParts[0];
-    const lastName = nameParts.slice(1).join(' ') || firstName; // Fallback if no last name
-
-    const response = await post<AuthResponse>("/auth/signup", {
+    const response = await post<AuthResponse>("/auth/register", {
       ...userData,
-      firstName,
-      lastName,
+      provider: "LOCAL"
     });
 
     if (response.data?.access_token) {

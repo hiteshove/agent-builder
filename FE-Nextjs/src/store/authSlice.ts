@@ -61,6 +61,7 @@ const authSlice = createSlice({
     
     setWorkspaces: (state, action: PayloadAction<Workspace[]>) => {
       state.workspaces = action.payload;
+      console.log(action.payload);
       // No longer persisting to session storage
 
       // Ensure current workspace stays in sync with available list
