@@ -1,12 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import { FileText, MoreVertical, Upload, Trash2, Download, Edit3, X, Loader2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import { cn } from '@/lib/utils';
-import { toast } from 'sonner';
-import { api } from '@/lib/api-client';
-import { MockApi } from '@/app/api/mock';
-import { useSelector } from 'react-redux';
-import { RootState } from '@/store';
+import React, { useState, useEffect } from "react";
+import {
+  FileText,
+  MoreVertical,
+  Upload,
+  Trash2,
+  Download,
+  Edit3,
+  X,
+  Loader2,
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { api } from "@/lib/api-client";
+import { MockApi } from "@/app/api/mock";
+import { useSelector } from "react-redux";
+import { RootState } from "@/store";
 
 interface KnowledgeDocument {
   id: string;
@@ -24,42 +33,39 @@ export const KnowledgeBase: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
 
-  const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
+  const currentWorkspace = useSelector(
+    (state: RootState) => state.workspace.currentWorkspace
+  );
 
   // Fetch documents from API
   useEffect(() => {
     const fetchDocuments = async () => {
       // Default to a mock workspace ID if none exists, just to show data
-      const workspaceId = currentWorkspace?.id || 'default-mock-workspace';
+      const workspaceId = currentWorkspace.id;
 
       try {
         setIsLoading(true);
         // Try API first
         const response = await api.getKnowledgeBaseFiles(workspaceId);
         if (response.data) {
-          const mappedDocs: KnowledgeDocument[] = response.data.map((file: any) => ({
-            id: file.id || file._id,
-            name: file.name || file.filename,
-            size: formatFileSize(file.size || 0),
-            type: file.type || file.name?.split('.').pop() || 'file',
-            uploadedAt: file.uploadedAt || file.createdAt || new Date().toISOString().split('T')[0],
-          }));
+          const mappedDocs: KnowledgeDocument[] = response.data.map(
+            (file: any) => ({
+              id: file.id || file._id,
+              name: file.name || file.filename,
+              size: formatFileSize(file.size || 0),
+              type: file.type || file.name?.split(".").pop() || "file",
+              uploadedAt:
+                file.uploadedAt ||
+                file.createdAt ||
+                new Date().toISOString().split("T")[0],
+            })
+          );
           setDocuments(mappedDocs);
         } else {
           throw new Error("No data");
         }
       } catch (e) {
         console.warn("API failed, falling back to mock", e);
-        // Fallback to Mock
-        const mockDocs = await MockApi.getKnowledgeBaseFiles(workspaceId);
-        const mappedMockDocs: KnowledgeDocument[] = mockDocs.map((file: any) => ({
-          id: file.id,
-          name: file.name,
-          size: formatFileSize(file.size),
-          type: file.type,
-          uploadedAt: file.uploadedAt
-        }));
-        setDocuments(mappedMockDocs);
       } finally {
         setIsLoading(false);
       }
@@ -70,13 +76,13 @@ export const KnowledgeBase: React.FC = () => {
   const handleDelete = async (id: string, name: string) => {
     try {
       await api.deleteKnowledgeBaseFile(id);
-      setDocuments(prev => prev.filter(doc => doc.id !== id));
+      setDocuments((prev) => prev.filter((doc) => doc.id !== id));
       setOpenMenuId(null);
       toast.success(`"${name}" deleted`);
     } catch (e) {
       console.warn("API delete failed, using mock", e);
       await MockApi.deleteKnowledgeBaseFile(id);
-      setDocuments(prev => prev.filter(doc => doc.id !== id));
+      setDocuments((prev) => prev.filter((doc) => doc.id !== id));
       setOpenMenuId(null);
       toast.success(`"${name}" deleted (Mock)`);
     }
@@ -114,7 +120,7 @@ export const KnowledgeBase: React.FC = () => {
 
   const handleFiles = async (files: FileList) => {
     // If no workspace, just use a dummy one for mock purposes
-    const workspaceId = currentWorkspace?.id || 'default-mock-workspace';
+    const workspaceId = currentWorkspace?.id || "default-mock-workspace";
 
     try {
       setIsUploading(true);
@@ -123,7 +129,10 @@ export const KnowledgeBase: React.FC = () => {
       // Try API upload
       // Note: This might fail if backend isn't ready, so we catch and use mock
       try {
-        const response = await api.uploadKnowledgeBaseFiles(workspaceId, fileArray);
+        const response = await api.uploadKnowledgeBaseFiles(
+          workspaceId,
+          fileArray
+        );
         if (response.data) {
           // ... handle success ...
           throw new Error("Trigger mock for now if API not ready"); // Optional force mock
@@ -133,20 +142,22 @@ export const KnowledgeBase: React.FC = () => {
         // Mock Upload
         const newDocs: KnowledgeDocument[] = [];
         for (const file of fileArray) {
-          const mockFile = await MockApi.uploadKnowledgeBaseFile(workspaceId, file);
+          const mockFile = await MockApi.uploadKnowledgeBaseFile(
+            workspaceId,
+            file
+          );
           newDocs.push({
             id: mockFile.id,
             name: mockFile.name,
             size: formatFileSize(mockFile.size),
             type: mockFile.type,
-            uploadedAt: mockFile.uploadedAt
+            uploadedAt: mockFile.uploadedAt,
           });
         }
-        setDocuments(prev => [...newDocs, ...prev]);
+        setDocuments((prev) => [...newDocs, ...prev]);
         setIsUploadDialogOpen(false);
         toast.success(`${newDocs.length} file(s) uploaded (Mock)`);
       }
-
     } catch (e) {
       console.error("Failed to upload files", e);
       toast.error("Failed to upload files");
@@ -156,10 +167,11 @@ export const KnowledgeBase: React.FC = () => {
   };
 
   const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return bytes + ' bytes';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + 'kb';
-    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + 'mb';
-    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + 'gb';
+    if (bytes < 1024) return bytes + " bytes";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + "kb";
+    if (bytes < 1024 * 1024 * 1024)
+      return (bytes / (1024 * 1024)).toFixed(1) + "mb";
+    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + "gb";
   };
 
   if (isLoading) {
@@ -175,9 +187,13 @@ export const KnowledgeBase: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between px-8 py-6 border-b border-[var(--border-primary)]">
         <div>
-          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">Knowledge base</h1>
+          <h1 className="text-2xl font-semibold text-[var(--text-primary)]">
+            Knowledge base
+          </h1>
           {currentWorkspace && (
-            <p className="text-sm text-[var(--text-muted)] mt-1">Workspace: {currentWorkspace.name}</p>
+            <p className="text-sm text-[var(--text-muted)] mt-1">
+              Workspace: {currentWorkspace.name}
+            </p>
           )}
         </div>
         <motion.button
@@ -198,9 +214,12 @@ export const KnowledgeBase: React.FC = () => {
               <div className="w-16 h-16 rounded-2xl bg-[var(--bg-card)] shadow-sm border border-[var(--border-primary)] flex items-center justify-center mb-4">
                 <FileText className="w-8 h-8 text-[var(--text-muted)]" />
               </div>
-              <h3 className="text-lg font-medium text-[var(--text-primary)] mb-2">No documents yet</h3>
+              <h3 className="text-lg font-medium text-[var(--text-primary)] mb-2">
+                No documents yet
+              </h3>
               <p className="text-sm text-[var(--text-muted)] mb-6 max-w-sm">
-                Upload documents to build your knowledge base and enhance your AI agents' capabilities.
+                Upload documents to build your knowledge base and enhance your
+                AI agents' capabilities.
               </p>
               <button
                 onClick={() => setIsUploadDialogOpen(true)}
@@ -240,7 +259,9 @@ export const KnowledgeBase: React.FC = () => {
                       {/* Actions Menu */}
                       <div className="relative">
                         <button
-                          onClick={() => setOpenMenuId(openMenuId === doc.id ? null : doc.id)}
+                          onClick={() =>
+                            setOpenMenuId(openMenuId === doc.id ? null : doc.id)
+                          }
                           className="w-8 h-8 rounded-lg hover:bg-[var(--bg-tertiary)] flex items-center justify-center transition-colors opacity-0 group-hover:opacity-100"
                         >
                           <MoreVertical className="w-4 h-4 text-[var(--text-muted)]" />
@@ -260,7 +281,11 @@ export const KnowledgeBase: React.FC = () => {
                                 initial={{ opacity: 0, scale: 0.95, y: -10 }}
                                 animate={{ opacity: 1, scale: 1, y: 0 }}
                                 exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                                transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                                transition={{
+                                  type: "spring",
+                                  stiffness: 300,
+                                  damping: 30,
+                                }}
                                 className="absolute right-0 top-10 z-50 w-48 bg-white rounded-xl shadow-xl border border-black/10 overflow-hidden"
                               >
                                 <button
@@ -324,7 +349,9 @@ export const KnowledgeBase: React.FC = () => {
               <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-5 border-b border-black/5">
-                  <h2 className="text-xl font-semibold text-zinc-900">Upload documents</h2>
+                  <h2 className="text-xl font-semibold text-zinc-900">
+                    Upload documents
+                  </h2>
                   <button
                     onClick={() => setIsUploadDialogOpen(false)}
                     className="w-8 h-8 rounded-lg hover:bg-zinc-100 flex items-center justify-center transition-colors"
@@ -351,7 +378,9 @@ export const KnowledgeBase: React.FC = () => {
                     <input
                       type="file"
                       multiple
-                      onChange={(e) => e.target.files && handleFiles(e.target.files)}
+                      onChange={(e) =>
+                        e.target.files && handleFiles(e.target.files)
+                      }
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       disabled={isUploading}
                     />
@@ -365,7 +394,11 @@ export const KnowledgeBase: React.FC = () => {
                     </div>
 
                     <h3 className="text-base font-medium text-zinc-900 mb-2">
-                      {isUploading ? 'Uploading...' : dragActive ? 'Drop files here' : 'Choose files or drag & drop'}
+                      {isUploading
+                        ? "Uploading..."
+                        : dragActive
+                        ? "Drop files here"
+                        : "Choose files or drag & drop"}
                     </h3>
                     <p className="text-sm text-zinc-500 mb-4">
                       Supports PDF, DOCX, TXT, and more
