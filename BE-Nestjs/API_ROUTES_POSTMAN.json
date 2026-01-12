@@ -1,0 +1,906 @@
+{
+	"info": {
+		"name": "Agent Builder API",
+		"description": "Complete API collection for Agent Builder NestJS application",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:3000",
+			"type": "string"
+		},
+		{
+			"key": "token",
+			"value": "",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Register",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"user@example.com\",\n  \"name\": \"John Doe\",\n  \"password\": \"StrongPass123!\",\n  \"provider\": \"LOCAL\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/register",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "register"]
+						}
+					}
+				},
+				{
+					"name": "Login",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"StrongPass123!\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/login",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "login"]
+						}
+					}
+				},
+				{
+					"name": "Get Profile",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/auth/profile",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "profile"]
+						}
+					}
+				},
+				{
+					"name": "Get Me",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/auth/me",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "me"]
+						}
+					}
+				},
+				{
+					"name": "Get Azure AD Login URL",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/auth/oauth/azure-ad-url",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "oauth", "azure-ad-url"]
+						}
+					}
+				},
+				{
+					"name": "Verify OAuth Code",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"code\": \"oauth_authorization_code_here\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/oauth/verify",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "oauth", "verify"]
+						}
+					}
+				},
+				{
+					"name": "Refresh Token",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"refresh_token\": \"your_refresh_token_here\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/auth/oauth/refresh",
+							"host": ["{{baseUrl}}"],
+							"path": ["auth", "oauth", "refresh"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "Create User",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"newuser@example.com\",\n  \"name\": \"New User\",\n  \"password\": \"StrongPass123!\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["users"]
+						}
+					}
+				},
+				{
+					"name": "Get All Users",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users",
+							"host": ["{{baseUrl}}"],
+							"path": ["users"]
+						}
+					}
+				},
+				{
+					"name": "Get Current User (Me)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/me",
+							"host": ["{{baseUrl}}"],
+							"path": ["users", "me"]
+						}
+					}
+				},
+				{
+					"name": "Get User by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "user-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Update User",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Name\",\n  \"email\": \"updated@example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "user-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Delete User",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/users/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["users", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "user-id-here"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Workspaces",
+			"item": [
+				{
+					"name": "Create Workspace",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"My Workspace\",\n  \"description\": \"Workspace description\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/workspaces",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces"]
+						}
+					}
+				},
+				{
+					"name": "Get All Workspaces",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/workspaces",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces"]
+						}
+					}
+				},
+				{
+					"name": "Get Workspace by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Update Workspace",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Workspace Name\",\n  \"description\": \"Updated description\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Delete Workspace",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Add Member to Workspace",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"userId\": \"user-id-to-add\",\n  \"role\": \"MEMBER\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id/members",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id", "members"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Workspace Members",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id/members",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id", "members"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Update Member Role",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"role\": \"ADMIN\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id/members/:userId",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id", "members", ":userId"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								},
+								{
+									"key": "userId",
+									"value": "user-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Remove Member from Workspace",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/workspaces/:id/members/:userId",
+							"host": ["{{baseUrl}}"],
+							"path": ["workspaces", ":id", "members", ":userId"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "workspace-id-here"
+								},
+								{
+									"key": "userId",
+									"value": "user-id-here"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Agents",
+			"item": [
+				{
+					"name": "Create Agent",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"My Agent\",\n  \"description\": \"Agent description\",\n  \"workspaceId\": \"workspace-id-here\",\n  \"prompt\": \"You are a helpful assistant that answers questions about the knowledge base.\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/agents",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents"]
+						}
+					}
+				},
+				{
+					"name": "Get All Agents",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/agents?workspaceId=workspace-id&isActive=true",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents"],
+							"query": [
+								{
+									"key": "workspaceId",
+									"value": "workspace-id",
+									"disabled": true
+								},
+								{
+									"key": "isActive",
+									"value": "true",
+									"disabled": true
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Agents by Workspace",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/agents/workspace/:workspaceId",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents", "workspace", ":workspaceId"],
+							"variable": [
+								{
+									"key": "workspaceId",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Agent by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/agents/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "agent-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Update Agent",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Updated Agent Name\",\n  \"description\": \"Updated description\",\n  \"prompt\": \"Updated prompt\",\n  \"isActive\": true\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/agents/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "agent-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Delete Agent",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/agents/:id",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "agent-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Execute Agent",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"input\": \"What is the main topic of the knowledge base?\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/agents/:id/execute",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents", ":id", "execute"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "agent-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Agent Executions",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/agents/:id/executions?status=completed",
+							"host": ["{{baseUrl}}"],
+							"path": ["agents", ":id", "executions"],
+							"query": [
+								{
+									"key": "status",
+									"value": "completed",
+									"disabled": true
+								}
+							],
+							"variable": [
+								{
+									"key": "id",
+									"value": "agent-id-here"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Knowledge Base",
+			"item": [
+				{
+					"name": "Upload Files",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "files",
+									"type": "file",
+									"src": []
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/knowledge-base/upload/:workspaceId",
+							"host": ["{{baseUrl}}"],
+							"path": ["knowledge-base", "upload", ":workspaceId"],
+							"variable": [
+								{
+									"key": "workspaceId",
+									"value": "workspace-id-here"
+								}
+							]
+						},
+						"description": "Upload single or multiple files (max 5 files at once). Use form-data with key 'files'."
+					}
+				},
+				{
+					"name": "Delete File",
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/knowledge-base/file/:fileId",
+							"host": ["{{baseUrl}}"],
+							"path": ["knowledge-base", "file", ":fileId"],
+							"variable": [
+								{
+									"key": "fileId",
+									"value": "file-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get Files by Workspace",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/knowledge-base/files/:workspaceId",
+							"host": ["{{baseUrl}}"],
+							"path": ["knowledge-base", "files", ":workspaceId"],
+							"variable": [
+								{
+									"key": "workspaceId",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get File by ID",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/knowledge-base/file/:fileId",
+							"host": ["{{baseUrl}}"],
+							"path": ["knowledge-base", "file", ":fileId"],
+							"variable": [
+								{
+									"key": "fileId",
+									"value": "file-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Get File Count",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/knowledge-base/count/:workspaceId",
+							"host": ["{{baseUrl}}"],
+							"path": ["knowledge-base", "count", ":workspaceId"],
+							"variable": [
+								{
+									"key": "workspaceId",
+									"value": "workspace-id-here"
+								}
+							]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "App",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/",
+							"host": ["{{baseUrl}}"],
+							"path": [""]
+						}
+					}
+				}
+			]
+		}
+	]
+}
+

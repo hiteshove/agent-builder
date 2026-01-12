@@ -1,0 +1,219 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Provider {
+  LOCAL
+  GOOGLE
+  GITHUB
+  FACEBOOK
+  MICROSOFT
+}
+
+model User {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  name         String      
+  passwordHash String?
+  provider     Provider    @default(LOCAL)
+  providerId   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  workspaces   UserWorkspace[]
+  uploadedFiles KnowledgeBaseFile[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       UserWorkspace[]
+  agents      Agent[]
+  files       KnowledgeBaseFile[]
+
+  @@map("workspaces")
+}
+
+model UserWorkspace {
+  id          String    @id @default(uuid())
+  userId      String
+  workspaceId String
+  role        String    @default("member") // member, admin, owner
+  joinedAt    DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@map("user_workspaces")
+}
+
+model Agent {
+  id            String         @id @default(uuid())
+  name          String
+  description   String?
+  workspaceId   String
+  // MVP Simple fields
+  processPrompt String?        // The AI prompt for the agent
+  triggerType   String?        // MANUAL, WEBHOOK, SCHEDULE
+  triggerConfig String?        // JSON config for trigger
+  actionType    String?        // RESPONSE, EMAIL, SLACK, etc
+  actionConfig  String?        // JSON config for action
+  aiModel       String?        // gpt-3.5-turbo, gpt-4, etc
+  // Complex workflow (for future)
+  workflowConfig Json?         // Store workflow configuration
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase[]
+  nodes         WorkflowNode[]
+  connectors    AgentConnector[]
+  executions    WorkflowExecution[]
+  connections   WorkflowConnection[]
+
+  @@map("agents")
+}
+
+model KnowledgeBase {
+  id           String   @id @default(uuid())
+  agentId      String
+  originalName String
+  storedName   String
+  fileType     String
+  uploadedAt   DateTime @default(now())
+  agent        Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("knowledge-base")
+}
+
+model KnowledgeBaseFile {
+  id            String   @id @default(uuid())
+  filename      String
+  storedFilename String
+  filePath      String
+  fileSize      Int
+  mimeType      String
+  workspaceId   String
+  uploadedBy    String
+  uploadedAt    DateTime @default(now())
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
+  @@map("knowledge_base_files")
+}
+
+// Workflow Node Types
+enum NodeType {
+  TRIGGER
+  ACTION
+  CONDITION
+  LOOP
+  PARALLEL
+  DELAY
+  WEBHOOK
+  LLM
+}
+
+// Connector Types
+enum ConnectorType {
+  SLACK
+  DATABASE
+  WEBHOOK
+  EMAIL
+  FILE
+  API
+  GOOGLE_SHEETS
+  NOTION
+  TRELLO
+}
+
+model WorkflowNode {
+  id          String   @id @default(uuid())
+  agentId     String
+  nodeId      String   @unique // Unique identifier within the workflow
+  type        NodeType
+  name        String
+  description String?
+  position    Json     // x, y coordinates
+  config      Json     // Node-specific configuration
+  conditions  Json?    // Conditional logic
+  order       Int      // Execution order
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  agent       Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  fromConnections WorkflowConnection[] @relation("FromNode")
+  toConnections   WorkflowConnection[] @relation("ToNode")
+
+  @@unique([agentId, nodeId])
+  @@map("workflow_nodes")
+}
+
+model WorkflowConnection {
+  id           String       @id @default(uuid())
+  agentId      String
+  fromNodeId   String
+  toNodeId     String
+  condition    Json?        // Connection condition
+  createdAt    DateTime     @default(now())
+  agent        Agent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  fromNode     WorkflowNode @relation("FromNode", fields: [fromNodeId], references: [nodeId])
+  toNode       WorkflowNode @relation("ToNode", fields: [toNodeId], references: [nodeId])
+
+  @@unique([agentId, fromNodeId, toNodeId])
+  @@map("workflow_connections")
+}
+
+model AgentConnector {
+  id            String        @id @default(uuid())
+  agentId       String
+  type          ConnectorType
+  name          String
+  // MVP Simple fields (alternative to complex config Json)
+  apiKey        String?
+  webhookUrl    String?
+  emailAddress  String?
+  databaseUrl   String?
+  // Complex config (for future)
+  config        Json?         // Connector-specific configuration (API keys, endpoints, etc.)
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  agent         Agent         @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("agent_connectors")
+}
+
+model WorkflowExecution {
+  id           String   @id @default(uuid())
+  agentId      String
+  status       String   // running, completed, failed, cancelled
+  // MVP Simple fields
+  inputData    String?  // Simple text input
+  outputData   String?  // Simple text output
+  errorMessage String?  // Error message if failed
+  // Complex workflow data (for future)
+  input        Json?    // Input data
+  output       Json?    // Output data
+  logs         Json?    // Execution logs
+  startedAt    DateTime @default(now())
+  completedAt  DateTime?
+  agent        Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("workflow_executions")
+}
