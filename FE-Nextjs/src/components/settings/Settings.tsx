@@ -16,7 +16,8 @@ import {
   Sun,
   Monitor,
   Check,
-  ChevronLeft
+  ChevronLeft,
+  Plug
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,7 @@ import { RootState } from '@/store';
 import { setTheme, toggleCompactMode } from '@/store/slices/themeSlice';
 import type { ThemeMode } from '@/config/themes';
 import { themeMetadata } from '@/config/themes';
+import ConnectionsSettings from './ConnectionsSettings';
 
 interface SettingsProps {
   user: any;
@@ -34,7 +36,7 @@ interface SettingsProps {
   onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
 }
 
-type SettingsSection = 'profile' | 'appearance' | 'ai' | 'security' | 'billing';
+type SettingsSection = 'profile' | 'appearance' | 'ai' | 'security' | 'billing' | 'connectors';
 
 export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onUpdateProfile }) => {
   const dispatch = useDispatch();
@@ -84,6 +86,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'ai', label: 'AI configuration', icon: Cpu },
+    { id: 'connectors', label: 'Connectors', icon: Plug },
     { id: 'security', label: 'Security', icon: ShieldCheck },
     { id: 'billing', label: 'Billing', icon: CreditCard },
   ];
@@ -414,6 +417,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
             </div>
           </div>
         );
+
+      case 'connectors':
+        return <ConnectionsSettings />;
 
       default:
         return null;
