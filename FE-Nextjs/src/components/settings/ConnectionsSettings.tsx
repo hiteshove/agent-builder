@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { RootState } from '@/store';
@@ -70,18 +70,20 @@ export default function ConnectionsSettings() {
     const { connectors } = useSelector((state: RootState) => state.connector);
     const [isBrowseOpen, setIsBrowseOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const processingRef = useRef(false);
 
     // Handle OAuth redirection success
     useEffect(() => {
         const connector = searchParams.get('connector');
         const status = searchParams.get('status');
 
-        if (connector === 'github' && status === 'success') {
+        if (connector === 'github' && status === 'success' && !processingRef.current) {
+            processingRef.current = true;
             const githubConnector = connectors.find(c => c.id === 'github');
             if (githubConnector) {
                 dispatch(setConnectorStatus({ id: 'github', isConnected: true }));
-                // Clear the URL parameters
-                router.replace('/settings');
+                // Clear the URL parameters but keep the tab
+                router.replace('/settings?tab=connectors');
             }
         }
     }, [searchParams, connectors, dispatch, router]);
