@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { RootState } from '@/store';
 import {
     addConnector,
@@ -64,9 +65,26 @@ const IconMap: Record<string, React.ComponentType<any>> = {
 
 export default function ConnectionsSettings() {
     const dispatch = useDispatch();
+    const router = useRouter();
+    const searchParams = useSearchParams();
     const { connectors } = useSelector((state: RootState) => state.connector);
     const [isBrowseOpen, setIsBrowseOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+
+    // Handle OAuth redirection success
+    useEffect(() => {
+        const connector = searchParams.get('connector');
+        const status = searchParams.get('status');
+
+        if (connector === 'github' && status === 'success') {
+            const githubConnector = connectors.find(c => c.id === 'github');
+            if (githubConnector) {
+                dispatch(setConnectorStatus({ id: 'github', isConnected: true }));
+                // Clear the URL parameters
+                router.replace('/settings');
+            }
+        }
+    }, [searchParams, connectors, dispatch, router]);
 
     const handleAddConnector = (connectorDef: ConnectorDefinition) => {
         const newConnector: Connector = {
@@ -92,13 +110,18 @@ export default function ConnectionsSettings() {
     };
 
     const handleConnect = (id: string) => {
-        // Simulate OAuth flow
+        if (id === 'github') {
+            // Initiate GitHub OAuth flow
+            window.location.href = '/api/connectors/github';
+            return;
+        }
+        // Simulate OAuth flow for other connectors
         dispatch(setConnectorStatus({ id, isConnected: true }));
     };
 
     const getIcon = (iconName: string) => {
         const IconComponent = IconMap[iconName] || LinkIcon;
-        return <IconComponent className="w-6 h-6" color="var(--text-primary)" />;
+        return <IconComponent className="w-6 h-6 text-[var(--text-primary)]" />;
     };
 
     // Filter available connectors: Exclude those already added by the user
@@ -143,15 +166,14 @@ export default function ConnectionsSettings() {
 
                             <div className="flex items-center gap-4">
                                 {connector.isConnected ? (
-                                    <span className="text-sm text-[var(--accent-primary)] font-medium bg-[var(--accent-primary)]/10 px-3 py-1 rounded-full">
+                                    <span className="text-sm text-[var(--accent-primary)] font-medium bg-[var(--accent-primary)]/10 px-3 py-1 rounded-full border border-[var(--accent-primary)]/20">
                                         Connected
                                     </span>
                                 ) : (
                                      <Button 
-                                        variant="ghost" 
                                         size="sm" 
                                         onClick={() => handleConnect(connector.id)}
-                                        className="text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                                        className="text-sm font-semibold bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:opacity-90 rounded-xl px-4 h-9 shadow-md transition-all border-none"
                                     >
                                         Connect
                                     </Button>

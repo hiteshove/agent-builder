@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   User,
   Palette,
@@ -19,13 +19,12 @@ import {
   ChevronLeft,
   Plug
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'next/navigation';
 import { RootState } from '@/store';
 import { setTheme, toggleCompactMode } from '@/store/slices/themeSlice';
-import type { ThemeMode } from '@/config/themes';
 import { themeMetadata } from '@/config/themes';
 import ConnectionsSettings from './ConnectionsSettings';
 
@@ -40,9 +39,19 @@ type SettingsSection = 'profile' | 'appearance' | 'ai' | 'security' | 'billing' 
 
 export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onUpdateProfile }) => {
   const dispatch = useDispatch();
+  const searchParams = useSearchParams();
   const { mode: currentTheme, isCompact } = useSelector((state: RootState) => state.theme);
 
   const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
+
+  // Set active section from query params if available
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['profile', 'appearance', 'ai', 'security', 'billing', 'connectors'].includes(tab)) {
+      setActiveSection(tab as SettingsSection);
+    }
+  }, [searchParams]);
+
   const [isThemeDark, setIsThemeDark] = useState(false);
 
   // Profile state - initialized from Redux profile (which was initialized from session + localStorage)
