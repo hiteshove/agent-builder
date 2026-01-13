@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/store';
 import { initializeTheme } from '@/store/slices/themeSlice';
+import { initializeAI } from '@/store/slices/aiSlice';
 import { applyTheme, applyCompactMode } from '@/config/themes';
 
 interface ThemeProviderProps {
@@ -17,6 +18,7 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   // Initialize theme from localStorage on mount
   useEffect(() => {
     dispatch(initializeTheme());
+    dispatch(initializeAI());
   }, [dispatch]);
 
   // Apply theme whenever mode changes

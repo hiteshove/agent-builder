@@ -25,6 +25,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'next/navigation';
 import { RootState } from '@/store';
 import { setTheme, toggleCompactMode } from '@/store/slices/themeSlice';
+import { setDefaultModel, setTemperature } from '@/store/slices/aiSlice';
 import { themeMetadata } from '@/config/themes';
 import ConnectionsSettings from './ConnectionsSettings';
 
@@ -41,6 +42,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
   const dispatch = useDispatch();
   const searchParams = useSearchParams();
   const { mode: currentTheme, isCompact } = useSelector((state: RootState) => state.theme);
+  const { defaultModel, temperature } = useSelector((state: RootState) => state.ai);
 
   const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
 
@@ -51,8 +53,6 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
       setActiveSection(tab as SettingsSection);
     }
   }, [searchParams]);
-
-  const [isThemeDark, setIsThemeDark] = useState(false);
 
   // Profile state - initialized from Redux profile (which was initialized from session + localStorage)
   const [displayName, setDisplayName] = useState(user?.displayName || '');
@@ -296,9 +296,10 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                   ].map((model) => (
                     <button
                       key={model.id}
+                      onClick={() => dispatch(setDefaultModel(model.id))}
                       className={cn(
                         "flex items-center gap-4 p-4 rounded-[24px] border transition-all text-left",
-                        model.id === 'gpt4' ? "border-[var(--accent-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--border-focus)] shadow-sm" : "border-[var(--border-primary)] hover:border-[var(--border-secondary)] bg-[var(--bg-tertiary)]/50"
+                        model.id === defaultModel ? "border-[var(--accent-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--border-focus)] shadow-sm" : "border-[var(--border-primary)] hover:border-[var(--border-secondary)] bg-[var(--bg-tertiary)]/50"
                       )}
                     >
                       <div className="w-10 h-10 rounded-xl bg-[var(--bg-tertiary)] flex items-center justify-center shrink-0">
@@ -311,7 +312,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                         </div>
                         <p className="text-xs text-[var(--text-muted)]">{model.desc}</p>
                       </div>
-                      {model.id === 'gpt4' && <Check className="w-5 h-5 text-[var(--accent-primary)]" />}
+                      {model.id === defaultModel && <Check className="w-5 h-5 text-[var(--accent-primary)]" />}
                     </button>
                   ))}
                 </div>
@@ -320,11 +321,18 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
               <div className="space-y-4 pt-4">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-semibold text-[var(--text-primary)]">Intelligence temperature</label>
-                  <span className="text-sm font-medium text-[var(--text-muted)]">0.7</span>
+                  <span className="text-sm font-medium text-[var(--text-muted)]">{temperature}</span>
                 </div>
-                <div className="relative h-2 w-full bg-[var(--bg-tertiary)] rounded-full">
-                  <div className="absolute left-0 top-0 h-full w-[70%] bg-[var(--accent-primary)] rounded-full" />
-                  <div className="absolute left-[70%] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[var(--bg-card)] border-2 border-[var(--accent-primary)] shadow-md cursor-pointer" />
+                <div className="relative h-6 flex items-center">
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.1"
+                    value={temperature}
+                    onChange={(e) => dispatch(setTemperature(parseFloat(e.target.value)))}
+                    className="w-full h-2 bg-[var(--bg-tertiary)] rounded-full appearance-none cursor-pointer accent-[var(--accent-primary)]"
+                  />
                 </div>
                 <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-bold uppercase tracking-widest">
                   <span>Focused</span>
