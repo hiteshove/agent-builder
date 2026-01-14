@@ -1,6 +1,9 @@
-import { useState, useCallback, useEffect } from 'react';
-import { ReactFlow, Background, Controls, applyNodeChanges, applyEdgeChanges, addEdge, Node, Edge, NodeChange, EdgeChange, Connection, MarkerType } from '@xyflow/react';
+'use client';
+
+import { useState, useCallback, useEffect, type ReactNode } from 'react';
+import { ReactFlow, Background, Controls, applyNodeChanges, applyEdgeChanges, addEdge, Node, Edge, NodeChange, EdgeChange, Connection } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { Zap, GitBranch, PlayCircle, Flag } from 'lucide-react';
 
 // Predefined node labels for realism
 const triggers = ['New Lead', 'Form Submitted', 'Schedule Trigger', 'Webhook Received', 'Email Received'];
@@ -9,6 +12,20 @@ const logic = ['Condition', 'Filter Data', 'Split Path', 'Merge'];
 
 const getRandomElement = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
 
+const getLabelWithIcon = (text: string, category: 'trigger' | 'action' | 'logic' | 'end'): ReactNode => {
+  const Icon =
+    category === 'trigger' ? Zap :
+    category === 'logic' ? GitBranch :
+    category === 'action' ? PlayCircle :
+    Flag;
+  return (
+    <div className="flex items-center gap-2 text-[13px]">
+      <Icon className="w-4 h-4 text-slate-600" />
+      <span className="font-medium">{text}</span>
+    </div>
+  );
+};
+
 const generateRandomFlow = () => {
   const nodes: Node[] = [];
   const edges: Edge[] = [];
@@ -16,10 +33,11 @@ const generateRandomFlow = () => {
 
   // 1. Start Node (Trigger)
   const startNodeId = `n${nodeId++}`;
+  const startLabel = getRandomElement(triggers);
   nodes.push({
     id: startNodeId,
     position: { x: 50, y: 200 },
-    data: { label: getRandomElement(triggers) },
+    data: { label: getLabelWithIcon(startLabel, 'trigger') },
     type: 'input',
     style: { background: '#ecfdf5', border: '1px solid #10b981', fontWeight: 'bold' }
   });
@@ -40,7 +58,7 @@ const generateRandomFlow = () => {
       nodes.push({
         id,
         position: { x: 250 * (layer + 1) + 50, y: 100 * i + 150 + (Math.random() * 50) },
-        data: { label },
+        data: { label: getLabelWithIcon(label, isLogic ? 'logic' : 'action') },
         style: isLogic 
           ? { background: '#fffbeb', border: '1px solid #f59e0b' }
           : { background: '#fff', border: '1px solid #e2e8f0' }
@@ -82,7 +100,7 @@ const generateRandomFlow = () => {
   nodes.push({
     id: endNodeId,
     position: { x: 250 * (numLayers + 1) + 50, y: 200 },
-    data: { label: 'End Flow' },
+    data: { label: getLabelWithIcon('End Flow', 'end') },
     type: 'output',
     style: { background: '#f1f5f9', border: '1px solid #64748b', width: 100 }
   });
