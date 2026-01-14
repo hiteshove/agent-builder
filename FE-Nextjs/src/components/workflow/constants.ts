@@ -12,14 +12,14 @@ export const toneOfVoiceOptions = [
 ];
 
 export const dataSourceOptions = [
-    { id: 'google-drive', name: 'Google Drive', icon: '📁', connected: true },
-    { id: 'notion', name: 'Notion Workspace', icon: '📝', connected: false },
-    { id: 'github', name: 'GitHub Repositories', icon: '🐙', connected: true },
-    { id: 'confluence', name: 'Confluence Docs', icon: '📘', connected: false },
-    { id: 'sharepoint', name: 'SharePoint Files', icon: '📂', connected: false },
-    { id: 'dropbox', name: 'Dropbox Storage', icon: '📦', connected: false },
-    { id: 's3', name: 'AWS S3 Bucket', icon: '☁️', connected: false },
-    { id: 'local', name: 'Local Files', icon: '💾', connected: true },
+    { id: 'local', name: 'Knowledge Base', icon: 'database', connected: true },
+    { id: 'google-drive', name: 'Google Drive', icon: 'hard-drive', connected: true },
+    { id: 'github', name: 'GitHub Repositories', icon: 'github', connected: true },
+    { id: 'notion', name: 'Notion Workspace', icon: 'file-text', connected: false },
+    { id: 'confluence', name: 'Confluence Docs', icon: 'book-open', connected: false },
+    { id: 'sharepoint', name: 'SharePoint Files', icon: 'folder', connected: false },
+    { id: 'dropbox', name: 'Dropbox Storage', icon: 'box', connected: false },
+    { id: 's3', name: 'AWS S3 Bucket', icon: 'cloud', connected: false },
 ];
 
 export const localKnowledgeBaseFiles = [
