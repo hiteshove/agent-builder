@@ -1,34 +1,35 @@
 import React, { useState } from 'react';
-import { motion } from 'motion/react';
 import {
   Lock,
   Mail,
-  Github,
   Chrome,
   ArrowRight,
   Command,
-  ChevronLeft,
+  MessageSquare,
+  Mic,
+  Bot,
   Sparkles
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import styles from './AuthPage.module.css';
+import { motion } from 'motion/react';
 
 interface AuthPageProps {
-  onLogin?: (user: any) => void;
+  onLogin?: (user: unknown) => void;
 }
 
-export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
+export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!email || !password) {
       toast.error("Please fill in all fields");
       return;
@@ -74,8 +75,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
         }
         router.push('/chat');
       }
-    } catch (err: any) {
-      toast.error(err.message || "Authentication failed");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Authentication failed";
+      toast.error(message);
       console.error("Auth error:", err);
     } finally {
       setIsLoading(false);
@@ -85,176 +87,155 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
   const handleOAuth = async (provider: 'github' | 'google') => {
     try {
       await signIn(provider, { callbackUrl: '/chat' });
-    } catch (err: any) {
+    } catch (_err: unknown) {
       toast.error(`Failed to sign in with ${provider}`);
     }
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-[#FCFCFC] relative overflow-hidden font-sans">
-      {/* Aurora Background */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-        <motion.div
-          animate={{
-            rotate: [0, 360],
-          }}
-          transition={{ duration: 60, repeat: Infinity, ease: "linear" }}
-          className="absolute inset-[-50%] opacity-[0.05] bg-[conic-gradient(from_0deg,red,orange,yellow,green,blue,indigo,violet,red)] blur-[120px]"
-        />
-        <motion.div
-          animate={{
-            x: ['-20%', '20%', '-20%'],
-            opacity: [0.08, 0.12, 0.08],
-          }}
-          transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-[-10%] left-0 w-[120%] h-[60%] bg-gradient-to-r from-transparent via-emerald-300/30 to-transparent blur-[100px]"
-        />
-        <motion.div
-          animate={{
-            x: ['20%', '-20%', '20%'],
-            opacity: [0.06, 0.1, 0.06],
-          }}
-          transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute bottom-[-10%] left-0 w-[120%] h-[60%] bg-gradient-to-r from-transparent via-indigo-300/20 to-transparent blur-[120px]"
-        />
+    <div className={styles.enhanceLoginFormDesign}>
+      {/* Left Section */}
+      <div className={styles.leftminimalsection}>
+        <div className={styles.container11}>
+          <div className={styles.container12} />
+          <div className={styles.container13} />
+          <div className={styles.container15} />
+        </div>
+        
+        <div className={styles.container16}>
+          <div className={styles.logoWrapper}>
+             <Command size={48} className="text-slate-900" strokeWidth={1.5} />
+          </div>
+          <div className={styles.heading1}>
+             <div className={styles.welcomeTo}>Welcome to</div>
+             <div className={styles.aiPoweredAgents}>AI-Powered Agents</div>
+          </div>
+          <div className={styles.container18} />
+          
+          <div className={styles.paragraph9}>
+            Experience intelligent call analysis with our modern platform
+            designed to elevate agent performance.
+          </div>
+
+          <div className={styles.orbitSection}>
+             {/* Orbit Circle */}
+             <div className={styles.orbitCircle} />
+             <div className={styles.orbitDot} />
+             
+             {/* Center Element */}
+             <div className={styles.agentsGroup}>
+               <div className={styles.agentsText}>Agents</div>
+             </div>
+
+             {/* Floating Badges */}
+             <div className={`${styles.badge} ${styles.badgeChat}`}>
+               <MessageSquare size={20} className="text-white" color='#C27AFF' />
+               <span className={styles.voice}>Chat</span>
+             </div>
+
+             <div className={`${styles.badge} ${styles.badgeVoice}`}>
+               <Mic size={20} className="text-white" color='#3B82F6' />
+               <span className={styles.voice}>Voice</span>
+             </div>
+
+             <div className={`${styles.badge} ${styles.badgeAgentic}`}>
+               <Bot size={20} className="text-white" color='#FB64B6' />
+               <span className={styles.voice}>Agentic</span>
+             </div>
+          </div>
+        </div>
       </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-[420px] p-8 z-10"
-      >
-        {/* Branding */}
-        <div className="flex flex-col items-center mb-10">
-          <motion.div
-            whileHover={{ scale: 1.05 }}
-            className="w-14 h-14 bg-white rounded-[20px] shadow-[0_8px_30px_rgba(0,0,0,0.04)] border border-black/[0.03] flex items-center justify-center mb-6"
-          >
-            <Command className="w-7 h-7 text-black" />
-          </motion.div>
-          <h1 className="text-[32px] font-semibold tracking-tight text-zinc-900 mb-2">
-            {isLogin ? "Welcome back" : "Create account"}
-          </h1>
-          <p className="text-zinc-400 text-center font-medium">
-            {isLogin
-              ? "Sign in to continue to Intelegencia"
-              : "Join the future of specialized AI agents"}
-          </p>
-        </div>
-
-        {/* Auth Card */}
-        <div className="bg-white/70 backdrop-blur-2xl rounded-[32px] border border-black/[0.05] p-8 shadow-[0_20px_50px_rgba(0,0,0,0.04)] relative">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-2">
-              <label className="text-[13px] font-bold text-zinc-500 uppercase tracking-widest px-1">Email address</label>
-              <div className="relative group">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 group-focus-within:text-black transition-colors">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#F9F9FB] border border-black/[0.03] focus:border-black/10 focus:ring-4 focus:ring-black/[0.02] outline-none rounded-2xl py-4 pl-11 pr-4 text-[15px] font-medium transition-all"
-                  placeholder="name@company.com"
-                  required
-                />
-              </div>
+      
+      {/* Right Section */}
+      <div className={styles.rightloginsection}>
+        <div className={styles.loginContentWrapper}>
+          
+          <div className={styles.headerSection}>
+            <div className={styles.signIn}>{isLogin ? "Sign In" : "Sign Up"}</div>
+            <div className={styles.enterYourCredentials}>
+              {isLogin ? "Enter your credentials to access your account" : "Create an account to get started"}
             </div>
+          </div>
+          
+          <div className={styles.formCard}>
+              {/* Email Field */}
+              <div className={styles.inputGroup}>
+                <div className={styles.labelRow}>
+                  <label className={styles.labelText}>Email address</label>
+                </div>
+                <div className={styles.inputWrapper}>
+                  <Mail className={styles.inputIcon} />
+                  <input 
+                    type="email" 
+                    className={styles.inputField}
+                    placeholder="name@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+              </div>
 
-            <div className="space-y-2">
-              <div className="flex justify-between px-1">
-                <label className="text-[13px] font-bold text-zinc-500 uppercase tracking-widest">Password</label>
-                {isLogin && (
-                  <button type="button" className="text-[12px] font-bold text-zinc-400 hover:text-black transition-colors">Forgot?</button>
+              {/* Password Field */}
+              <div className={styles.inputGroup}>
+                <div className={styles.labelRow}>
+                  <label className={styles.labelText}>Password</label>
+                  {isLogin && (
+                    <span className={styles.forgotPassword}>Forgot Password?</span>
+                  )}
+                </div>
+                <div className={styles.inputWrapper}>
+                  <Lock className={styles.inputIcon} />
+                  <input 
+                    type="password" 
+                    className={styles.inputField}
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Sign In Button */}
+              <button className={styles.submitButton} onClick={() => handleSubmit()}>
+                {isLoading ? (
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                    className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
+                  />
+                ) : (
+                  <>
+                    <span>{isLogin ? "Sign in" : "Create account"}</span>
+                    <ArrowRight size={20} />
+                  </>
                 )}
+              </button>
+
+              {/* Divider */}
+              <div className={styles.divider}>
+                <div className={styles.line} />
+                <span>Or continue with</span>
+                <div className={styles.line} />
               </div>
-              <div className="relative group">
-                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 group-focus-within:text-black transition-colors">
-                  <Lock className="w-4 h-4" />
+
+              {/* SSO Buttons */}
+              <div className={styles.ssoButtons}>
+                <div className={styles.ssoButton} onClick={() => handleOAuth('google')}>
+                  <Chrome size={20} />
+                  <span className={styles.ssoText}>SSO</span>
                 </div>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-[#F9F9FB] border border-black/[0.03] focus:border-black/10 focus:ring-4 focus:ring-black/[0.02] outline-none rounded-2xl py-4 pl-11 pr-4 text-[15px] font-medium transition-all"
-                  placeholder="••••••••"
-                  required
-                />
               </div>
-            </div>
-
-            <button
-              disabled={isLoading}
-              className="w-full h-14 bg-[#0D0D15] text-white rounded-2xl font-bold flex items-center justify-center gap-3 hover:bg-zinc-800 transition-all active:scale-[0.98] disabled:opacity-70 disabled:active:scale-100 shadow-xl shadow-black/10"
-            >
-              {isLoading ? (
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                  className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
-                />
-              ) : (
-                <>
-                  <span>{isLogin ? "Sign in" : "Create account"}</span>
-                  <ArrowRight className="w-5 h-5" />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="my-8 flex items-center gap-4">
-            <div className="h-[1px] flex-1 bg-black/[0.05]" />
-            <span className="text-[12px] font-bold text-zinc-300 uppercase tracking-widest">Or continue with</span>
-            <div className="h-[1px] flex-1 bg-black/[0.05]" />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <button
-              onClick={() => handleOAuth('github')}
-              className="h-14 bg-white border border-black/[0.05] rounded-2xl flex items-center justify-center gap-3 hover:bg-zinc-50 transition-all active:scale-[0.98] shadow-sm"
-            >
-              <Github className="w-5 h-5" />
-              <span className="text-[14px] font-bold">GitHub</span>
-            </button>
-            <button
-              onClick={() => handleOAuth('google')}
-              className="h-14 bg-white border border-black/[0.05] rounded-2xl flex items-center justify-center gap-3 hover:bg-zinc-50 transition-all active:scale-[0.98] shadow-sm"
-            >
-              <Chrome className="w-5 h-5" />
-              <span className="text-[14px] font-bold">Google</span>
-            </button>
+          {/* Footer */}
+          <div className={styles.footer}>
+            <span>{isLogin ? "Don't have an account?" : "Already have an account?"}</span>
+            <span className={styles.linkText} onClick={() => setIsLogin(!isLogin)}>
+              {isLogin ? "Sign up for free" : "Sign in instead"}
+            </span>
           </div>
-        </div>
 
-        {/* Toggle Login/Sign Up */}
-        <div className="mt-10 text-center">
-          <p className="text-zinc-400 font-medium">
-            {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
-            <button
-              onClick={() => setIsLogin(!isLogin)}
-              className="text-black font-bold hover:underline underline-offset-4"
-            >
-              {isLogin ? "Sign up now" : "Sign in instead"}
-            </button>
-          </p>
         </div>
-
-        {/* Back to Home Link (Optional/Visual) */}
-        <div className="mt-8 flex justify-center">
-          <button
-            onClick={() => router.push('/')}
-            className="flex items-center gap-2 text-zinc-400 hover:text-black transition-colors text-sm font-medium group"
-          >
-            <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-            <span>Back to explore</span>
-          </button>
-        </div>
-      </motion.div>
-
-      {/* Decorative Aurora Sparkle */}
-      <div className="absolute top-20 right-20 pointer-events-none opacity-20">
-        <Sparkles className="w-24 h-24 text-cyan-400/30 blur-xl" />
       </div>
     </div>
   );
