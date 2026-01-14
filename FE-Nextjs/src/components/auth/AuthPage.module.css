@@ -252,7 +252,7 @@
 
 .loginContentWrapper {
   width: 100%;
-  max-width: 700px;
+  max-width: 45rem;
   display: flex;
   flex-direction: column;
   gap: 2rem;
