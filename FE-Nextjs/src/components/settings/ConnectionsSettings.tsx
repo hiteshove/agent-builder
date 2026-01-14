@@ -19,7 +19,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -44,11 +43,23 @@ import {
     Plug,
     Trash2,
     Power,
-    X,
-    ExternalLink
+    X
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AVAILABLE_CONNECTORS, ConnectorDefinition } from '@/constants/connectors';
+
+const BRAND_COLORS: Record<string, string> = {
+    'google_drive': '#4285F4', // Google Blue
+    'github': '#181717',       // GitHub Black
+    'notion': '#000000',       // Notion Black
+    'slack': '#4A154B',        // Slack Purple
+    'jira': '#0052CC',         // Jira Blue
+    'aws': '#FF9900',          // AWS Orange
+    'n8n': '#FF6D5A',          // n8n Orange/Red
+    'salesforce': '#00A1E0',   // Salesforce Blue
+    'hubspot': '#FF7A59',      // HubSpot Orange
+    'linear': '#5E6AD2',       // Linear Blurple
+};
 
 const IconMap: Record<string, React.ComponentType<any>> = {
     'HardDrive': HardDrive,
@@ -121,9 +132,15 @@ export default function ConnectionsSettings() {
         dispatch(setConnectorStatus({ id, isConnected: true }));
     };
 
-    const getIcon = (iconName: string) => {
+    const getIcon = (iconName: string, connectorId?: string) => {
         const IconComponent = IconMap[iconName] || LinkIcon;
-        return <IconComponent className="w-6 h-6 text-[var(--text-primary)]" />;
+        const brandColor = connectorId ? BRAND_COLORS[connectorId] : undefined;
+        return (
+            <IconComponent 
+                className={cn("w-6 h-6", !brandColor && "text-[var(--text-primary)]")} 
+                color={brandColor}
+            />
+        );
     };
 
     // Filter available connectors: Exclude those already added by the user
@@ -158,8 +175,8 @@ export default function ConnectionsSettings() {
                             className="p-4 rounded-[16px] bg-[var(--bg-card)] border border-[var(--border-secondary)] hover:border-[var(--border-focus)] transition-all flex items-center justify-between group"
                         >
                             <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-[var(--bg-tertiary)] flex items-center justify-center text-[var(--text-secondary)]">
-                                    {getIcon(connector.icon)}
+                                <div className="w-10 h-10 rounded-xl bg-[var(--bg-tertiary)] flex items-center justify-center">
+                                    {getIcon(connector.icon, connector.id)}
                                 </div>
                                 <div>
                                     <h4 className="text-sm font-medium text-[var(--text-primary)]">{connector.name}</h4>
@@ -263,7 +280,7 @@ export default function ConnectionsSettings() {
                                     className="flex flex-col items-start gap-4 p-5 rounded-[20px] bg-[var(--bg-tertiary)]/50 border border-[var(--border-secondary)] hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-focus)] transition-all text-left group"
                                 >
                                     <div className="w-10 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--text-primary)] flex items-center justify-center shadow-sm group-hover:shadow-md transition-all">
-                                        {getIcon(connector.icon)}
+                                        {getIcon(connector.icon, connector.id)}
                                     </div>
                                     <div className="space-y-1">
                                         <h4 className="text-sm font-semibold text-[var(--text-primary)]">{connector.name}</h4>
@@ -274,7 +291,7 @@ export default function ConnectionsSettings() {
                             
                             {availableConnectors.length === 0 && (
                                 <div className="col-span-full py-12 text-center text-[var(--text-muted)]">
-                                    <p>No connectors found matching "{searchQuery}"</p>
+                                    <p>No connectors found matching &quot;{searchQuery}&quot;</p>
                                 </div>
                             )}
                         </div>
