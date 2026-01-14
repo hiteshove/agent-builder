@@ -153,8 +153,11 @@ export const api = {
    * Fetch all knowledge base files for a workspace
    */
   getKnowledgeBaseFiles: async (
-    workspaceId: string
+    workspaceId?: string
   ): Promise<ApiResponse<KnowledgeBaseFile[]>> => {
+    if (!workspaceId) {
+      return Promise.reject(new Error("Workspace ID is required"));
+    }
     return get<KnowledgeBaseFile[]>(`/knowledge-base/files/${workspaceId}`, {
       skipCache: true,
     });
@@ -165,10 +168,14 @@ export const api = {
    */
   uploadKnowledgeBaseFiles: async (
     workspaceId: string,
-    files: File[]
+    files: File[],
+    parentId?: string
   ): Promise<ApiResponse<KnowledgeBaseUploadResponse>> => {
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file));
+    if (parentId) {
+      formData.append("parentId", parentId);
+    }
 
     return post<KnowledgeBaseUploadResponse>(
       `/knowledge-base/upload/${workspaceId}`,
@@ -180,6 +187,32 @@ export const api = {
         },
       }
     );
+  },
+
+  /**
+   * Create a new folder
+   */
+  createFolder: async (
+    workspaceId: string,
+    name: string,
+    parentId?: string
+  ): Promise<ApiResponse<KnowledgeBaseFile>> => {
+    return post<KnowledgeBaseFile>(`/knowledge-base/folder/${workspaceId}`, {
+      name,
+      parentId,
+    });
+  },
+
+  /**
+   * Rename or Move a knowledge base file/folder
+   */
+  renameKnowledgeBaseFile: async (
+    fileId: string,
+    newName: string
+  ): Promise<ApiResponse<KnowledgeBaseFile>> => {
+    return patch<KnowledgeBaseFile>(`/knowledge-base/item/${fileId}`, {
+      name: newName,
+    });
   },
 
   /**

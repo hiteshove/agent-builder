@@ -1,5 +1,7 @@
 import { Agent } from "@/types/api";
 
+const mockFiles: any[] = [];
+
 export const MockApi = {
     deleteAgent: async (id: string): Promise<boolean> => {
         // Simulate API delay
@@ -23,26 +25,70 @@ export const MockApi = {
 
     getKnowledgeBaseFiles: async (workspaceId: string): Promise<any[]> => {
         await new Promise(resolve => setTimeout(resolve, 600));
-        return [
-            { id: '1', name: 'Project Requirements.pdf', size: 1024 * 1024 * 2.5, type: 'pdf', uploadedAt: '2024-03-10' },
-            { id: '2', name: 'API Documentation.docx', size: 1024 * 500, type: 'docx', uploadedAt: '2024-03-12' },
-            { id: '3', name: 'Meeting Notes.txt', size: 1024 * 15, type: 'txt', uploadedAt: '2024-03-15' },
-        ];
+        return [...mockFiles];
     },
 
-    uploadKnowledgeBaseFile: async (workspaceId: string, file: File): Promise<any> => {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        return {
+    uploadKnowledgeBaseFile: async (workspaceId: string, file: File, parentId?: string): Promise<any> => {
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        // Create a blob URL for local file preview
+        const blobUrl = URL.createObjectURL(file);
+
+        const newFile = {
             id: Math.random().toString(36).substring(7),
             name: file.name,
             size: file.size,
-            type: file.name.split('.').pop(),
-            uploadedAt: new Date().toISOString().split('T')[0]
+            type: file.name.split('.').pop() || 'file',
+            uploadedAt: new Date().toISOString().split('T')[0],
+            parentId: parentId || null,
+            url: blobUrl, // Store blob URL for preview
+            mimeType: file.type, // Store MIME type for proper handling
         };
+        mockFiles.push(newFile);
+        return newFile;
+    },
+
+    createFolder: async (workspaceId: string, name: string, parentId?: string): Promise<any> => {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        const newFolder = {
+            id: Math.random().toString(36).substring(7),
+            name: name,
+            size: 0,
+            type: 'folder',
+            uploadedAt: new Date().toISOString().split('T')[0],
+            parentId: parentId || null
+        };
+        mockFiles.push(newFolder);
+        return newFolder;
+    },
+
+    renameKnowledgeBaseFile: async (id: string, newName: string): Promise<any> => {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        const file = mockFiles.find(f => f.id === id);
+        if (file) {
+            file.name = newName;
+            return file;
+        }
+        throw new Error("File not found");
     },
 
     deleteKnowledgeBaseFile: async (id: string): Promise<boolean> => {
         await new Promise(resolve => setTimeout(resolve, 500));
-        return true;
+        const index = mockFiles.findIndex(f => f.id === id);
+        if (index !== -1) {
+            mockFiles.splice(index, 1);
+            return true;
+        }
+        return false;
+    },
+
+    moveKnowledgeBaseFile: async (id: string, newParentId: string | null): Promise<any> => {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        const file = mockFiles.find(f => f.id === id);
+        if (file) {
+            file.parentId = newParentId;
+            return file;
+        }
+        throw new Error("File not found");
     }
 };

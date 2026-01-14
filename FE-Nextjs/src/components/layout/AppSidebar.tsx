@@ -4,29 +4,26 @@ import {
   Compass,
   Database,
   Plus,
-  History,
   Orbit,
   MoreVertical,
-  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
   UserPlus,
   Settings,
-  LayoutGrid,
   FolderOpen,
   Briefcase,
   Code,
   Users as UsersIcon,
   ChevronDown,
   Check,
-  BookOpen
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { api } from '@/lib/api-client';
 import { useRouter, usePathname } from 'next/navigation';
 import type { Workspace } from '@/components/workspace/WorkspaceSelector';
+import Image from 'next/image';
 
 interface AppSidebarProps {
   user: any;
@@ -69,8 +66,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const navItems = [
     { id: 'chat', path: '/chat', icon: Home, label: 'Home' },
     { id: 'dashboard', path: '/dashboard', icon: Compass, label: 'Dashboard' },
-    { id: 'layers', path: '/knowledge', icon: Database, label: 'Knowledge' },
-    { id: 'workflows', path: '/workflows', icon: Orbit, label: 'Workflows' },
+    { id: 'layers', path: '/knowledge', icon: Database, label: 'Knowledge Base' },
+    { id: 'workflows', path: '/workflows', label: 'Workflows', customIcon: <Image src="/workflow-gray.svg" alt="workflow" className='w-5 h-5' width={24} height={24} />, activeCustomIcon: <Image src="/workflow.svg" alt="workflow-active" className='w-5 h-5' width={24} height={24} /> },
   ];
 
   const getActiveTab = (path: string) => {
@@ -168,7 +165,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 />
               )}
               <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                <item.icon className="w-5 h-5" />
+                {!item.icon ? (isActive ? item.activeCustomIcon : item.customIcon) : <item.icon className="w-5 h-5" />}
               </div>
               <AnimatePresence initial={false}>
                 {isExpanded && (

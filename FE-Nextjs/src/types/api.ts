@@ -112,8 +112,12 @@ export type CacheConfig = {
 export type KnowledgeBaseFile = {
   id: string;
   filename: string;
+  name: string; // Unified name
   fileSize: number;
+  size?: number; // Compat
   mimeType: string;
+  type: string; // 'folder' | 'pdf' | etc.
+  parentId: string | null;
   uploadedAt: string;
   uploadedBy: string;
 };
