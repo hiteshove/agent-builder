@@ -1,14 +1,25 @@
 'use client';
 
 import { useState, useCallback, useEffect, type ReactNode } from 'react';
-import { ReactFlow, Background, Controls, applyNodeChanges, applyEdgeChanges, addEdge, Node, Edge, NodeChange, EdgeChange, Connection } from '@xyflow/react';
+import { 
+  ReactFlow, 
+  ReactFlowProvider,
+  Background, 
+  Controls, 
+  applyNodeChanges, 
+  applyEdgeChanges, 
+  addEdge, 
+  Node, 
+  Edge, 
+  NodeChange, 
+  EdgeChange, 
+  Connection,
+  useReactFlow
+} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Zap, GitBranch, PlayCircle, Flag } from 'lucide-react';
-
-// Predefined node labels for realism
-const triggers = ['New Lead', 'Form Submitted', 'Schedule Trigger', 'Webhook Received', 'Email Received'];
-const actions = ['Send Email', 'Update CRM', 'Create Ticket', 'Slack Notification', 'Delay 1h', 'HTTP Request', 'Generate Report'];
-const logic = ['Condition', 'Filter Data', 'Split Path', 'Merge'];
+import { WorkflowSidebar } from './WorkflowSidebar';
+import { triggers, actions, logic } from './constants';
 
 const getRandomElement = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -66,7 +77,6 @@ const generateRandomFlow = () => {
       currentLayerIds.push(id);
 
       // Connect from previous layer
-      // Ensure every node in current layer has at least one parent from previous layer
       const randomParent = previousLayerIds[Math.floor(Math.random() * previousLayerIds.length)];
       edges.push({
         id: `e${randomParent}-${id}`,
@@ -77,7 +87,6 @@ const generateRandomFlow = () => {
       });
     }
     
-    // Ensure every node in previous layer has at least one child (optional, but good for flow)
     previousLayerIds.forEach(parentId => {
       const hasChild = edges.some(e => e.source === parentId);
       if (!hasChild) {
@@ -105,7 +114,6 @@ const generateRandomFlow = () => {
     style: { background: '#f1f5f9', border: '1px solid #64748b', width: 100 }
   });
 
-  // Connect last layer to end node
   previousLayerIds.forEach(parentId => {
     edges.push({
       id: `e${parentId}-${endNodeId}`,
@@ -119,17 +127,16 @@ const generateRandomFlow = () => {
   return { nodes, edges };
 };
 
-export const WorkflowEditor = () => {
-  // Initialize with empty first, then populate in effect to ensure client-side randomness matches
-  // or just use state initialization function which runs once on mount
+const Flow = () => {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
+  const { screenToFlowPosition } = useReactFlow();
 
   useEffect(() => {
     const { nodes: initialNodes, edges: initialEdges } = generateRandomFlow();
     setNodes(initialNodes);
     setEdges(initialEdges);
-  }, []); // Run once on mount
+  }, []);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => setNodes((nodesSnapshot) => applyNodeChanges(changes, nodesSnapshot)),
@@ -144,20 +151,71 @@ export const WorkflowEditor = () => {
     [],
   );
 
+  const onDragOver = useCallback((event: React.DragEvent) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }, []);
+
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault();
+
+      const data = event.dataTransfer.getData('application/reactflow');
+      if (!data) return;
+
+      const { label, category } = JSON.parse(data);
+
+      const position = screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      const newNode: Node = {
+        id: `n${Date.now()}`,
+        position,
+        data: { label: getLabelWithIcon(label, category) },
+        type: category === 'trigger' ? 'input' : category === 'end' ? 'output' : 'default',
+        style: category === 'trigger' 
+          ? { background: '#ecfdf5', border: '1px solid #10b981', fontWeight: 'bold' }
+          : category === 'logic'
+          ? { background: '#fffbeb', border: '1px solid #f59e0b' }
+          : { background: '#fff', border: '1px solid #e2e8f0' }
+      };
+
+      setNodes((nds) => nds.concat(newNode));
+    },
+    [screenToFlowPosition, setNodes],
+  );
+
   return (
-    <div className="w-full h-full border border-gray-200 rounded-lg overflow-hidden bg-slate-50">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        fitView
-        attributionPosition="bottom-right"
-      >
-        <Background color="#94a3b8" gap={16} size={1} />
-        <Controls />
-      </ReactFlow>
+    <div className="flex w-full h-full">
+      <div className="flex-1 h-full relative">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          fitView
+          attributionPosition="bottom-right"
+        >
+          <Background color="#94a3b8" gap={16} size={1} />
+          <Controls />
+        </ReactFlow>
+      </div>
+      <WorkflowSidebar />
     </div>
   );
-}
+};
+
+export const WorkflowEditor = () => {
+  return (
+    <ReactFlowProvider>
+        <div className="w-full h-full border border-gray-200 rounded-lg overflow-hidden bg-slate-50">
+            <Flow />
+        </div>
+    </ReactFlowProvider>
+  );
+};

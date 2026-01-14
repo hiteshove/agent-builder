@@ -101,3 +101,8 @@ export const workflowSteps: StepConfig[] = [
         bestExample: 'Format: Chat Widget | Webhook: https://api.slack.com/...'
     }
 ];
+
+// Workflow Node Types
+export const triggers = ['New Lead', 'Form Submitted', 'Schedule Trigger', 'Webhook Received', 'Email Received'];
+export const actions = ['Send Email', 'Update CRM', 'Create Ticket', 'Slack Notification', 'Delay 1h', 'HTTP Request', 'Generate Report'];
+export const logic = ['Condition', 'Filter Data', 'Split Path', 'Merge'];
