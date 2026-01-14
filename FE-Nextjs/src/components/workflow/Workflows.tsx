@@ -3,6 +3,8 @@ import { Plus, MoreVertical, Trash2, Edit3, Play, Copy, GitBranch, Zap } from 'l
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { WorkflowEditor } from './WorkflowEditor';
 
 export interface Workflow {
   id: string;
@@ -65,7 +67,8 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
   ]);
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, _setViewMode] = useState<'grid' | 'list'>('grid');
+  const [runningWorkflow, setRunningWorkflow] = useState<string | null>(null);
 
   const handleDelete = (id: string, name: string) => {
     setWorkflows(prev => prev.filter(wf => wf.id !== id));
@@ -89,6 +92,7 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
 
   const handleRun = (name: string) => {
     setOpenMenuId(null);
+    setRunningWorkflow(name);
     toast.success(`Running "${name}"...`);
   };
 
@@ -274,6 +278,20 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
           )}
         </div>
       </div>
+
+      <Dialog open={!!runningWorkflow} onOpenChange={(open) => !open && setRunningWorkflow(null)}>
+        <DialogContent className="sm:max-w-[70vw] h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Running Workflow: {runningWorkflow}</DialogTitle>
+            <DialogDescription>
+              This is a visualization of the running workflow.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 w-full min-h-0 border rounded-md">
+            <WorkflowEditor />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
