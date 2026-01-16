@@ -5,8 +5,6 @@ import {
   Cpu,
   ShieldCheck,
   CreditCard,
-  Globe,
-  Bell,
   ChevronRight,
   LogOut,
   Sparkles,
@@ -30,7 +28,11 @@ import { themeMetadata } from '@/config/themes';
 import ConnectionsSettings from './ConnectionsSettings';
 
 interface SettingsProps {
-  user: any;
+  user: {
+    displayName?: string;
+    avatarUrl?: string | null;
+    email?: string;
+  };
   onSignOut: () => void;
   onBack?: () => void;
   onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
@@ -331,7 +333,10 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                     step="0.1"
                     value={temperature}
                     onChange={(e) => dispatch(setTemperature(parseFloat(e.target.value)))}
-                    className="w-full h-2 bg-[var(--bg-tertiary)] rounded-full appearance-none cursor-pointer accent-[var(--accent-primary)]"
+                    style={{
+                      background: `linear-gradient(to right, var(--accent-primary) 0%, var(--accent-primary) ${temperature * 100}%, var(--bg-tertiary) ${temperature * 100}%, var(--bg-tertiary) 100%)`
+                    }}
+                    className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[var(--accent-primary)]"
                   />
                 </div>
                 <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-bold uppercase tracking-widest">
