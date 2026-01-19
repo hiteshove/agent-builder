@@ -19,81 +19,108 @@ export interface Workflow {
 }
 
 interface WorkflowsProps {
+  workflows?: Workflow[];
   onCreateWorkflow: () => void;
   onEditWorkflow: (workflow: Workflow) => void;
+  onRunWorkflow?: (workflow: Workflow) => void;
+  onDeleteWorkflow?: (workflowId: string) => void;
+  onDuplicateWorkflow?: (workflowId: string) => void;
 }
 
-export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWorkflow }) => {
-  const [workflows, setWorkflows] = useState<Workflow[]>([
-    {
-      id: '1',
-      name: 'Customer Onboarding Flow',
-      description: 'Automated workflow for new customer registration and welcome sequence',
-      nodes: 8,
-      lastRun: '2 hours ago',
-      status: 'active',
-      color: '#10b981',
-      createdAt: '2024-01-05',
-    },
-    {
-      id: '2',
-      name: 'Lead Qualification Pipeline',
-      description: 'Multi-stage lead scoring and routing to sales teams',
-      nodes: 12,
-      lastRun: '5 mins ago',
-      status: 'active',
-      color: '#3b82f6',
-      createdAt: '2024-01-04',
-    },
-    {
-      id: '3',
-      name: 'Content Approval Process',
-      description: 'Review and approval workflow for blog posts and marketing materials',
-      nodes: 6,
-      lastRun: 'Yesterday',
-      status: 'active',
-      color: '#f59e0b',
-      createdAt: '2024-01-03',
-    },
-    {
-      id: '4',
-      name: 'Data Processing Pipeline',
-      description: 'ETL workflow for daily data synchronization and transformation',
-      nodes: 15,
-      status: 'draft',
-      color: '#8b5cf6',
-      createdAt: '2024-01-02',
-    },
-  ]);
+const defaultWorkflows: Workflow[] = [
+  {
+    id: '1',
+    name: 'Customer Onboarding Flow',
+    description: 'Automated workflow for new customer registration and welcome sequence',
+    nodes: 8,
+    lastRun: '2 hours ago',
+    status: 'active',
+    color: '#10b981',
+    createdAt: '2024-01-05',
+  },
+  {
+    id: '2',
+    name: 'Lead Qualification Pipeline',
+    description: 'Multi-stage lead scoring and routing to sales teams',
+    nodes: 12,
+    lastRun: '5 mins ago',
+    status: 'active',
+    color: '#3b82f6',
+    createdAt: '2024-01-04',
+  },
+  {
+    id: '3',
+    name: 'Content Approval Process',
+    description: 'Review and approval workflow for blog posts and marketing materials',
+    nodes: 6,
+    lastRun: 'Yesterday',
+    status: 'active',
+    color: '#f59e0b',
+    createdAt: '2024-01-03',
+  },
+  {
+    id: '4',
+    name: 'Data Processing Pipeline',
+    description: 'ETL workflow for daily data synchronization and transformation',
+    nodes: 15,
+    status: 'draft',
+    color: '#8b5cf6',
+    createdAt: '2024-01-02',
+  },
+];
+
+export const Workflows: React.FC<WorkflowsProps> = ({
+  workflows: propWorkflows,
+  onCreateWorkflow,
+  onEditWorkflow,
+  onRunWorkflow,
+  onDeleteWorkflow,
+  onDuplicateWorkflow,
+}) => {
+  // Use props workflows if provided, otherwise use local state
+  const [localWorkflows, setLocalWorkflows] = useState<Workflow[]>(defaultWorkflows);
+  const workflows = propWorkflows || localWorkflows;
 
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [viewMode, _setViewMode] = useState<'grid' | 'list'>('grid');
   const [runningWorkflow, setRunningWorkflow] = useState<string | null>(null);
 
   const handleDelete = (id: string, name: string) => {
-    setWorkflows(prev => prev.filter(wf => wf.id !== id));
+    if (onDeleteWorkflow) {
+      onDeleteWorkflow(id);
+    } else {
+      setLocalWorkflows(prev => prev.filter(wf => wf.id !== id));
+      toast.success(`"${name}" deleted`);
+    }
     setOpenMenuId(null);
-    toast.success(`"${name}" deleted`);
   };
 
   const handleDuplicate = (workflow: Workflow) => {
-    const duplicated: Workflow = {
-      ...workflow,
-      id: `${workflow.id}-copy-${Date.now()}`,
-      name: `${workflow.name} (Copy)`,
-      status: 'draft',
-      lastRun: undefined,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setWorkflows(prev => [duplicated, ...prev]);
+    if (onDuplicateWorkflow) {
+      onDuplicateWorkflow(workflow.id);
+    } else {
+      const duplicated: Workflow = {
+        ...workflow,
+        id: `${workflow.id}-copy-${Date.now()}`,
+        name: `${workflow.name} (Copy)`,
+        status: 'draft',
+        lastRun: undefined,
+        createdAt: new Date().toISOString().split('T')[0],
+      };
+      setLocalWorkflows(prev => [duplicated, ...prev]);
+      toast.success(`Workflow duplicated`);
+    }
     setOpenMenuId(null);
-    toast.success(`Workflow duplicated`);
   };
 
-  const handleRun = (name: string) => {
+  const handleRun = (workflow: Workflow) => {
     setOpenMenuId(null);
-    setRunningWorkflow(name);
-    toast.success(`Running "${name}"...`);
+    if (onRunWorkflow) {
+      onRunWorkflow(workflow);
+    } else {
+      setRunningWorkflow(workflow.name);
+      toast.success(`Running "${workflow.name}"...`);
+    }
   };
 
   const getStatusColor = (status: Workflow['status']) => {
@@ -164,7 +191,7 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
                     )}
                   >
                     {/* Workflow Icon/Color */}
-                    <div 
+                    <div
                       className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 mb-4"
                       style={{ backgroundColor: `${workflow.color}20` }}
                     >
@@ -177,7 +204,7 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
                         <h3 className="text-base font-semibold text-[var(--text-primary)] leading-tight">
                           {workflow.name}
                         </h3>
-                        
+
                         {/* Actions Menu */}
                         <div className="relative -mt-1 -mr-2">
                           <button
@@ -190,11 +217,11 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
                           <AnimatePresence>
                             {openMenuId === workflow.id && (
                               <>
-                                <div 
-                                  className="fixed inset-0 z-40" 
+                                <div
+                                  className="fixed inset-0 z-40"
                                   onClick={() => setOpenMenuId(null)}
                                 />
-                                
+
                                 <motion.div
                                   initial={{ opacity: 0, scale: 0.95, y: -10 }}
                                   animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -204,7 +231,7 @@ export const Workflows: React.FC<WorkflowsProps> = ({ onCreateWorkflow, onEditWo
                                 >
                                   {workflow.status !== 'draft' && (
                                     <button
-                                      onClick={() => handleRun(workflow.name)}
+                                      onClick={() => handleRun(workflow)}
                                       className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors"
                                     >
                                       <Play className="w-4 h-4" />

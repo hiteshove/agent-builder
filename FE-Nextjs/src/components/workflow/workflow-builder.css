@@ -1,0 +1,968 @@
+/* n8n-Style Workflow Builder Styles */
+
+/* ========================================
+   Canvas Background
+   ======================================== */
+.workflow-canvas {
+  background-color: #1a1a2e;
+  background-image: radial-gradient(circle, #2d2d44 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.workflow-canvas.light-mode {
+  background-color: #f8fafc;
+  background-image: radial-gradient(circle, #e2e8f0 1px, transparent 1px);
+}
+
+/* ========================================
+   Custom Node Base Styles
+   ======================================== */
+.workflow-node {
+  min-width: 200px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #252538, #1e1e2d);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition: all 0.2s ease;
+  overflow: hidden;
+}
+
+.workflow-node:hover {
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.workflow-node.selected {
+  box-shadow:
+    0 0 0 2px var(--node-accent-color, #6366f1),
+    0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Node Header */
+.workflow-node-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.workflow-node-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--node-accent-color, #6366f1);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.workflow-node-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.workflow-node-subtitle {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 500;
+}
+
+/* Node Body */
+.workflow-node-body {
+  padding: 14px;
+}
+
+.workflow-node-field {
+  margin-bottom: 10px;
+}
+
+.workflow-node-field:last-child {
+  margin-bottom: 0;
+}
+
+.workflow-node-field-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.4);
+  margin-bottom: 4px;
+}
+
+.workflow-node-field-value {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Node Status Indicator */
+.workflow-node-status {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+}
+
+.workflow-node-status.running {
+  animation: pulse 1.5s infinite;
+}
+
+.workflow-node-status.error {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.1);
+  }
+}
+
+/* ========================================
+   Node Type Specific Colors
+   ======================================== */
+
+/* Trigger Node - Green */
+.workflow-node.trigger-node {
+  --node-accent-color: #10b981;
+  border-top: 2px solid #10b981;
+}
+
+.workflow-node.trigger-node .workflow-node-icon {
+  background: linear-gradient(135deg, #10b981, #059669);
+}
+
+/* Action Node - Blue */
+.workflow-node.action-node {
+  --node-accent-color: #3b82f6;
+  border-top: 2px solid #3b82f6;
+}
+
+.workflow-node.action-node .workflow-node-icon {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+}
+
+/* Logic Node - Orange */
+.workflow-node.logic-node {
+  --node-accent-color: #f59e0b;
+  border-top: 2px solid #f59e0b;
+}
+
+.workflow-node.logic-node .workflow-node-icon {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+
+/* Integration Node - Purple */
+.workflow-node.integration-node {
+  --node-accent-color: #8b5cf6;
+  border-top: 2px solid #8b5cf6;
+}
+
+.workflow-node.integration-node .workflow-node-icon {
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+}
+
+/* End Node - Gray */
+.workflow-node.end-node {
+  --node-accent-color: #6b7280;
+  border-top: 2px solid #6b7280;
+  min-width: 120px;
+}
+
+.workflow-node.end-node .workflow-node-icon {
+  background: linear-gradient(135deg, #6b7280, #4b5563);
+}
+
+/* Complete Node - Green */
+.workflow-node.complete-node {
+  --node-accent-color: #10b981;
+  border-top: 2px solid #10b981;
+  min-width: 120px;
+}
+
+.workflow-node.complete-node .workflow-node-icon {
+  background: linear-gradient(135deg, #10b981, #059669);
+}
+
+/* Error Node - Red */
+.workflow-node.error-node {
+  --node-accent-color: #ef4444;
+  border-top: 2px solid #ef4444;
+  min-width: 120px;
+}
+
+.workflow-node.error-node .workflow-node-icon {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+
+
+/* ========================================
+   Connection Handles - Improved for better UX
+   ======================================== */
+.react-flow__handle {
+  width: 16px;
+  height: 16px;
+  background: #1e1e2d;
+  border: 3px solid #6366f1;
+  border-radius: 50%;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  z-index: 10;
+}
+
+/* Larger clickable area using pseudo-element */
+.react-flow__handle::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  right: -8px;
+  bottom: -8px;
+  border-radius: 50%;
+}
+
+.react-flow__handle:hover {
+  background: #6366f1;
+  border-color: #818cf8;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.6);
+}
+
+/* When connecting - show valid connection state */
+.react-flow__handle.connecting {
+  background: #10b981 !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.8) !important;
+  animation: handle-pulse 0.8s ease-in-out infinite;
+}
+
+.react-flow__handle.valid {
+  background: #10b981;
+  border-color: #34d399;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.8);
+}
+
+@keyframes handle-pulse {
+  0%, 100% { 
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.6); 
+    transform: scale(1);
+  }
+  50% { 
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.9); 
+    transform: scale(1.15);
+  }
+}
+
+.react-flow__handle-left {
+  left: -8px;
+}
+
+.react-flow__handle-right {
+  right: -8px;
+}
+
+.react-flow__handle-top {
+  top: -8px;
+}
+
+.react-flow__handle-bottom {
+  bottom: -8px;
+}
+
+/* Trigger node - output only (green) */
+.workflow-node.trigger-node .react-flow__handle {
+  border-color: #10b981;
+  background: #1e1e2d;
+}
+.workflow-node.trigger-node .react-flow__handle:hover {
+  background: #10b981;
+  border-color: #34d399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+}
+
+/* Action node (blue) */
+.workflow-node.action-node .react-flow__handle {
+  border-color: #3b82f6;
+}
+.workflow-node.action-node .react-flow__handle:hover {
+  background: #3b82f6;
+  border-color: #60a5fa;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.6);
+}
+
+/* Logic node (orange) */
+.workflow-node.logic-node .react-flow__handle {
+  border-color: #f59e0b;
+}
+.workflow-node.logic-node .react-flow__handle:hover {
+  background: #f59e0b;
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+}
+
+/* Integration node (purple) */
+.workflow-node.integration-node .react-flow__handle {
+  border-color: #8b5cf6;
+}
+.workflow-node.integration-node .react-flow__handle:hover {
+  background: #8b5cf6;
+  border-color: #a78bfa;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.6);
+}
+
+/* End node - input only (gray) */
+.workflow-node.end-node .react-flow__handle {
+  border-color: #6b7280;
+}
+.workflow-node.end-node .react-flow__handle:hover {
+  background: #6b7280;
+  border-color: #9ca3af;
+  box-shadow: 0 0 12px rgba(107, 114, 128, 0.6);
+}
+
+/* Complete node - input only (green) */
+.workflow-node.complete-node .react-flow__handle {
+  border-color: #10b981;
+}
+.workflow-node.complete-node .react-flow__handle:hover {
+  background: #10b981;
+  border-color: #34d399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+}
+
+/* Error node - input only (red) */
+.workflow-node.error-node .react-flow__handle {
+  border-color: #ef4444;
+}
+.workflow-node.error-node .react-flow__handle:hover {
+  background: #ef4444;
+  border-color: #f87171;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.6);
+}
+
+/* ========================================
+   Edges (Connections)
+   ======================================== */
+.react-flow__edge-path {
+  stroke: #6366f1;
+  stroke-width: 3;
+  transition: stroke 0.2s ease, stroke-width 0.2s ease;
+}
+
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke: #818cf8;
+  stroke-width: 4;
+}
+
+.react-flow__edge.animated .react-flow__edge-path {
+  stroke-dasharray: 8;
+  animation: flow 0.8s linear infinite;
+}
+
+@keyframes flow {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: #a5b4fc;
+  stroke-width: 4;
+}
+
+/* Connection line while dragging - make it more visible */
+.react-flow__connection-line {
+  stroke: #10b981;
+  stroke-width: 3;
+  stroke-dasharray: 8;
+  animation: connection-dash 0.5s linear infinite;
+}
+
+@keyframes connection-dash {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Connection path styling */
+.react-flow__connection-path {
+  stroke: #10b981;
+  stroke-width: 3;
+}
+
+/* ========================================
+   Controls
+   ======================================== */
+.react-flow__controls {
+  background: #252538;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.6);
+  width: 32px;
+  height: 32px;
+}
+
+.react-flow__controls-button:last-child {
+  border-bottom: none;
+}
+
+.react-flow__controls-button:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+/* ========================================
+   Minimap
+   ======================================== */
+.react-flow__minimap {
+  background: #1e1e2d;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.react-flow__minimap-mask {
+  fill: rgba(99, 102, 241, 0.1);
+}
+
+.react-flow__minimap-node {
+  fill: #4f46e5;
+  stroke: none;
+}
+
+/* ========================================
+   Selection Box
+   ======================================== */
+.react-flow__selection {
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid #6366f1;
+}
+
+/* ========================================
+   Node Panel (Left Sidebar)
+   ======================================== */
+.node-panel {
+  width: 280px;
+  background: linear-gradient(180deg, #1e1e2d 0%, #1a1a28 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.node-panel-header {
+  padding: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.node-panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.node-panel-subtitle {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.node-panel-search {
+  padding: 0 16px 16px;
+}
+
+.node-panel-search input {
+  width: 100%;
+  padding: 10px 14px 10px 36px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.node-panel-search input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.node-panel-search input:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.node-panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px 16px;
+}
+
+/* Node Category */
+.node-category {
+  margin-bottom: 20px;
+}
+
+.node-category-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.node-category-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.node-category-count {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Draggable Node Item */
+.node-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  cursor: grab;
+  transition: all 0.2s ease;
+}
+
+.node-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  transform: translateX(4px);
+}
+
+.node-item:active {
+  cursor: grabbing;
+}
+
+.node-item-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+.node-item-icon.trigger {
+  background: linear-gradient(135deg, #10b981, #059669);
+}
+.node-item-icon.action {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+}
+.node-item-icon.logic {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+}
+.node-item-icon.integration {
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+}
+.node-item-icon.end {
+  background: linear-gradient(135deg, #6b7280, #4b5563);
+}
+
+.node-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.node-item-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.node-item-description {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.node-item-drag-handle {
+  color: rgba(255, 255, 255, 0.2);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.node-item:hover .node-item-drag-handle {
+  opacity: 1;
+}
+
+/* ========================================
+   Properties Panel (Right Sidebar)
+   ======================================== */
+.properties-panel {
+  width: 320px;
+  background: linear-gradient(180deg, #1e1e2d 0%, #1a1a28 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.properties-panel-header {
+  padding: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.properties-panel-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.properties-panel-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.properties-panel-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.properties-panel-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.properties-field {
+  margin-bottom: 20px;
+}
+
+.properties-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 8px;
+  display: block;
+}
+
+.properties-field-input {
+  width: 100%;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.properties-field-input:focus {
+  border-color: rgba(99, 102, 241, 0.5);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.properties-field-input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.properties-field-select {
+  width: 100%;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.5)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.properties-field-select option {
+  background: #1e1e2d;
+  color: #ffffff;
+}
+
+.properties-actions {
+  padding: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  gap: 10px;
+}
+
+.properties-btn {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.properties-btn-primary {
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: white;
+}
+
+.properties-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.properties-btn-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.properties-btn-danger:hover {
+  background: rgba(239, 68, 68, 0.2);
+}
+
+/* ========================================
+   Builder Header
+   ======================================== */
+.builder-header {
+  height: 60px;
+  background: linear-gradient(180deg, #1e1e2d 0%, #1a1a28 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+
+.builder-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.builder-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.builder-back-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.builder-title {
+  display: flex;
+  flex-direction: column;
+}
+
+.builder-title-main {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.builder-title-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.builder-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.builder-status.draft {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+
+.builder-status.active {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+}
+
+.builder-status.running {
+  background: rgba(99, 102, 241, 0.15);
+  color: #818cf8;
+}
+
+.builder-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.builder-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.builder-action-btn.secondary {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.builder-action-btn.secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.builder-action-btn.primary {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: white;
+}
+
+.builder-action-btn.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+/* ========================================
+   Empty State
+   ======================================== */
+.canvas-empty-state {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.canvas-empty-icon {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 20px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.canvas-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 8px;
+}
+
+.canvas-empty-description {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.4);
+  max-width: 280px;
+}
+
+/* ========================================
+   Scrollbar Styling
+   ======================================== */
+.node-panel-content::-webkit-scrollbar,
+.properties-panel-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.node-panel-content::-webkit-scrollbar-track,
+.properties-panel-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.node-panel-content::-webkit-scrollbar-thumb,
+.properties-panel-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+
+.node-panel-content::-webkit-scrollbar-thumb:hover,
+.properties-panel-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
