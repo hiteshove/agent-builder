@@ -46,8 +46,6 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   onSelectAgent,
   onMoreClick,
   userName = "Payal",
-  recentAgents = [],
-  highlightedAgentId = null
 }) => {
   const [query, setQuery] = useState('');
   const [isFabHovered, setIsFabHovered] = useState(false);
@@ -75,36 +73,8 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
     { title: 'Legal Assistant', icon: FileUp, bg: 'bg-slate-500/10', color: 'text-slate-500' },
   ];
 
-  // Helper to map agent to template-like style
-  const getAgentStyle = (index: number, agentId?: string) => {
-    const isHighlighted = agentId === highlightedAgentId;
-
-    if (isHighlighted) {
-      return { icon: User, bg: 'bg-[#EBF3FF]', color: 'text-[#2563EB]' };
-    }
-
-    const styles = [
-      { icon: LayoutGrid, bg: 'bg-[#ECFDF5]', color: 'text-[#059669]' },
-      { icon: FileText, bg: 'bg-[#FFF7ED]', color: 'text-[#EA580C]' },
-      { icon: Plus, bg: 'bg-[#F5F3FF]', color: 'text-[#7C3AED]' },
-      { icon: Command, bg: 'bg-[#F4F4F5]', color: 'text-[#52525B]' },
-      { icon: Brain, bg: 'bg-[#EEF2FF]', color: 'text-[#4F46E5]' },
-      { icon: Sparkles, bg: 'bg-[#FFFBEB]', color: 'text-[#D97706]' },
-      { icon: Lightbulb, bg: 'bg-[#FFF1F2]', color: 'text-[#E11D48]' },
-      { icon: AudioLines, bg: 'bg-[#F0F9FF]', color: 'text-[#0284C7]' },
-      { icon: FileUp, bg: 'bg-[#F8FAFC]', color: 'text-[#475569]' },
-    ];
-    return styles[index % styles.length];
-  };
-
   // Combine recent agents with templates for a richer cloud
   const cloudItems = [
-    ...recentAgents.map((agent, i) => ({
-      title: agent.name,
-      id: agent.id,
-      agent: agent,
-      ...getAgentStyle(i, agent.id),
-    })),
     ...templates.map((t, i) => ({ ...t, id: `template-${i}` }))
   ].slice(0, 11); // 11 items + 1 "More" chip = 12 items
 
