@@ -292,9 +292,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                 <label className="text-sm font-semibold text-[var(--text-primary)]">Default global model</label>
                 <div className="grid grid-cols-1 gap-3">
                   {[
-                    { id: 'gpt4', name: 'GPT-4o', provider: 'OpenAI', desc: 'Most capable model for complex reasoning.' },
-                    { id: 'claude35', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', desc: 'Superior speed and creative writing.' },
-                    { id: 'llama3', name: 'Llama 3.1 405B', provider: 'Meta', desc: 'Powerful open-source intelligence.' },
+                    { id: 'GPT-4o', name: 'GPT-4o', provider: 'OpenAI', desc: 'Most capable model for complex reasoning.' },
+                    { id: 'Claude 3.5 Sonnet', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', desc: 'Superior speed and creative writing.' },
+                    { id: 'Llama 3.1 405B', name: 'Llama 3.1 405B', provider: 'Meta', desc: 'Powerful open-source intelligence.' },
                   ].map((model) => (
                     <button
                       key={model.id}

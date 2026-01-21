@@ -8,25 +8,27 @@ import { useSelector } from 'react-redux';
 import { RootState } from '@/store';
 import type { Agent } from '@/types/api';
 
-// Default Intelegencia Chat Assistant
-const defaultAssistant: Agent = {
-    id: 'intelegencia-assistant',
-    name: 'Intelegencia Assistant',
-    description: 'Your AI-powered assistant for any task. Ask me anything!',
-    model: 'GPT-4o',
-    status: 'running',
-    tasksCompleted: 0,
-    avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=intelegencia',
-    role: 'General Assistant',
-    lastActive: 'Now'
-};
-
 export default function ChatPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const agentId = searchParams.get('agentId');
     const userProfile = useSelector((state: RootState) => state.userProfile);
+    
+    // Get default AI settings from Redux
+    const aiSettings = useSelector((state: RootState) => state.ai);
 
+    // Default Intelegencia Chat Assistant (dynamically uses the default model)
+    const defaultAssistant: Agent = useMemo(() => ({
+        id: 'intelegencia-assistant',
+        name: 'Intelegencia Assistant',
+        description: 'Your AI-powered assistant for any task. Ask me anything!',
+        model: aiSettings.defaultModel || 'GPT-4o', // Use default model from settings
+        status: 'running',
+        tasksCompleted: 0,
+        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=intelegencia',
+        role: 'General Assistant',
+        lastActive: 'Now'
+    }), [aiSettings.defaultModel]);
 
     // Local state to hold the initial message (not in URL)
     const [pendingMessage, setPendingMessage] = useState<string | undefined>(undefined);

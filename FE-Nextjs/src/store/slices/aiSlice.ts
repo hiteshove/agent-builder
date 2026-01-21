@@ -7,7 +7,7 @@ interface AIState {
 }
 
 const initialState: AIState = {
-    defaultModel: 'gpt4',
+    defaultModel: 'GPT-4o',
     temperature: 0.7,
     isInitialized: false,
 };
@@ -52,7 +52,7 @@ const aiSlice = createSlice({
             saveToStorage(state);
         },
         resetAISettings(state) {
-            state.defaultModel = 'gpt4';
+            state.defaultModel = 'GPT-4o';
             state.temperature = 0.7;
             saveToStorage(state);
         }
