@@ -1,16 +1,14 @@
 import React, { useState } from 'react';
-import { Search, Filter, Plus, Zap, ArrowUpRight } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { AgentCard } from "./AgentCard";
 import type { Agent } from "@/types/api";
 import { DashboardSearch } from "./DashboardSearch";
 import { WorkspaceSelector } from "@/components/workspace/WorkspaceSelector";
 import type { Workspace } from "@/components/workspace/WorkspaceSelector";
 import { motion, AnimatePresence } from "motion/react";
-import { UnifiedInput } from "@/components/chat/UnifiedInput";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { WorkflowBuilder } from "@/components/workflow/WorkflowBuilder";
-import { api } from '@/lib/api-client';
 
 interface DashboardProps {
   agents: Agent[];
@@ -41,12 +39,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
     toast.success(`Sorted by ${labels[value]}`, { id: 'dashboard-sort-toast' });
   };
 
+  const recentAgents = agents
+    .slice()
+    .sort((a, b) => (b.lastActiveTimestamp || 0) - (a.lastActiveTimestamp || 0)) // Sort by recent timestamp
+    .slice(0, 4);
+
   const filteredAgents = agents
     .filter(a => a.name.toLowerCase().includes(search.toLowerCase()) || a.description.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       if (sortBy === 'tasks') return (b.tasksCompleted || 0) - (a.tasksCompleted || 0);
-      // For demo, recent uses ID comparison or we could add a date field
       return b.id.localeCompare(a.id);
     });
 
@@ -196,44 +198,55 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   </div>
                 </div>
 
-                {/* Dynamic Responsive Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6 gap-8 pb-12">
-                  {filteredAgents.map((agent, i) => (
-                    <motion.div
-                      key={agent.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.04, type: "spring", stiffness: 260, damping: 20 }}
+                {/* Recent Agents Section */}
+                {search === '' && recentAgents.length > 0 && (
+                  <div className="space-y-6">
+                    <h2 className="text-[18px] font-bold text-[var(--text-primary)] tracking-tight">Recent</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                      {recentAgents.map((agent, i) => (
+                        <motion.div
+                          key={`recent-${agent.id}`}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.04 }}
+                        >
+                          <AgentCard agent={agent} onClick={() => onSelectAgent(agent)} />
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* All Agents Section */}
+                <div className="space-y-6">
+                  <h2 className="text-[18px] font-bold text-[var(--text-primary)] tracking-tight">All Agents</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+                    {filteredAgents.map((agent, i) => (
+                      <motion.div
+                        key={agent.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.04, type: "spring", stiffness: 260, damping: 20 }}
+                      >
+                        <AgentCard agent={agent} onClick={() => onSelectAgent(agent)} />
+                      </motion.div>
+                    ))}
+
+                    {/* Create New Placeholder Card - Compact Version */}
+                    <motion.button
+                      onClick={() => setShowWorkflowBuilder(true)}
+                      whileHover={{
+                        y: -4,
+                        transition: { duration: 0.2 }
+                      }}
+                      className="group flex items-center justify-center gap-3 h-full min-h-[88px] rounded-[12px] border border-dashed border-[var(--border-primary)] bg-[var(--bg-tertiary)]/30 hover:bg-[var(--bg-card)] hover:border-[var(--border-secondary)] transition-all duration-300"
                     >
-                      <AgentCard agent={agent} onClick={() => onSelectAgent(agent)} />
-                    </motion.div>
-                  ))}
-
-                  {/* Create New Placeholder Card */}
-                  <motion.button
-                    onClick={() => setShowWorkflowBuilder(true)}
-                    whileHover={{
-                      y: -8,
-                      transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] }
-                    }}
-                    className="group relative flex flex-col items-center justify-center gap-6 h-full min-h-[400px] rounded-[40px] border-2 border-dashed border-[var(--border-primary)] bg-[var(--bg-tertiary)]/20 hover:bg-[var(--bg-card)] hover:border-[var(--border-secondary)] hover:shadow-[0_24px_48px_var(--shadow-color)] transition-all duration-500 overflow-hidden"
-                  >
-                    {/* Animated Background Pattern */}
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none">
-                      <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--glow-color)] blur-[80px] rounded-full -translate-y-1/2 translate-x-1/2" />
-                      <div className="absolute bottom-0 left-0 w-64 h-64 bg-[var(--color-success)]/10 blur-[80px] rounded-full translate-y-1/2 -translate-x-1/2" />
-                    </div>
-
-                    <div className="relative z-10 flex flex-col items-center gap-6">
-                      <div className="w-20 h-20 rounded-full bg-[var(--bg-card)] border border-[var(--border-secondary)] flex items-center justify-center shadow-sm group-hover:scale-110 group-hover:shadow-md transition-all duration-700 ease-out">
-                        <Plus className="w-8 h-8 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors" />
+                      <div className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center group-hover:bg-[var(--bg-primary)] transition-colors">
+                        <Plus className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]" />
                       </div>
-                      <div className="text-center px-8">
-                        <p className="text-[20px] font-semibold text-[var(--text-primary)] mb-2">Create new agent</p>
-                        <p className="text-[14px] text-[var(--text-muted)] leading-relaxed max-w-[200px] mx-auto">Deploy a specialized worker to your team</p>
-                      </div>
-                    </div>
-                  </motion.button>
+                      <span className="text-[14px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">Create new agent</span>
+                    </motion.button>
+                  </div>
                 </div>
               </div>
             </div>

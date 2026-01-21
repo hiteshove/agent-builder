@@ -152,6 +152,7 @@ export type Agent = {
   model?: string;
   tasksCompleted?: number;
   lastActive?: string;
+  lastActiveTimestamp?: number; // For sorting
   stepsCompleted?: number;
   workspaceId?: string;
 };

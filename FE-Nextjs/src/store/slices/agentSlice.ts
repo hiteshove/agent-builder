@@ -20,7 +20,8 @@ const initialState: AgentState = {
             avatar: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=100&h=100&fit=crop',
             role: 'Support',
             type: 'chat',
-            lastActive: '2 mins ago'
+            lastActive: '2 mins ago',
+            lastActiveTimestamp: Date.now() - 2 * 60 * 1000
         },
         {
             id: '2',
@@ -32,7 +33,8 @@ const initialState: AgentState = {
             avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=100&h=100&fit=crop',
             role: 'Sales',
             type: 'voice',
-            lastActive: '1 hour ago'
+            lastActive: '1 hour ago',
+            lastActiveTimestamp: Date.now() - 60 * 60 * 1000
         },
         {
             id: '3',
@@ -44,7 +46,8 @@ const initialState: AgentState = {
             avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop',
             role: 'Admin',
             type: 'iframe',
-            lastActive: 'Just now'
+            lastActive: 'Just now',
+            lastActiveTimestamp: Date.now()
         },
         {
             id: '4',
@@ -56,7 +59,8 @@ const initialState: AgentState = {
             avatar: 'https://images.unsplash.com/photo-1517849845537-4d257902454a?w=100&h=100&fit=crop',
             role: 'Backend',
             type: 'api',
-            lastActive: '1 day ago'
+            lastActive: '1 day ago',
+            lastActiveTimestamp: Date.now() - 24 * 60 * 60 * 1000
         }
     ],
     currentAgent: null,

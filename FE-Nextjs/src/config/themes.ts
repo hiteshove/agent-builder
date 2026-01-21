@@ -12,6 +12,7 @@ export interface ThemeTokens {
   bgCard: string;
   bgCardHover: string;
   bgInput: string;
+  bgSurfaceVariant: string;
   bgOverlay: string;
   
   // Text colors
@@ -57,6 +58,7 @@ const lightTheme: ThemeTokens = {
   bgCard: '#FFFFFF',
   bgCardHover: '#FAFAFA',
   bgInput: '#FFFFFF',
+  bgSurfaceVariant: '#f1f4f9',
   bgOverlay: 'rgba(0, 0, 0, 0.5)',
   
   textPrimary: '#18181B',
@@ -96,6 +98,7 @@ const darkTheme: ThemeTokens = {
   bgCard: '#18181B',
   bgCardHover: '#27272A',
   bgInput: '#27272A',
+  bgSurfaceVariant: '#18181B',
   bgOverlay: 'rgba(0, 0, 0, 0.7)',
   
   textPrimary: '#FAFAFA',
@@ -135,6 +138,7 @@ const auroraTheme: ThemeTokens = {
   bgCard: '#1A1A2E',
   bgCardHover: '#252540',
   bgInput: '#252540',
+  bgSurfaceVariant: '#1A1A2E',
   bgOverlay: 'rgba(10, 10, 18, 0.8)',
   
   textPrimary: '#F8FAFC',
@@ -182,6 +186,7 @@ export function generateCSSVariables(theme: ThemeTokens): Record<string, string>
     '--bg-card': theme.bgCard,
     '--bg-card-hover': theme.bgCardHover,
     '--bg-input': theme.bgInput,
+    '--bg-surface-variant': theme.bgSurfaceVariant,
     '--bg-overlay': theme.bgOverlay,
     
     '--text-primary': theme.textPrimary,
