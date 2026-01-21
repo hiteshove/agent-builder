@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { X, Search, Grid, List, Folder, ChevronRight, Check, FolderOpen } from 'lucide-react';
+import { X, Search, Grid, List, ChevronRight, Check, FolderOpen } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { FileIcon } from '@/components/knowledge/FileIcon';
@@ -96,6 +96,11 @@ export const KnowledgeBasePickerModal: React.FC<KnowledgeBasePickerModalProps> =
         return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     };
 
+    const handleClose = () => {
+        onSelect([]);
+        onClose();
+    };
+
     if (!isOpen) return null;
 
     return (
@@ -108,20 +113,16 @@ export const KnowledgeBasePickerModal: React.FC<KnowledgeBasePickerModalProps> =
                     className="bg-[var(--bg-primary)] rounded-2xl shadow-2xl w-full max-w-4xl h-[80vh] flex flex-col overflow-hidden border border-[var(--border-primary)]"
                 >
                     {/* Header */}
-                    <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-primary)] bg-[var(--bg-card)]">
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-[var(--accent-primary)] flex items-center justify-center">
-                                <Folder className="w-5 h-5 text-[var(--text-inverse)]" />
-                            </div>
-                            <div>
-                                <h2 className="text-lg font-semibold text-[var(--text-primary)]">Select Knowledge Base Files</h2>
-                                <p className="text-sm text-[var(--text-muted)]">
-                                    {selectedIds.size} item{selectedIds.size !== 1 ? 's' : ''} selected • Double-click folder to open
-                                </p>
-                            </div>
+                    <div className="flex items-center justify-between p-6 border-b border-[var(--border-primary)]">
+                        <div>
+                            <h3 className="text-xl font-bold text-[var(--text-primary)]">Select Knowledge Base Files</h3>
+                            <p className="text-sm text-[var(--text-muted)] mt-1">Choose files to train your agent on</p>
                         </div>
-                        <button onClick={onClose} className="p-2 hover:bg-[var(--bg-tertiary)] rounded-full transition-colors">
-                            <X className="w-5 h-5 text-[var(--text-muted)]" />
+                        <button
+                            onClick={handleClose}
+                            className="p-2 hover:bg-[var(--bg-tertiary)] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                        >
+                            <X className="w-5 h-5" />
                         </button>
                     </div>
 
@@ -309,7 +310,7 @@ export const KnowledgeBasePickerModal: React.FC<KnowledgeBasePickerModalProps> =
                         </p>
                         <div className="flex gap-3">
                             <button
-                                onClick={onClose}
+                                onClick={handleClose}
                                 className="px-4 py-2 text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)] rounded-lg transition-colors"
                             >
                                 Cancel

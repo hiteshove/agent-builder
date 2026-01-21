@@ -201,7 +201,7 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent
     animate={{ opacity: 1, scale: 1 }}
     whileHover={{ y: -3, scale: 1.02 }}
     whileTap={{ scale: 0.98 }}
-    onClick={() => item.agent ? onSelectAgent?.(item.agent) : onSearch(item.title)}
+    onClick={() => item.agent ? onSelectAgent?.(item.agent) : onSearch(`Hey, I want to build the "${item.title}" AI agent`)}
     className="flex items-center gap-3 p-1.5 pr-6 rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-secondary)] transition-all duration-300 group shadow-sm"
   >
     <div className={cn("w-9 h-9 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.bg)}>

@@ -8,12 +8,20 @@ import {
   User,
   Trash2,
   ArrowLeft,
+  ArrowRight,
   Share2,
   ChevronDown,
   Check,
+  Database,
+  Link,
+  Mail,
+  MessageSquare,
+  Phone,
+  Table,
+  FolderOpen
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { Agent } from "@/types/api";
+import { Agent, KnowledgeBaseFile } from "@/types/api";
 import { cn } from "@/lib/utils";
 import { UnifiedInput } from "./UnifiedInput";
 import { toast } from "sonner";
@@ -23,6 +31,24 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useDispatch } from "react-redux";
+import { addAgent } from "@/store/slices/agentSlice";
+import { KnowledgeBasePickerModal } from "../workflow/KnowledgeBasePickerModal";
+import { MockApi } from "@/app/api/mock";
+import { useRouter } from "next/navigation";
+
+interface MessageAction {
+  label: string;
+  value: string;
+  type?: 'primary' | 'secondary' | 'danger';
+  icon?: React.ElementType;
+}
 
 interface Message {
   id: string;
@@ -31,6 +57,7 @@ interface Message {
   timestamp: Date;
   thought?: string;
   attachments?: { file: File; preview: string }[];
+  actions?: MessageAction[];
 }
 
 interface ChatInterfaceProps {
@@ -54,6 +81,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onSwitchAgent,
   isPreview = false,
 }) => {
+  const dispatch = useDispatch();
+  const router = useRouter();
   const [currentModel, setCurrentModel] = useState(agent.model || "GPT-4o");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -64,7 +93,33 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
   const hasProcessedInitial = useRef(false);
 
-  // Initialize welcome message on client side to avoid hydration mismatch with Dates
+  // Agent Builder State
+  const [buildState, setBuildState] = useState<{
+    isActive: boolean;
+    step: 'idle' | 'name' | 'role' | 'tone' | 'datasource' | 'db_string' | 'db_table' | 'output' | 'finished';
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string };
+  }>({
+    isActive: false,
+    step: 'idle',
+    data: {}
+  });
+
+  // Modals
+  const [isKBPickerOpen, setIsKBPickerOpen] = useState(false);
+  const [kbFiles, setKBFiles] = useState<KnowledgeBaseFile[]>([]);
+  const [isTablePickerOpen, setIsTablePickerOpen] = useState(false);
+  const mockTables = ["users", "orders", "products", "transactions", "analytics_events"];
+
+  // Load KB files for the picker
+  useEffect(() => {
+    const loadKBFiles = async () => {
+      const files = await MockApi.getKnowledgeBaseFiles('default-workspace');
+      setKBFiles(files);
+    };
+    loadKBFiles();
+  }, []);
+
+  // Initialize welcome message
   useEffect(() => {
     if (messages.length === 0 && !initialMessage) {
       setMessages([
@@ -77,7 +132,253 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       ]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Run once on mount
+  }, []); 
+
+  const handleAgentCreation = (finalData: typeof buildState.data) => {
+    const newAgent: Agent = {
+      id: Math.random().toString(36).substring(7),
+      name: finalData.name || "New Agent",
+      description: finalData.description || "Created via chat",
+      role: finalData.role || "Assistant",
+      model: "GPT-4o",
+      status: "idle",
+      type: "chat",
+      tasksCompleted: 0,
+      lastActive: "Just now",
+      lastActiveTimestamp: Date.now(),
+      avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${finalData.name}`,
+    };
+    dispatch(addAgent(newAgent));
+    toast.success("Agent created successfully!");
+    return newAgent;
+  };
+
+  const processResponse = (userInput: string) => {
+    const lowerInput = userInput.toLowerCase();
+    
+    // Check for build initiation
+    if (!buildState.isActive && lowerInput.includes('i want to build')) {
+      setBuildState(prev => ({ ...prev, isActive: true, step: 'name' }));
+      
+      if (lowerInput.includes("market analyzer")) return "Let's build a powerful Market Analyzer. What shall we call this analyst?";
+      if (lowerInput.includes("content strategist")) return "A new Content Strategist! What name fits this creative partner?";
+      if (lowerInput.includes("code reviewer pro")) return "Excellent choice. What should we name your code review assistant?";
+      if (lowerInput.includes("customer support")) return "Customer Support agents are essential. What name would you like to give your support rep?";
+      return "I can help you build a new agent. What should we name it?";
+    }
+
+    if (buildState.isActive) {
+      switch (buildState.step) {
+        case 'name':
+          setBuildState(prev => ({ ...prev, step: 'role', data: { ...prev.data, name: userInput } }));
+          // Contextual role questions
+          if (buildState.data.name?.toLowerCase().includes("market") || userInput.toLowerCase().includes("market")) return "What specific market or sector will it focus on?";
+          if (buildState.data.name?.toLowerCase().includes("content") || userInput.toLowerCase().includes("content")) return "What kind of content channels will it be optimizing for?";
+          if (buildState.data.name?.toLowerCase().includes("code") || userInput.toLowerCase().includes("code")) return "What languages or frameworks should it specialize in?";
+          if (buildState.data.name?.toLowerCase().includes("support") || userInput.toLowerCase().includes("support")) return "What product or service will it be supporting?";
+          return "What should be the primary role description?";
+
+        case 'role':
+          setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, description: userInput, role: userInput } }));
+          return "What tone of voice should the agent use? (e.g., Professional, Witty, Empathetic)";
+
+        case 'tone':
+          setBuildState(prev => ({ ...prev, step: 'datasource', data: { ...prev.data, tone: userInput } }));
+          return {
+            content: "Okay. What data source should I connect to?",
+            actions: [
+              { label: "Knowledge Base", value: "kb", icon: FolderOpen, type: "primary" as const },
+              { label: "Database", value: "db", icon: Database, type: "secondary" as const },
+              { label: "Connectors", value: "api", icon: Link, type: "secondary" as const }
+            ]
+          };
+
+        case 'db_string':
+          setBuildState(prev => ({ ...prev, step: 'db_table', data: { ...prev.data, dbString: userInput } }));
+          setIsTablePickerOpen(true); // Open table picker immediately
+          return "Connecting to database... Please select a table from the list below.";
+
+        case 'output':
+           setBuildState(prev => ({ ...prev, step: 'finished', data: { ...prev.data, outputChannel: userInput } }));
+           // Trigger creation
+           const newAgent = handleAgentCreation(buildState.data);
+           return {
+             content: "Perfect! I'm initializing the agent with these settings... Done!",
+             actions: [
+               { label: "Go to Agent Dashboard", value: `goto_agent:${newAgent.id}`, icon: ArrowRight, type: "primary" as const }
+             ]
+           };
+
+        default:
+          return `I've noted that. Anything else?`;
+      }
+    }
+
+    return `As your **${agent.name}**, I've processed your request: "${userInput}".\n\nI'm currently analyzing the context using \`${currentModel}\` to give you the most accurate result.`;
+  };
+
+  const handleActionClick = (action: MessageAction) => {
+    if (action.value.startsWith('goto_agent:')) {
+      const agentId = action.value.split(':')[1];
+      router.push(`/agent/${agentId}`);
+      return;
+    }
+
+    // Add user message for the action
+    const userMsg: Message = {
+      id: Date.now().toString(),
+      role: "user",
+      content: `Selected: ${action.label}`,
+      timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setIsTyping(true);
+
+    // Process logic
+    setTimeout(() => {
+      let response: string | { content: string; actions: MessageAction[] } = "";
+
+      if (buildState.step === 'datasource') {
+        if (action.value === 'kb') {
+          setIsKBPickerOpen(true);
+          response = "Please select files from your Knowledge Base.";
+        } else if (action.value === 'db') {
+          setBuildState(prev => ({ ...prev, step: 'db_string', data: { ...prev.data, dataSourceType: 'database' } }));
+          response = "Please provide the database connection string.";
+        } else {
+          setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dataSourceType: 'api' } }));
+          response = {
+             content: "How would you like the agent to send updates to the customer?",
+             actions: [
+               { label: "Email", value: "email", icon: Mail, type: "primary" as const },
+               { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
+               { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+             ]
+          };
+        }
+      } else if (buildState.step === 'output') {
+         setBuildState(prev => ({ ...prev, step: 'finished', data: { ...prev.data, outputChannel: action.value } }));
+         
+         const delay = Math.floor(Math.random() * 4000) + 1000; // 1-5 seconds
+         
+         setTimeout(() => {
+           const newAgent = handleAgentCreation(buildState.data);
+           const agentMsg: Message = {
+             id: (Date.now() + 1).toString(),
+             role: "agent",
+             content: "Perfect! I'm initializing the agent with these settings... Done!",
+             actions: [
+               { label: "Go to Agent Dashboard", value: `goto_agent:${newAgent.id}`, icon: ArrowRight, type: "primary" as const }
+             ],
+             timestamp: new Date(),
+           };
+           setMessages(prev => [...prev, agentMsg]);
+           setIsTyping(false);
+         }, delay);
+         return;
+      }
+
+      const agentMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "agent",
+        content: typeof response === 'string' ? response : response.content,
+        actions: typeof response !== 'string' ? response.actions : undefined,
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, agentMsg]);
+      setIsTyping(false);
+    }, 1000);
+  };
+
+  const handleKBSelect = (files: KnowledgeBaseFile[]) => {
+    setIsKBPickerOpen(false);
+    
+    // Handle cancellation or empty selection
+    if (!files || files.length === 0) {
+      const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: "Cancelled selection",
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, userMsg]);
+      setIsTyping(true);
+
+      setTimeout(() => {
+        const agentMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "agent",
+          content: "No files selected. What data source should I connect to instead?",
+          actions: [
+            { label: "Knowledge Base", value: "kb", icon: FolderOpen, type: "primary" as const },
+            { label: "Database", value: "db", icon: Database, type: "secondary" as const },
+            { label: "Connectors", value: "api", icon: Link, type: "secondary" as const }
+          ],
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+        // Reset step to datasource to allow re-selection
+        setBuildState(prev => ({ ...prev, step: 'datasource' })); 
+      }, 1000);
+      return;
+    }
+
+    const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: `Selected ${files.length} file(s) from Knowledge Base`,
+        timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setIsTyping(true);
+
+    setTimeout(() => {
+        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dataSourceType: 'kb' } }));
+        const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "How would you like the agent to send updates to the customer?",
+            actions: [
+                { label: "Email", value: "email", icon: Mail, type: "primary" as const },
+                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
+                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+            ],
+            timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+    }, 1000);
+  };
+
+  const handleTableSelect = (table: string) => {
+    setIsTablePickerOpen(false);
+    const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: `Selected table: ${table}`,
+        timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setIsTyping(true);
+
+    setTimeout(() => {
+        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: table } }));
+        const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "How would you like the agent to send updates to the customer?",
+            actions: [
+                { label: "Email", value: "email", icon: Mail, type: "primary" as const },
+                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
+                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+            ],
+            timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+    }, 1000);
+  };
 
   useEffect(() => {
     if (initialMessage && !hasProcessedInitial.current) {
@@ -91,11 +392,13 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setMessages((prev) => [...prev, userMsg]);
       setIsTyping(true);
       setTimeout(() => {
+        const response = processResponse(initialMessage);
         const agentMsg: Message = {
           id: (Date.now() + 1).toString(),
           role: "agent",
-          content: `I received your request: "${initialMessage}". Processing it now...`,
-          thought: "Analyzing user request from initial input...",
+          content: typeof response === 'string' ? response : response.content,
+          actions: typeof response !== 'string' ? response.actions : undefined,
+          thought: "Analyzing user request...",
           timestamp: new Date(),
         };
         setMessages((prev) => [...prev, agentMsg]);
@@ -130,11 +433,13 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
     // Mock agent response
     setTimeout(() => {
+      const response = processResponse(text);
       const agentMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: "agent",
-        content: `As your **${agent.name}**, I've processed your request.\n\nHere is a summary:\n\n* Analyzed input: *"${text}"*\n* Attachments received: **${files.length}**\n\nI'm currently analyzing the context using \`${currentModel}\` to give you the most accurate result.`,
-        thought: "Analyzing user intent and checking available tools...",
+        content: typeof response === 'string' ? response : response.content,
+        actions: typeof response !== 'string' ? response.actions : undefined,
+        thought: "Analyzing input...",
         timestamp: new Date(),
       };
       setMessages((prev) => [...prev, agentMsg]);
@@ -704,6 +1009,27 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           {msg.content}
                         </ReactMarkdown>
                       </div>
+
+                      {/* Render Actions */}
+                      {msg.actions && msg.actions.length > 0 && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {msg.actions.map((action, idx) => (
+                            <button
+                              key={idx}
+                              onClick={() => handleActionClick(action)}
+                              className={cn(
+                                "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all hover:-translate-y-0.5 active:scale-95",
+                                action.type === 'primary' 
+                                  ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-lg shadow-[var(--accent-primary)]/20" 
+                                  : "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-primary)]"
+                              )}
+                            >
+                              {action.icon && <action.icon className="w-4 h-4" />}
+                              {action.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <span
@@ -761,6 +1087,40 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Knowledge Base Picker Modal */}
+      <KnowledgeBasePickerModal
+        isOpen={isKBPickerOpen}
+        onClose={() => setIsKBPickerOpen(false)}
+        onSelect={(files) => handleKBSelect(files)}
+        files={kbFiles}
+        initialSelected={[]}
+      />
+
+      {/* Database Table Picker Dialog */}
+      <Dialog open={isTablePickerOpen} onOpenChange={setIsTablePickerOpen}>
+        <DialogContent className="sm:max-w-[425px] bg-[var(--bg-card)] border-[var(--border-primary)]">
+          <DialogHeader>
+            <DialogTitle className="text-[var(--text-primary)]">Select Table</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+             <div className="flex flex-col gap-2">
+                {mockTables.map((table) => (
+                  <button
+                    key={table}
+                    onClick={() => handleTableSelect(table)}
+                    className="flex items-center gap-3 w-full p-3 rounded-xl border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] transition-all text-left"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
+                      <Table className="w-4 h-4 text-[var(--accent-primary)]" />
+                    </div>
+                    <span className="text-sm font-medium text-[var(--text-primary)]">{table}</span>
+                  </button>
+                ))}
+             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
