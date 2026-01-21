@@ -4,22 +4,19 @@ import {
   ArrowRight,
   User,
   LayoutGrid,
-  Mic,
   FileText,
   Sparkles,
   Command,
   AudioLines,
   FileUp,
-  ImagePlus,
   Brain,
   Lightbulb,
   Ellipsis,
   ChevronRight,
-  Orbit
+  type LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import type { Agent } from '@/types/api';
 import { UnifiedInput } from './UnifiedInput';
 import { toast } from 'sonner';
@@ -34,6 +31,15 @@ interface MinimalistHomeProps {
   highlightedAgentId?: string | null;
 }
 
+interface ChipItem {
+  id: string;
+  title: string;
+  icon: LucideIcon;
+  bg: string;
+  color: string;
+  agent?: Agent;
+}
+
 export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   onSearch,
   onNewAgent,
@@ -45,7 +51,6 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [isFabHovered, setIsFabHovered] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -102,13 +107,6 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
     })),
     ...templates.map((t, i) => ({ ...t, id: `template-${i}` }))
   ].slice(0, 11); // 11 items + 1 "More" chip = 12 items
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (query.trim()) {
-      onSearch(query);
-    }
-  };
 
   return (
     <div className="flex-1 flex flex-col bg-[var(--bg-primary)] items-center justify-center p-8 relative overflow-hidden">
@@ -227,7 +225,7 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
 };
 
 // Helper components to keep the code clean
-const Chip = ({ item, onSelectAgent, onSearch }: { item: any, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => (
+const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => (
   <motion.button
     initial={{ opacity: 0, scale: 0.9 }}
     animate={{ opacity: 1, scale: 1 }}
