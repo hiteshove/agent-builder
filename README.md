@@ -7,15 +7,14 @@ A powerful Agent Builder application with a NestJS backend and Next.js frontend.
 If you just want to run the application without building the code, follow these steps:
 
 ### 1. Download Configuration Files
-
-Download the production `docker-compose.prod.yml` file and the environment template:
+Download the production `docker-compose` file and the environment template:
 
 ```bash
 # Download docker-compose file
-curl -o docker-compose.yml https://raw.githubusercontent.com/shomronj/agent-builder/main/docker-compose.prod.yml
+curl -o docker-compose.yml https://raw.githubusercontent.com/shomronj/agent-builder/FE-MOCK/docker-compose.prod.yml
 
 # Download environment template
-curl -o .env https://raw.githubusercontent.com/shomronj/agent-builder/main/.env.example
+curl -o .env https://raw.githubusercontent.com/shomronj/agent-builder/FE-MOCK/.env.example
 ```
 
 ### 2. Configure Environment
