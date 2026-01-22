@@ -65,3 +65,10 @@ jobs:
           # Pass build args if needed (though secrets should be runtime env vars)
           build-args: |
             NODE_ENV=production
+            NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+            NEXTAUTH_URL=http://localhost:3000
+            NEXTAUTH_SECRET=dummy_secret_for_build
+            AZURE_AD_CLIENT_ID=dummy_client_id
+            AZURE_AD_CLIENT_SECRET=dummy_client_secret
+            AZURE_AD_TENANT_ID=dummy_tenant_id
+            AZURE_AD_CALLBACK_URL=/api/auth/azure-ad/custom-callback
