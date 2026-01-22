@@ -1,0 +1,32 @@
+name: Delete Old Container Images
+
+on:
+  workflow_run:
+    workflows: ["Publish Docker Images"]
+    types:
+      - completed
+  workflow_dispatch: # Allows manual trigger
+  schedule:
+    - cron: '0 0 * * *' # Run daily at midnight
+
+jobs:
+  clean-images:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Delete old images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: 'agent-builder/backend'
+          package-type: 'container'
+          min-versions-to-keep: 2
+          delete-only-untagged-versions: 'false'
+
+      - name: Delete old images (frontend)
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: 'agent-builder/frontend'
+          package-type: 'container'
+          min-versions-to-keep: 2
+          delete-only-untagged-versions: 'false'
