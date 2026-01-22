@@ -29,9 +29,9 @@ import ConnectionsSettings from './ConnectionsSettings';
 
 interface SettingsProps {
   user: {
-    displayName?: string;
+    displayName?: string | null;
     avatarUrl?: string | null;
-    email?: string;
+    email?: string | null;
   };
   onSignOut: () => void;
   onBack?: () => void;
