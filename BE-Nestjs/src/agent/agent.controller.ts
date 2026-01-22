@@ -1,0 +1,114 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Query,
+} from '@nestjs/common';
+import { AgentService } from './agent.service';
+import { 
+  CreateAgentDto, 
+  UpdateAgentDto, 
+  QueryAgentDto,
+  ExecuteAgentDto,
+  QueryExecutionDto
+} from './dto/agent.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+
+@Controller('agents')
+@UseGuards(JwtAuthGuard)
+export class AgentController {
+  constructor(private readonly agentService: AgentService) {}
+
+  /**
+   * Create a new agent
+   * POST /agents
+   */
+  @Post()
+  create(@Body() createAgentDto: CreateAgentDto, @CurrentUser() user: any) {
+    return this.agentService.create(createAgentDto, user.id);
+  }
+
+  /**
+   * Get all agents (optionally filtered)
+   * GET /agents?workspaceId=xxx&isActive=true
+   */
+  @Get()
+  findAll(@CurrentUser() user: any, @Query() queryAgentDto: QueryAgentDto) {
+    return this.agentService.findAll(user.id, queryAgentDto);
+  }
+
+  /**
+   * Get agents by workspace ID
+   * GET /agents/workspace/:workspaceId
+   */
+  @Get('workspace/:workspaceId')
+  findByWorkspace(
+    @Param('workspaceId') workspaceId: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.agentService.findByWorkspace(workspaceId, user.id);
+  }
+
+  /**
+   * Get a single agent by ID
+   * GET /agents/:id
+   */
+  @Get(':id')
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.agentService.findOne(id, user.id);
+  }
+
+  /**
+   * Update an agent
+   * PATCH /agents/:id
+   */
+  @Patch(':id')
+  update(
+    @Param('id') id: string,
+    @Body() updateAgentDto: UpdateAgentDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.agentService.update(id, updateAgentDto, user.id);
+  }
+
+  /**
+   * Delete an agent
+   * DELETE /agents/:id
+   */
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.agentService.remove(id, user.id);
+  }
+
+  /**
+   * Execute an agent
+   * POST /agents/:id/execute
+   */
+  @Post(':id/execute')
+  execute(
+    @Param('id') id: string,
+    @Body() executeAgentDto: ExecuteAgentDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.agentService.execute(id, executeAgentDto, user.id);
+  }
+
+  /**
+   * Get execution history for an agent
+   * GET /agents/:id/executions
+   */
+  @Get(':id/executions')
+  getExecutions(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Query() queryDto: QueryExecutionDto,
+  ) {
+    return this.agentService.getExecutions(id, user.id, queryDto);
+  }
+}

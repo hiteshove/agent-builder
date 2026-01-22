@@ -1,0 +1,373 @@
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateWorkspaceDto } from './dto/create-workspace.dto';
+import { UpdateWorkspaceDto } from './dto/update-workspace.dto';
+import { AddMemberDto, WorkspaceRole } from './dto/add-member.dto';
+import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
+
+@Injectable()
+export class WorkspaceService {
+  constructor(private prisma: PrismaService) {}
+
+  async create(createWorkspaceDto: CreateWorkspaceDto, userId: string) {
+    // Create workspace and add creator as owner
+    const workspace = await this.prisma.workspace.create({
+      data: {
+        ...createWorkspaceDto,
+        users: {
+          create: {
+            userId,
+            role: 'owner',
+          },
+        },
+      },
+      include: {
+        users: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return workspace;
+  }
+
+  async findAll(userId: string) {
+    const workspaces = await this.prisma.workspace.findMany({
+      where: {
+        users: {
+          some: {
+            userId,
+          },
+        },
+      },
+      include: {
+        users: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                name: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            agents: true,
+          },
+        },
+      },
+    });
+
+    return workspaces;
+  }
+
+  async findOne(id: string, userId: string) {
+    const workspace = await this.prisma.workspace.findFirst({
+      where: {
+        id,
+        users: {
+          some: {
+            userId,
+          },
+        },
+      },
+      include: {
+        users: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                name: true,
+              },
+            },
+          },
+        },
+        agents: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            createdAt: true,
+          },
+        },
+        _count: {
+          select: {
+            agents: true,
+          },
+        },
+      },
+    });
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    return workspace;
+  }
+
+  async update(id: string, updateWorkspaceDto: UpdateWorkspaceDto, userId: string) {
+    // Check if user has permission to update (admin or owner)
+    const userWorkspace = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId: id,
+        userId,
+        role: {
+          in: ['admin', 'owner'],
+        },
+      },
+    });
+
+    if (!userWorkspace) {
+      throw new ForbiddenException('You do not have permission to update this workspace');
+    }
+
+    const workspace = await this.prisma.workspace.update({
+      where: { id },
+      data: updateWorkspaceDto,
+      include: {
+        users: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return workspace;
+  }
+
+  async remove(id: string, userId: string) {
+    // Check if user is the owner
+    const userWorkspace = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId: id,
+        userId,
+        role: 'owner',
+      },
+    });
+
+    if (!userWorkspace) {
+      throw new ForbiddenException('Only workspace owners can delete workspaces');
+    }
+
+    await this.prisma.workspace.delete({
+      where: { id },
+    });
+
+    return { message: 'Workspace deleted successfully' };
+  }
+
+  async addMember(workspaceId: string, addMemberDto: AddMemberDto, userId: string) {
+    // Check if user has permission to add members (admin or owner)
+    const userWorkspace = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId,
+        role: {
+          in: ['admin', 'owner'],
+        },
+      },
+    });
+
+    if (!userWorkspace) {
+      throw new ForbiddenException('You do not have permission to add members to this workspace');
+    }
+
+    // Find the user to add
+    const userToAdd = await this.prisma.user.findUnique({
+      where: { email: addMemberDto.email },
+    });
+
+    if (!userToAdd) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Check if user is already a member
+    const existingMember = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId: userToAdd.id,
+      },
+    });
+
+    if (existingMember) {
+      throw new BadRequestException('User is already a member of this workspace');
+    }
+
+    // Add the member
+    const member = await this.prisma.userWorkspace.create({
+      data: {
+        workspaceId,
+        userId: userToAdd.id,
+        role: addMemberDto.role,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    return member;
+  }
+
+  async getMembers(workspaceId: string, userId: string) {
+    // Check if user has access to this workspace
+    const userWorkspace = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId,
+      },
+    });
+
+    if (!userWorkspace) {
+      throw new ForbiddenException('You do not have access to this workspace');
+    }
+
+    const members = await this.prisma.userWorkspace.findMany({
+      where: {
+        workspaceId,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            createdAt: true,
+          },
+        },
+      },
+      orderBy: {
+        joinedAt: 'asc',
+      },
+    });
+
+    return members;
+  }
+
+  async updateMemberRole(
+    workspaceId: string,
+    memberId: string,
+    updateMemberRoleDto: UpdateMemberRoleDto,
+    userId: string,
+  ) {
+    // Check if user has permission to update roles (admin or owner)
+    const userWorkspace = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId,
+        role: {
+          in: ['admin', 'owner'],
+        },
+      },
+    });
+
+    if (!userWorkspace) {
+      throw new ForbiddenException('You do not have permission to update member roles');
+    }
+
+    // Check if trying to update owner role
+    const memberToUpdate = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId: memberId,
+      },
+    });
+
+    if (!memberToUpdate) {
+      throw new NotFoundException('Member not found in this workspace');
+    }
+
+    if (memberToUpdate.role === 'owner' && updateMemberRoleDto.role !== 'owner') {
+      throw new BadRequestException('Cannot change owner role');
+    }
+
+    const updatedMember = await this.prisma.userWorkspace.update({
+      where: {
+        id: memberToUpdate.id,
+      },
+      data: {
+        role: updateMemberRoleDto.role,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+          },
+        },
+      },
+    });
+
+    return updatedMember;
+  }
+
+  async removeMember(workspaceId: string, memberId: string, userId: string) {
+    // Check if user has permission to remove members (admin or owner)
+    const userWorkspace = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId,
+        role: {
+          in: ['admin', 'owner'],
+        },
+      },
+    });
+
+    if (!userWorkspace) {
+      throw new ForbiddenException('You do not have permission to remove members from this workspace');
+    }
+
+    // Check if trying to remove owner
+    const memberToRemove = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId: memberId,
+      },
+    });
+
+    if (!memberToRemove) {
+      throw new NotFoundException('Member not found in this workspace');
+    }
+
+    if (memberToRemove.role === 'owner') {
+      throw new BadRequestException('Cannot remove workspace owner');
+    }
+
+    // Don't allow removing yourself
+    if (memberId === userId) {
+      throw new BadRequestException('You cannot remove yourself from the workspace');
+    }
+
+    await this.prisma.userWorkspace.delete({
+      where: {
+        id: memberToRemove.id,
+      },
+    });
+
+    return { message: 'Member removed successfully' };
+  }
+}
