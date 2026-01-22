@@ -146,7 +146,7 @@ export type Agent = {
   name: string;
   description: string;
   role?: string;
-  type?: 'voice' | 'chat' | 'iframe' | 'api';
+  type?: 'voice' | 'chat' | 'iframe' | 'api' | 'dashboard';
   avatar?: string;
   status?: 'idle' | 'running' | 'paused' | 'draft';
   model?: string;
@@ -155,4 +155,5 @@ export type Agent = {
   lastActiveTimestamp?: number; // For sorting
   stepsCompleted?: number;
   workspaceId?: string;
+  outputChannel?: 'email' | 'sms' | 'call';
 };

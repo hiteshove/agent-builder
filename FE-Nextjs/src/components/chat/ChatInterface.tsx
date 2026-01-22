@@ -142,11 +142,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       role: finalData.role || "Assistant",
       model: "GPT-4o",
       status: "idle",
-      type: "chat",
+      type: "dashboard",
       tasksCompleted: 0,
       lastActive: "Just now",
       lastActiveTimestamp: Date.now(),
       avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${finalData.name}`,
+      outputChannel: finalData.outputChannel || "email",
     };
     dispatch(addAgent(newAgent));
     toast.success("Agent created successfully!");
@@ -187,7 +188,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           return {
             content: "Okay. What data source should I connect to?",
             actions: [
-              { label: "Knowledge Base", value: "kb", icon: FolderOpen, type: "primary" as const },
+              { label: "Knowledge Base", value: "kb", icon: FolderOpen, type: "secondary" as const },
               { label: "Database", value: "db", icon: Database, type: "secondary" as const },
               { label: "Connectors", value: "api", icon: Link, type: "secondary" as const }
             ]
@@ -199,9 +200,10 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           return "Connecting to database... Please select a table from the list below.";
 
         case 'output':
-           setBuildState(prev => ({ ...prev, step: 'finished', data: { ...prev.data, outputChannel: userInput } }));
+           const updatedData = { ...buildState.data, outputChannel: userInput as 'email' | 'sms' | 'call' };
+           setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
            // Trigger creation
-           const newAgent = handleAgentCreation(buildState.data);
+           const newAgent = handleAgentCreation(updatedData);
            return {
              content: "Perfect! I'm initializing the agent with these settings... Done!",
              actions: [
@@ -250,19 +252,20 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           response = {
              content: "How would you like the agent to send updates to the customer?",
              actions: [
-               { label: "Email", value: "email", icon: Mail, type: "primary" as const },
+               { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
              ]
           };
         }
       } else if (buildState.step === 'output') {
-         setBuildState(prev => ({ ...prev, step: 'finished', data: { ...prev.data, outputChannel: action.value } }));
+         const updatedData = { ...buildState.data, outputChannel: action.value as 'email' | 'sms' | 'call' };
+         setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
          
          const delay = Math.floor(Math.random() * 4000) + 1000; // 1-5 seconds
          
          setTimeout(() => {
-           const newAgent = handleAgentCreation(buildState.data);
+           const newAgent = handleAgentCreation(updatedData);
            const agentMsg: Message = {
              id: (Date.now() + 1).toString(),
              role: "agent",
@@ -310,7 +313,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           role: "agent",
           content: "No files selected. What data source should I connect to instead?",
           actions: [
-            { label: "Knowledge Base", value: "kb", icon: FolderOpen, type: "primary" as const },
+            { label: "Knowledge Base", value: "kb", icon: FolderOpen, type: "secondary" as const },
             { label: "Database", value: "db", icon: Database, type: "secondary" as const },
             { label: "Connectors", value: "api", icon: Link, type: "secondary" as const }
           ],
@@ -340,7 +343,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             role: "agent",
             content: "How would you like the agent to send updates to the customer?",
             actions: [
-                { label: "Email", value: "email", icon: Mail, type: "primary" as const },
+                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
                 { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
                 { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
             ],
@@ -369,7 +372,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             role: "agent",
             content: "How would you like the agent to send updates to the customer?",
             actions: [
-                { label: "Email", value: "email", icon: Mail, type: "primary" as const },
+                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
                 { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
                 { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
             ],
@@ -1098,7 +1101,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       />
 
       {/* Database Table Picker Dialog */}
-      <Dialog open={isTablePickerOpen} onOpenChange={setIsTablePickerOpen}>
+      <Dialog open={isTablePickerOpen}>
         <DialogContent className="sm:max-w-[425px] bg-[var(--bg-card)] border-[var(--border-primary)]">
           <DialogHeader>
             <DialogTitle className="text-[var(--text-primary)]">Select Table</DialogTitle>

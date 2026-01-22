@@ -12,7 +12,8 @@ import { ApiAgentView } from '@/components/agent/ApiAgentView';
 import { MockApi } from '@/app/api/mock';
 import { toast } from 'sonner';
 import { Agent } from '@/types/api';
-import { ArrowLeft, Trash2, Share2, MoreVertical } from 'lucide-react';
+import { ArrowLeft, Trash2, Share2 } from 'lucide-react';
+import { AgentDashboardView } from '@/components/agent/AgentDashboardView';
 
 export default function AgentPage({ params }: { params: Promise<{ id: string }> }) {
     const router = useRouter();
@@ -118,6 +119,7 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
                 {agent.type === 'voice' && <VoiceAgentView agent={agent} />}
                 {agent.type === 'iframe' && <IframeAgentView agent={agent} />}
                 {agent.type === 'api' && <ApiAgentView agent={agent} />}
+                {agent.type === 'dashboard' && <AgentDashboardView agent={agent} />}
             </div>
         </div>
     );
