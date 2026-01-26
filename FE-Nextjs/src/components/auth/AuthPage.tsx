@@ -7,13 +7,15 @@ import {
   Command,
   MessageSquare,
   Mic,
-  Bot,
-  Sparkles
+  Bot
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { useAppDispatch } from '@/store/hooks';
+import { setUser } from '@/store/authSlice';
+import { initializeFromSession } from '@/store/slices/userProfileSlice';
 import styles from './AuthPage.module.css';
 import { motion } from 'motion/react';
 
@@ -27,6 +29,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const dispatch = useAppDispatch();
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -48,8 +51,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
           throw new Error(result.error);
         }
 
+        // Fetch user profile from backend
+        const me = await api.getAboutMe();
+        if (me.data) {
+          dispatch(setUser(me.data));
+          dispatch(
+            initializeFromSession({
+              name: me.data.name,
+              email: me.data.email,
+              image: null,
+              plan: 'Free Plan',
+            })
+          );
+        }
+
         toast.success("Welcome back!");
-        router.push('/chat');
+        router.replace('/chat');
+        router.refresh();
       } else {
         const response = await api.register({
           email,
@@ -73,7 +91,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
         if (result?.error) {
           console.error("Auto login failed:", result.error);
         }
-        router.push('/chat');
+
+        // Fetch user profile from backend
+        const me = await api.getAboutMe();
+        if (me.data) {
+          dispatch(setUser(me.data));
+          dispatch(
+            initializeFromSession({
+              name: me.data.name,
+              email: me.data.email,
+              image: null,
+              plan: 'Free Plan',
+            })
+          );
+        }
+        router.replace('/chat');
+        router.refresh();
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Authentication failed";

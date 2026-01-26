@@ -15,9 +15,14 @@ export default function SettingsPage() {
     const userProfile = useSelector((state: RootState) => state.userProfile);
 
     const handleSignOut = async () => {
-        await api.logout();
-        await signOut({ redirect: false });
-        router.push('/login');
+        api.logout();
+        try {
+            await signOut({ redirect: false });
+        } catch {
+            // Ignore NextAuth logout failures; app auth is cookie-based.
+        }
+        router.replace('/login');
+        router.refresh();
     };
 
     const handleUpdateProfile = async (data: { displayName?: string; avatarUrl?: string | null }) => {

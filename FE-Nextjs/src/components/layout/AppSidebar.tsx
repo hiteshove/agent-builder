@@ -56,8 +56,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   const handleLogout = async () => {
     try {
-      await api.logout();
-      router.push('/login');
+      api.logout();
+      router.replace('/login');
+      router.refresh();
     } catch (error) {
       console.error("Logout failed", error);
     }

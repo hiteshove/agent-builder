@@ -1,18 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
+
+const AUTH_TOKEN_COOKIE_NAME = "auth_token";
+
+function isProbablyAuthenticated(authToken: string | undefined): boolean {
+  if (!authToken) return false;
+
+  // Prefer checking JWT expiry if this is a JWT; otherwise treat as not-authenticated.
+  // Note: this is a UX guard; backend APIs must still validate the token.
+  const parts = authToken.split(".");
+  if (parts.length !== 3) return false;
+
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "===".slice((base64.length + 3) % 4);
+    const payloadJson = atob(padded);
+    const payload = JSON.parse(payloadJson) as { exp?: number };
+
+    if (!payload.exp) return true;
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    return payload.exp > nowSeconds;
+  } catch {
+    return false;
+  }
+}
 
 export async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
-  const searchParams = req.nextUrl.searchParams;
 
-  // Skip middleware for RSC requests to avoid redirect loops
-  if (searchParams.has("_rsc")) {
-    return NextResponse.next();
-  }
-
-  // Check for NextAuth session token
-  const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
-  const isAuthenticated = Boolean(token);
+  // Determine auth from the app's own cookie-based token (set by `api.login`).
+  const authToken = req.cookies.get(AUTH_TOKEN_COOKIE_NAME)?.value;
+  const isAuthenticated = isProbablyAuthenticated(authToken);
 
   // Allow access to API routes, static files, etc.
   if (
