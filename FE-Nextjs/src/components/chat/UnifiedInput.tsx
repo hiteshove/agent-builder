@@ -62,6 +62,20 @@ export const UnifiedInput: React.FC<UnifiedInputProps> = ({
   const isAttached = attachedFiles.length > 0;
   const showSendButton = !isValueEmpty || isAttached || isProcessing;
 
+  // Track previous isProcessing state to detect when submission completes
+  const wasProcessingRef = useRef(false);
+  
+  // Refocus textarea after processing completes
+  useEffect(() => {
+    if (wasProcessingRef.current && !isProcessing) {
+      // Processing just finished, refocus the textarea
+      requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+    }
+    wasProcessingRef.current = isProcessing;
+  }, [isProcessing]);
+
   useEffect(() => {
     if (autoFocus && textareaRef.current) {
       textareaRef.current.focus();
@@ -436,6 +450,7 @@ export const UnifiedInput: React.FC<UnifiedInputProps> = ({
           {showSendButton && (
             <motion.button
               layout
+              onMouseDown={(e) => e.preventDefault()}
               onClick={handleInternalSubmit}
               disabled={isProcessing || (isValueEmpty && !isAttached)}
               whileHover={{ scale: isProcessing ? 1 : 1.02 }}
