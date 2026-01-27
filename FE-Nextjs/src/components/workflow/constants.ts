@@ -51,12 +51,13 @@ export const decisionTreeOptions = [
     'Escalation Ladder',
 ];
 
-export const outputFormatOptions = [
-    'Chat Widget',
-    'Voice Assistant',
-    'iFrame Embed',
-    'API Only',
-];
+export const outputFormatOptions = {
+    voice: 'Voice Assistant',
+    chat: 'Chat Widget',
+    iframe: 'Embedded Iframe',
+    api: 'API Endpoint',
+    dashboard: 'Admin Dashboard'
+};
 
 export interface StepConfig {
     id: number;

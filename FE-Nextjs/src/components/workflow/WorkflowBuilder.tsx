@@ -121,11 +121,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
     try {
       await new Promise(resolve => setTimeout(resolve, 1500));
       toast.success('Agent created successfully!');
+      const reverse = Object.fromEntries(
+        Object.entries(outputFormatOptions).map(([k, v]) => [v, k])
+      );
       onComplete({
         id: draftData?.id,
         name: formData['Agent name'],
         description: formData['Role description'],
         status: 'idle',
+        type: reverse[formData['Output format']] as keyof typeof outputFormatOptions,
         stepsCompleted: 4
       });
     } catch {
@@ -306,7 +310,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                 field="Output format"
                 value={formData['Output format']}
                 onChange={(v) => handleInputChange('Output format', v)}
-                options={outputFormatOptions}
+                options={Object.values(outputFormatOptions)}
                 placeholder="Select output type"
               />
             </FieldWrapper>

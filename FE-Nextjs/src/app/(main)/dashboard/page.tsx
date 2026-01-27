@@ -51,7 +51,8 @@ export default function DashboardPage() {
             tasksCompleted: 0,
             avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${agentData.name}`,
             role: agentData.role || 'General',
-            lastActive: 'Never'
+            lastActive: 'Never',
+            type: agentData.type || 'chat',
         };
         dispatch(addAgent(newAgent));
         toast.success("Agent created successfully!");
