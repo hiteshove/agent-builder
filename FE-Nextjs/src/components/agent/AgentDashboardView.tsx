@@ -267,7 +267,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
           <div className="flex items-center justify-between mb-6">
             <div>
               <h3 className="text-lg font-bold text-[var(--text-primary)]">Pricing Overview</h3>
-              <p className="text-sm text-[var(--text-muted)]">Cost breakdown for this agent</p>
+              <p className="text-sm text-[var(--text-muted)]">Outcome-based cost breakdown for this agent</p>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
