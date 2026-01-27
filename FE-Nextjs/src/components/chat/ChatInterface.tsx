@@ -42,6 +42,7 @@ import { addAgent } from "@/store/slices/agentSlice";
 import { KnowledgeBasePickerModal } from "../workflow/KnowledgeBasePickerModal";
 import { MockApi } from "@/app/api/mock";
 import { useRouter } from "next/navigation";
+import { api } from "@/lib/api-client";
 
 interface MessageAction {
   label: string;
@@ -277,6 +278,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
            };
            setMessages(prev => [...prev, agentMsg]);
            setIsTyping(false);
+           api.sendEmail("pushpender.singh@intelegencia.com", "Agent initialized successfully", newAgent.name, "Agent Initialization");
          }, delay);
          return;
       }
@@ -1077,7 +1079,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             placeholder={`Type a command for ${agent.name}...`}
             leftIconType="paperclip"
             rightButtonType="arrow"
-            autoFocus
+            autoFocus={true}
           />
           <div className="flex items-center justify-center gap-6 mt-6">
             <span className="text-[9px] text-[var(--text-muted)] font-extrabold uppercase tracking-[0.3em]">

@@ -266,6 +266,34 @@ export const api = {
     return del<void>(`/agents/${agentId}`);
   },
 
+  /**
+   * Send email from agent
+   */
+  sendEmail: async (
+    email: string,
+    message: string,
+    agentName?: string,
+    subject?: string
+  ): Promise<ApiResponse<{ success: boolean }>> => {
+    return fetch("/api/send-email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email, message, agentName, subject }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          return Promise.reject(data);
+        }
+        return { data, status: res.status } as ApiResponse<{ success: boolean }>;
+      })
+      .catch((error) => {
+        return Promise.reject(error);
+      });
+  },
+
   // ==========================================================================
   // Cache Management Utilities
   // ==========================================================================
