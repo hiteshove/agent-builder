@@ -565,7 +565,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Check if this is the "Intelegencia Assistant" using a rudimentary check (e.g., specific ID or name)
   const isIntelegencia =
-    agent.name.includes("Intelegencia") || agent.id === "intelegencia";
+    agent.name.includes("Agent Builder") || agent.id === "agent-builder";
 
   return (
     <div className="flex flex-col h-full bg-[var(--bg-primary)]">
@@ -584,13 +584,13 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             {isIntelegencia || allAgents.length <= 1 ? (
               // Static Display
               <div className="flex items-center gap-4 p-2 -ml-2">
-                <div className="w-12 h-12 rounded-2xl bg-[var(--bg-tertiary)] overflow-hidden border border-[var(--border-primary)] p-0.5 relative">
+                {/* <div className="w-12 h-12 rounded-2xl bg-[var(--bg-tertiary)] overflow-hidden border border-[var(--border-primary)] p-0.5 relative">
                   <img
                     src={agent.avatar}
                     alt={agent.name}
                     className="w-full h-full object-cover rounded-[14px]"
                   />
-                </div>
+                </div> */}
                 <div className="text-left">
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-[17px] text-[var(--text-primary)] tracking-tight">

@@ -19,13 +19,13 @@ export default function ChatPage() {
 
     // Default Intelegencia Chat Assistant (dynamically uses the default model)
     const defaultAssistant: Agent = useMemo(() => ({
-        id: 'intelegencia-assistant',
-        name: 'Intelegencia Assistant',
+        id: 'agent-builder',
+        name: 'Agent Builder',
         description: 'Your AI-powered assistant for any task. Ask me anything!',
         model: aiSettings.defaultModel || 'GPT-4o', // Use default model from settings
         status: 'running',
         tasksCompleted: 0,
-        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=intelegencia',
+        avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=agent-builder',
         role: 'General Assistant',
         lastActive: 'Now'
     }), [aiSettings.defaultModel]);

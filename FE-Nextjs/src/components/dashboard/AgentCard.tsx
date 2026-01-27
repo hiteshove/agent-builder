@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, MessageSquare, Globe, Server } from 'lucide-react';
+import { Mic, MessageSquare, Globe, Server,Gauge } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,8 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick }) => {
       case 'voice': return <Mic className="w-3 h-3 text-white" />;
       case 'iframe': return <Globe className="w-3 h-3 text-white" />;
       case 'api': return <Server className="w-3 h-3 text-white" />;
-      default: return <MessageSquare className="w-3 h-3 text-white" />;
+      case 'chat': return <MessageSquare className="w-3 h-3 text-white" />;
+      default: return <Gauge className="w-3 h-3 text-white" />;
     }
   };
 
@@ -26,7 +27,8 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick }) => {
       case 'voice': return "bg-rose-500";
       case 'iframe': return "bg-indigo-500";
       case 'api': return "bg-slate-800";
-      default: return "bg-blue-500";
+      case 'chat': return "bg-blue-500";
+      default: return "bg-yellow-500";
     }
   };
 

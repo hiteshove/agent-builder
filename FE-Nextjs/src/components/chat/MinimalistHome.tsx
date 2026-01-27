@@ -50,12 +50,23 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   const [query, setQuery] = useState('');
   const [isFabHovered, setIsFabHovered] = useState(false);
 
+  const getFirstName = (name?: string) => {
+    if (!name) return '';
+    const trimmed = name.trim();
+    if (!trimmed) return '';
+
+    const parts = trimmed.split(/[\s._-]+/).filter(Boolean);
+    return parts[0] ?? '';
+  };
+
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
     if (hour < 18) return "Good afternoon";
     return "Good evening";
   };
+
+  const firstName = getFirstName(userName) || userName.trim() || 'there';
 
   const templates = [
     { title: 'Market Analyzer', icon: LayoutGrid, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
@@ -114,8 +125,8 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
       >
         {/* Greeting */}
         <div className="text-center mb-12 max-w-4xl w-full">
-          <h1 className="text-5xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
-            {getGreeting()}, {userName}.
+          <h1 className="text-5xl font-bold tracking-tight text-[var(--text-primary)] mb-4 capitalize">
+            {getGreeting()}, {firstName}.
           </h1>
           <p className="text-[var(--text-muted)] text-xl font-medium">
             How can I help you today?

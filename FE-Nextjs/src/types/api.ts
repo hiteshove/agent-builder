@@ -156,4 +156,21 @@ export type Agent = {
   stepsCompleted?: number;
   workspaceId?: string;
   outputChannel?: 'email' | 'sms' | 'call';
+  dashboardData?: {
+    email?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+    };
+    sms?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+    };
+    call?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+    };
+  };
 };

@@ -133,7 +133,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   className="flex flex-col lg:flex-row justify-between items-center gap-10"
                 >
                   <div className="space-y-2">
-                    <h1 className="text-[48px] font-bold tracking-tight text-[var(--text-primary)] leading-none">My agents</h1>
+                    <h1 className="text-[48px] font-bold tracking-tight text-[var(--text-primary)] leading-none">My Agents</h1>
                     <p className="text-[var(--text-muted)] text-[15px] max-w-xl font-normal leading-relaxed">
                       Orchestrate your automated workforce with precision and clarity.
                     </p>

@@ -16,58 +16,72 @@ interface AgentDashboardViewProps {
   agent: Agent;
 }
 
-const mockData = {
-  email: {
-    stats: { sent: 1245, pending: 45, failed: 12 },
-    daily: [
-      { name: 'Mon', sent: 150, failed: 2 },
-      { name: 'Tue', sent: 230, failed: 5 },
-      { name: 'Wed', sent: 180, failed: 1 },
-      { name: 'Thu', sent: 290, failed: 3 },
-      { name: 'Fri', sent: 200, failed: 0 },
-      { name: 'Sat', sent: 110, failed: 1 },
-      { name: 'Sun', sent: 85, failed: 0 },
-    ],
-    status: [
-      { name: 'Delivered', value: 1245, color: 'var(--color-success)' },
-      { name: 'Pending', value: 45, color: 'var(--color-warning)' },
-      { name: 'Failed', value: 12, color: 'var(--color-error)' },
-    ]
-  },
-  sms: {
-    stats: { sent: 850, pending: 20, failed: 58 },
-    daily: [
-      { name: 'Mon', sent: 120, failed: 8 },
-      { name: 'Tue', sent: 140, failed: 12 },
-      { name: 'Wed', sent: 110, failed: 5 },
-      { name: 'Thu', sent: 180, failed: 15 },
-      { name: 'Fri', sent: 160, failed: 10 },
-      { name: 'Sat', sent: 90, failed: 5 },
-      { name: 'Sun', sent: 50, failed: 3 },
-    ],
-    status: [
-      { name: 'Delivered', value: 850, color: 'var(--color-success)' },
-      { name: 'Pending', value: 20, color: 'var(--color-warning)' },
-      { name: 'Failed', value: 58, color: 'var(--color-error)' },
-    ]
-  },
-  call: {
-    stats: { sent: 420, pending: 15, failed: 85 },
-    daily: [
-      { name: 'Mon', sent: 60, failed: 12 },
-      { name: 'Tue', sent: 80, failed: 15 },
-      { name: 'Wed', sent: 70, failed: 10 },
-      { name: 'Thu', sent: 90, failed: 20 },
-      { name: 'Fri', sent: 75, failed: 18 },
-      { name: 'Sat', sent: 30, failed: 5 },
-      { name: 'Sun', sent: 15, failed: 5 },
-    ],
-    status: [
-      { name: 'Completed', value: 420, color: 'var(--color-success)' },
-      { name: 'Ongoing', value: 15, color: 'var(--color-warning)' },
-      { name: 'Dropped', value: 85, color: 'var(--color-error)' },
-    ]
+type Channel = NonNullable<Agent['outputChannel']>;
+type ChannelData = NonNullable<NonNullable<Agent['dashboardData']>[Channel]>;
+
+const weekDays: Array<ChannelData['daily'][number]['name']> = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const getStatusBuckets = (channel: Channel, sent: number, pending: number, failed: number): ChannelData['status'] => {
+  if (channel === 'call') {
+    return [
+      { name: 'Completed', value: sent, color: 'var(--color-success)' },
+      { name: 'Ongoing', value: pending, color: 'var(--color-warning)' },
+      { name: 'Dropped', value: failed, color: 'var(--color-error)' },
+    ];
   }
+
+  return [
+    { name: 'Delivered', value: sent, color: 'var(--color-success)' },
+    { name: 'Pending', value: pending, color: 'var(--color-warning)' },
+    { name: 'Failed', value: failed, color: 'var(--color-error)' },
+  ];
+};
+
+const getEmptyChannelData = (channel: Channel): ChannelData => ({
+  stats: { sent: 0, pending: 0, failed: 0 },
+  daily: weekDays.map((name) => ({ name, sent: 0, pending: 0, failed: 0 })),
+  status: getStatusBuckets(channel, 0, 0, 0),
+});
+
+const getNewAgentChannelData = (channel: Channel, timestampMs: number): ChannelData => {
+  const date = new Date(timestampMs);
+  // JS: 0=Sun..6=Sat. Our array is Mon..Sun.
+  const dayIdx = (date.getDay() + 6) % 7;
+
+  return {
+    stats: { sent: 1, pending: 0, failed: 0 },
+    daily: weekDays.map((name, idx) => ({
+      name,
+      sent: idx === dayIdx ? 1 : 0,
+      pending: 0,
+      failed: 0,
+    })),
+    status: getStatusBuckets(channel, 1, 0, 0),
+  };
+};
+
+const isNewAgentForDashboard = (agent: Agent) => {
+  const data = agent.dashboardData;
+  if (!data) return true;
+  const hasAnyNonZero = (channel?: ChannelData) => {
+    if (!channel) return false;
+    const { sent, pending, failed } = channel.stats;
+    return sent > 0 || pending > 0 || failed > 0;
+  };
+  return !hasAnyNonZero(data.email) && !hasAnyNonZero(data.sms) && !hasAnyNonZero(data.call);
+};
+
+const getChannelData = (agent: Agent, channel: Channel): ChannelData => {
+  const fromAgent = agent.dashboardData?.[channel];
+  if (fromAgent) return fromAgent;
+
+  const isNew = isNewAgentForDashboard(agent);
+  if (isNew) {
+    const timestamp = agent.lastActiveTimestamp ?? Date.now();
+    return getNewAgentChannelData(channel, timestamp);
+  }
+
+  return getEmptyChannelData(channel);
 };
 
 interface StatCardProps {
@@ -80,9 +94,17 @@ interface StatCardProps {
 
 export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent }) => {
   const activeTab = agent.outputChannel || 'email';
-  console.log(agent);
 
-  const currentData = mockData[activeTab];
+  const currentData = getChannelData(agent, activeTab);
+
+  const nonZeroStatusCount = currentData.status.filter((s) => s.value > 0).length;
+
+  const dailyMax = Math.max(
+    ...currentData.daily.map((d) => Math.max(d.sent ?? 0, d.pending ?? 0, d.failed ?? 0)),
+    0
+  );
+
+  const totalCount = currentData.stats.sent + currentData.stats.pending + currentData.stats.failed;
 
   const StatCard = ({ title, value, icon: Icon, color, trend }: StatCardProps) => (
     <motion.div 
@@ -114,7 +136,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <StatCard 
                 title={`Total ${activeTab}`}
-                value={currentData.stats.sent + currentData.stats.pending + currentData.stats.failed}
+              value={totalCount}
                 icon={Activity}
                 color="bg-blue-500"
                 trend="+12.5%"
@@ -176,7 +198,10 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
                             <YAxis 
                                 axisLine={false} 
                                 tickLine={false} 
-                                tick={{ fill: 'var(--text-muted)', fontSize: 12 }} 
+                              tick={{ fill: 'var(--text-muted)', fontSize: 12 }}
+                              allowDecimals={false}
+                                domain={[0, (dataMax: number) => Math.max(10, Math.ceil(Math.max(dataMax, dailyMax)) + 10)]}
+                              tickFormatter={(v) => Math.round(Number(v)).toString()}
                             />
                             <Tooltip 
                                 contentStyle={{ 
@@ -192,8 +217,28 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
                                 dataKey="sent" 
                                 stroke="var(--accent-secondary)" 
                                 strokeWidth={3}
+                              dot={false}
+                              activeDot={false}
                                 fillOpacity={1} 
                                 fill="url(#colorSent)" 
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="pending"
+                              stroke="var(--color-warning)"
+                              strokeWidth={2}
+                              dot={false}
+                              activeDot={false}
+                              fillOpacity={0}
+                            />
+                            <Area
+                              type="monotone"
+                              dataKey="failed"
+                              stroke="var(--color-error)"
+                              strokeWidth={2}
+                              dot={false}
+                              activeDot={false}
+                              fillOpacity={0}
                             />
                         </AreaChart>
                     </ResponsiveContainer>
@@ -220,7 +265,7 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
                                 cy="50%"
                                 innerRadius={80}
                                 outerRadius={110}
-                                paddingAngle={5}
+                              paddingAngle={nonZeroStatusCount > 1 ? 5 : 0}
                                 dataKey="value"
                             >
                                 {currentData.status.map((entry, index) => (
@@ -233,7 +278,11 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
                     {/* Center Text */}
                     <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                         <span className="text-3xl font-bold text-[var(--text-primary)]">
-                            {Math.round((currentData.stats.sent / (currentData.stats.sent + currentData.stats.failed)) * 100)}%
+                            {(() => {
+                              const denom = currentData.stats.sent + currentData.stats.failed;
+                              if (denom <= 0) return '0%';
+                              return `${Math.round((currentData.stats.sent / denom) * 100)}%`;
+                            })()}
                         </span>
                         <span className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-wide">Success Rate</span>
                     </div>

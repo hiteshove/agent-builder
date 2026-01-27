@@ -124,7 +124,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     animate={{ opacity: 1, x: 0 }}
                     className="text-white font-semibold text-lg ml-3 flex-1 whitespace-nowrap"
                   >
-                    Intelegencia
+                    Agent Builder
                   </motion.span>
                 )}
               </motion.div>

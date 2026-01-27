@@ -16,10 +16,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "AI Builder",
+  title: "Agent Builder",
   description: "Build and manage AI agents with ease",
-  keywords: ["AI", "Agents", "Automation", "Workspace"],
-  authors: [{ name: "AI Builder Team" }],
+  keywords: ["AI", "Agents", "Automation", "Workspace","Agent Builder"],
+  authors: [{ name: "Agent Builder Team" }],
 };
 
 export const viewport: Viewport = {
