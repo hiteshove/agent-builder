@@ -171,6 +171,14 @@ export type Agent = {
       stats: { sent: number; pending: number; failed: number };
       daily: { name: string; sent: number; pending: number; failed: number }[];
       status: { name: string; value: number; color: string }[];
+      callDetails?: {
+        totalDuration: number;      // Total duration in seconds
+        avgDuration: number;        // Average duration in seconds
+        longestCall: number;        // Longest call duration in seconds
+        shortestCall: number;       // Shortest call duration in seconds
+        inboundCalls: number;       // Number of inbound calls
+        outboundCalls: number;      // Number of outbound calls
+      };
     };
   };
   pricing?: {

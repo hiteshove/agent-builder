@@ -8,7 +8,8 @@ import {
 } from 'recharts';
 import {
   TrendingUp, CheckCircle, XCircle, Clock, Activity,
-  DollarSign, Wallet, CreditCard, PiggyBank
+  DollarSign, Wallet, CreditCard, PiggyBank,
+  Timer, Phone
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -163,6 +164,98 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
                 trend="-2.1%"
             />
         </div>
+
+        {/* Call Details - Only shown for call channel */}
+        {activeTab === 'call' && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 }}
+            className="bg-[var(--bg-card)] p-6 rounded-[24px] border border-[var(--border-primary)] shadow-sm"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">Call Details</h3>
+                <p className="text-sm text-[var(--text-muted)]">Duration and call type breakdown</p>
+              </div>
+            </div>
+            {(() => {
+              // Calculate consistent default values
+              const callDetails = agent.dashboardData?.call?.callDetails;
+              const defaultTotalDuration = totalCount * 180; // 3 min per call default
+              const totalDuration = callDetails?.totalDuration ?? defaultTotalDuration;
+              const avgDuration = callDetails?.avgDuration ?? (totalCount > 0 ? Math.floor(totalDuration / totalCount) : 180);
+              // If no actual data, use avg duration for longest/shortest (makes sense for single calls)
+              const longestCall = callDetails?.longestCall ?? avgDuration;
+              const shortestCall = callDetails?.shortestCall ?? avgDuration;
+
+              const formatDuration = (seconds: number) => {
+                const hrs = Math.floor(seconds / 3600);
+                const mins = Math.floor((seconds % 3600) / 60);
+                const secs = seconds % 60;
+                if (hrs > 0) return `${hrs}h ${mins}m`;
+                if (mins > 0) return `${mins}m ${secs}s`;
+                return `${secs}s`;
+              };
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* Total Duration */}
+                  <div className="flex items-center gap-3 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 shadow-lg shadow-indigo-500/20">
+                      <Timer className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[var(--text-muted)] font-medium uppercase tracking-wider">Total Duration</p>
+                      <p className="text-xl font-bold text-[var(--text-primary)]">
+                        {formatDuration(totalDuration)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Average Duration */}
+                  <div className="flex items-center gap-3 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-cyan-500 to-cyan-600 shadow-lg shadow-cyan-500/20">
+                      <Clock className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[var(--text-muted)] font-medium uppercase tracking-wider">Avg Duration</p>
+                      <p className="text-xl font-bold text-[var(--text-primary)]">
+                        {formatDuration(avgDuration)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Longest Call */}
+                  <div className="flex items-center gap-3 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/20">
+                      <TrendingUp className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[var(--text-muted)] font-medium uppercase tracking-wider">Longest Call</p>
+                      <p className="text-xl font-bold text-[var(--text-primary)]">
+                        {formatDuration(longestCall)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Shortest Call */}
+                  <div className="flex items-center gap-3 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+                    <div className="p-2.5 rounded-xl bg-gradient-to-br from-rose-500 to-rose-600 shadow-lg shadow-rose-500/20">
+                      <Phone className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[var(--text-muted)] font-medium uppercase tracking-wider">Shortest Call</p>
+                      <p className="text-xl font-bold text-[var(--text-primary)]">
+                        {formatDuration(shortestCall)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </motion.div>
+        )}
 
         {/* Pricing Stats */}
         <motion.div
