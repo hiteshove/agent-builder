@@ -7,7 +7,8 @@ import {
   PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts';
 import {
-  TrendingUp, CheckCircle, XCircle, Clock, Activity
+  TrendingUp, CheckCircle, XCircle, Clock, Activity,
+  DollarSign, Wallet, CreditCard, PiggyBank
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -162,6 +163,84 @@ export const AgentDashboardView: React.FC<AgentDashboardViewProps> = ({ agent })
                 trend="-2.1%"
             />
         </div>
+
+        {/* Pricing Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="bg-[var(--bg-card)] p-6 rounded-[24px] border border-[var(--border-primary)] shadow-sm"
+        >
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">Pricing Overview</h3>
+              <p className="text-sm text-[var(--text-muted)]">Cost breakdown for this agent</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* Total Cost */}
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-500/20">
+                <DollarSign className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-wider">Total Cost</p>
+                <p className="text-2xl font-bold text-[var(--text-primary)]">
+                  ${(agent.pricing?.totalCost ?? totalCount * 0.05).toFixed(2)}
+                </p>
+              </div>
+            </div>
+
+            {/* Cost Per Unit */}
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-500/20">
+                <CreditCard className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-wider">Cost per {activeTab}</p>
+                <p className="text-2xl font-bold text-[var(--text-primary)]">
+                  ${(agent.pricing?.costPerUnit ?? 0.05).toFixed(2)}
+                </p>
+              </div>
+            </div>
+
+            {/* Monthly Spend */}
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg shadow-violet-500/20">
+                <Wallet className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <p className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-wider">This Month</p>
+                <p className="text-2xl font-bold text-[var(--text-primary)]">
+                  ${(agent.pricing?.monthlySpend ?? totalCount * 0.05).toFixed(2)}
+                </p>
+              </div>
+            </div>
+
+            {/* Budget Usage */}
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-secondary)]">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 shadow-lg shadow-amber-500/20">
+                <PiggyBank className="w-6 h-6 text-white" />
+              </div>
+              <div className="flex-1">
+                <p className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-wider">Budget Used</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-2xl font-bold text-[var(--text-primary)]">
+                    {agent.pricing?.budget 
+                      ? `${Math.round(((agent.pricing?.totalCost ?? 0) / agent.pricing.budget) * 100)}%`
+                      : 'N/A'
+                    }
+                  </p>
+                  {agent.pricing?.budget && (
+                    <span className="text-xs text-[var(--text-muted)]">
+                      of ${agent.pricing.budget}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
 
         {/* Charts Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

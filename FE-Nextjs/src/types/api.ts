@@ -173,4 +173,11 @@ export type Agent = {
       status: { name: string; value: number; color: string }[];
     };
   };
+  pricing?: {
+    totalCost: number;        // Total cost in dollars
+    costPerUnit: number;      // Cost per call/email/sms
+    monthlySpend: number;     // Current month spending
+    budget?: number;          // Optional budget limit
+    currency?: string;        // Currency code (default: USD)
+  };
 };
