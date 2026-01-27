@@ -14,6 +14,9 @@ interface DashboardProps {
   agents: Agent[];
   onSelectAgent: (agent: Agent) => void;
   onCreateAgent: (agentData: Partial<Agent>) => void;
+  onStartStopAgent?: (agent: Agent) => void;
+  onEditAgent?: (agent: Agent, data: { name: string; description: string }) => void;
+  onDeleteAgent?: (agent: Agent) => void;
   workspaces: Workspace[];
   currentWorkspace: Workspace;
   onSelectWorkspace: (workspace: Workspace) => void;
@@ -24,6 +27,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   agents,
   onSelectAgent,
   onCreateAgent,
+  onStartStopAgent,
+  onEditAgent,
+  onDeleteAgent,
   workspaces,
   currentWorkspace,
   onSelectWorkspace,
@@ -216,7 +222,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.04, type: "spring", stiffness: 260, damping: 20 }}
                       >
-                        <AgentCard agent={agent} onClick={() => onSelectAgent(agent)} />
+                        <AgentCard 
+                        agent={agent} 
+                        onClick={() => onSelectAgent(agent)}
+                        onStartStop={onStartStopAgent}
+                        onEdit={onEditAgent}
+                        onDelete={onDeleteAgent}
+                      />
                       </motion.div>
                     ))}
 

@@ -1,17 +1,49 @@
-import React from 'react';
-import { Mic, MessageSquare, Globe, Server,Gauge } from 'lucide-react';
+import React, { useState } from 'react';
+import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from "@/lib/utils";
 
 import { Agent } from "@/types/api";
 import { ImageWithFallback } from '@/components/ui/image-with-fallback';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 interface AgentCardProps {
   agent: Agent;
   onClick: (agent: Agent) => void;
+  onStartStop?: (agent: Agent) => void;
+  onEdit?: (agent: Agent, data: { name: string; description: string }) => void;
+  onDelete?: (agent: Agent) => void;
 }
 
-export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick }) => {
+export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartStop, onEdit, onDelete }) => {
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [editName, setEditName] = useState(agent.name);
+  const [editDescription, setEditDescription] = useState(agent.description);
+
   const getTypeIcon = () => {
     switch (agent.type) {
       case 'voice': return <Mic className="w-3 h-3 text-white" />;
@@ -32,52 +64,203 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick }) => {
     }
   };
 
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{
-        y: -4,
-        transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] }
-      }}
-      className={cn(
-        "relative flex items-center gap-4 overflow-hidden cursor-pointer group",
-        "bg-[var(--bg-surface-variant)] rounded-[16px] px-5 py-4", // Match specific bg color from reference
-        "border-none", // Remove border
-        "hover:bg-[var(--bg-tertiary)] hover:shadow-[0_8px_20px_var(--shadow-color)]",
-        "transition-all duration-300",
-        agent.status === 'draft' && "bg-[var(--bg-tertiary)]/60 border-dashed border"
-      )}
-      onClick={() => onClick(agent)}
-    >
-      <div className="relative shrink-0">
-        <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--bg-card)] shadow-sm flex items-center justify-center">
-          <ImageWithFallback src={agent.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.name}`} alt={agent.name} className="w-full h-full object-cover" />
-        </div>
-        <div className={cn(
-          "absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-[2px] border-[var(--bg-surface-variant)] group-hover:border-[var(--bg-tertiary)] transition-colors shadow-sm flex items-center justify-center",
-          getTypeColor()
-        )}>
-          {getTypeIcon()}
-        </div>
-      </div>
+  const isRunning = agent.status === 'running';
 
-      <div className="flex flex-1 flex-col justify-center min-w-0 gap-0.5 ml-1">
-        <div className="flex items-center justify-between gap-2 w-full">
-          <h3 className="text-[15px] font-bold text-[var(--text-primary)] leading-none truncate tracking-tight">
-            {agent.name}
-          </h3>
-          <span className="text-[11px] font-medium text-[var(--text-muted)] shrink-0 whitespace-nowrap opacity-70">
-            {agent.lastActive || 'Never'}
-          </span>
+  const handleStartStop = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onStartStop?.(agent);
+  };
+
+  const handleEditClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditName(agent.name);
+    setEditDescription(agent.description);
+    setIsEditModalOpen(true);
+  };
+
+  const handleEditSave = () => {
+    onEdit?.(agent, { name: editName, description: editDescription });
+    setIsEditModalOpen(false);
+  };
+
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    onDelete?.(agent);
+    setIsDeleteDialogOpen(false);
+  };
+
+  return (
+    <>
+      <motion.div
+        layout
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        whileHover={{
+          y: -4,
+          transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] }
+        }}
+        className={cn(
+          "relative flex items-center gap-4 overflow-hidden cursor-pointer group",
+          "bg-[var(--bg-surface-variant)] rounded-[16px] px-5 py-4",
+          "border-none",
+          "hover:bg-[var(--bg-tertiary)] hover:shadow-[0_8px_20px_var(--shadow-color)]",
+          "transition-all duration-300",
+          agent.status === 'draft' && "bg-[var(--bg-tertiary)]/60 border-dashed border"
+        )}
+        onClick={() => onClick(agent)}
+      >
+        <div className="relative shrink-0">
+          <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--bg-card)] shadow-sm flex items-center justify-center">
+            <ImageWithFallback src={agent.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.name}`} alt={agent.name} className="w-full h-full object-cover" />
+          </div>
+          <div className={cn(
+            "absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-[2px] border-[var(--bg-surface-variant)] group-hover:border-[var(--bg-tertiary)] transition-colors shadow-sm flex items-center justify-center",
+            getTypeColor()
+          )}>
+            {getTypeIcon()}
+          </div>
         </div>
-        <div className="flex items-center justify-between gap-2 w-full mt-1">
-          <p className="text-[13px] text-[var(--text-secondary)] font-medium leading-tight truncate opacity-80">
-            {agent.description}
-          </p>
+
+        <div className="flex flex-1 flex-col justify-center min-w-0 gap-0.5 ml-1">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <h3 className="text-[15px] font-bold text-[var(--text-primary)] leading-none truncate tracking-tight">
+              {agent.name}
+            </h3>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                <button
+                  className="p-1 rounded-md hover:bg-[var(--bg-primary)] transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  aria-label="Agent actions"
+                >
+                  <MoreVertical className="w-4 h-4 text-[var(--text-muted)]" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent 
+                align="end" 
+                className="min-w-[140px] bg-[var(--bg-card)] border-[var(--border-secondary)] shadow-xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <DropdownMenuItem 
+                  onClick={handleStartStop}
+                  className="flex items-center gap-2 cursor-pointer text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] focus:bg-[var(--bg-tertiary)]"
+                >
+                  {isRunning ? (
+                    <>
+                      <Square className="w-4 h-4 text-red-500" />
+                      <span>Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4 text-green-500" />
+                      <span>Start</span>
+                    </>
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  onClick={handleEditClick}
+                  className="flex items-center gap-2 cursor-pointer text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] focus:bg-[var(--bg-tertiary)]"
+                >
+                  <Pencil className="w-4 h-4 text-blue-500" />
+                  <span>Edit</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  onClick={handleDeleteClick}
+                  className="flex items-center gap-2 cursor-pointer text-red-500 hover:bg-red-500/10 focus:bg-red-500/10"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <div className="flex items-center justify-between gap-2 w-full mt-1">
+            <p className="text-[13px] text-[var(--text-secondary)] font-medium leading-tight truncate opacity-80">
+              {agent.description}
+            </p>
+          </div>
         </div>
-      </div>
-    </motion.div>
+      </motion.div>
+
+      {/* Edit Modal */}
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="bg-[var(--bg-card)] border-[var(--border-secondary)] text-[var(--text-primary)]">
+          <DialogHeader>
+            <DialogTitle className="text-[var(--text-primary)]">Edit Agent</DialogTitle>
+            <DialogDescription className="text-[var(--text-muted)]">
+              Update the agent name and description.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label htmlFor="agent-name" className="text-sm font-medium text-[var(--text-secondary)]">
+                Agent Name
+              </label>
+              <input
+                id="agent-name"
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-primary)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-transparent transition-all"
+                placeholder="Enter agent name"
+              />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="agent-description" className="text-sm font-medium text-[var(--text-secondary)]">
+                Description
+              </label>
+              <textarea
+                id="agent-description"
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                rows={3}
+                className="w-full px-3 py-2 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-primary)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-transparent transition-all resize-none"
+                placeholder="Enter agent description"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <button
+              onClick={() => setIsEditModalOpen(false)}
+              className="px-4 py-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleEditSave}
+              className="px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)] transition-colors"
+            >
+              Save Changes
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent className="bg-[var(--bg-card)] border-[var(--border-secondary)]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[var(--text-primary)]">Delete Agent</AlertDialogTitle>
+            <AlertDialogDescription className="text-[var(--text-muted)]">
+              Are you sure you want to delete <strong className="text-[var(--text-primary)]">{agent.name}</strong>? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-[var(--border-primary)] text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-red-500 text-white hover:bg-red-600"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 };
