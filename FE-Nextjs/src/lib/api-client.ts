@@ -4,7 +4,7 @@
  */
 
 import { get, post, patch, del } from "./api-request";
-import { setAuthToken } from "./cookie-utils";
+import { getAuthToken, setAuthToken } from "./cookie-utils";
 import {
   clearCache as clearApiCache,
   clearPendingRequests as clearPendingApiRequests,
@@ -279,6 +279,7 @@ export const api = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "Authorization": `Bearer ${getAuthToken() || ""}`,
       },
       body: JSON.stringify({ email, message, agentName, subject }),
     })
