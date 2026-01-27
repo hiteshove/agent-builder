@@ -116,7 +116,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 className="flex items-center"
               >
                 <div className="w-10 h-10 flex items-center justify-center text-white bg-white/5 rounded-xl shrink-0 border border-white/5 shadow-inner transition-colors">
-                  <Orbit className="w-5 h-5" />
+                  <Image src="/logo.svg" alt="logo" className='w-5 h-5' width={24} height={24} />
                 </div>
                 {isExpanded && (
                   <motion.span
