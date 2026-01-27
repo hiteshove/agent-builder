@@ -117,6 +117,19 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
           <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--bg-card)] shadow-sm flex items-center justify-center">
             <ImageWithFallback src={agent.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.name}`} alt={agent.name} className="w-full h-full object-cover" />
           </div>
+          {/* Status indicator - only show for running or paused */}
+          {(isRunning || agent.status === 'paused') && (
+            <div className={cn(
+              "absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-[2px] border-[var(--bg-surface-variant)] group-hover:border-[var(--bg-tertiary)] transition-colors",
+              isRunning && "bg-green-500",
+              agent.status === 'paused' && "bg-red-500"
+            )}>
+              {isRunning && (
+                <span className="absolute inset-0 rounded-full bg-green-500 animate-ping opacity-75" />
+              )}
+            </div>
+          )}
+          {/* Type badge */}
           <div className={cn(
             "absolute -bottom-1 -right-1 w-5 h-5 rounded-full border-[2px] border-[var(--bg-surface-variant)] group-hover:border-[var(--bg-tertiary)] transition-colors shadow-sm flex items-center justify-center",
             getTypeColor()
