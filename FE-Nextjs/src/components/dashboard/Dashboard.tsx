@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { AgentCard } from "./AgentCard";
 import type { Agent } from "@/types/api";
-import { DashboardSearch } from "./DashboardSearch";
+import { DashboardSearch, type AgentFilterType } from "./DashboardSearch";
 import { WorkspaceSelector } from "@/components/workspace/WorkspaceSelector";
 import type { Workspace } from "@/components/workspace/WorkspaceSelector";
 import { motion, AnimatePresence } from "motion/react";
@@ -31,6 +31,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'name' | 'tasks' | 'recent'>('name');
+  const [filterByType, setFilterByType] = useState<AgentFilterType | null>(null);
 
   const handleSortChange = (value: 'name' | 'tasks' | 'recent') => {
     setSortBy(value);
@@ -39,17 +40,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
     toast.success(`Sorted by ${labels[value]}`, { id: 'dashboard-sort-toast' });
   };
 
-  const recentAgents = agents
-    .slice()
-    .sort((a, b) => (b.lastActiveTimestamp || 0) - (a.lastActiveTimestamp || 0)) // Sort by recent timestamp
-    .slice(0, 4);
+  const handleFilterChange = (type: AgentFilterType | null) => {
+    setFilterByType(type);
+    if (type) {
+      toast.success(`Filtered by ${type}`, { id: 'dashboard-filter-toast' });
+    } else {
+      toast.success('Filter cleared', { id: 'dashboard-filter-toast' });
+    }
+  };
 
   const filteredAgents = agents
     .filter(a => a.name.toLowerCase().includes(search.toLowerCase()) || a.description.toLowerCase().includes(search.toLowerCase()))
+    .filter(a => !filterByType || a.type === filterByType)
     .sort((a, b) => {
       if (sortBy === 'name') return a.name.localeCompare(b.name);
       if (sortBy === 'tasks') return (b.tasksCompleted || 0) - (a.tasksCompleted || 0);
-      return b.id.localeCompare(a.id);
+      return (b.lastActiveTimestamp || 0) - (a.lastActiveTimestamp || 0);
     });
 
   const [showWorkflowBuilder, setShowWorkflowBuilder] = useState(false);
@@ -191,31 +197,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       value={search}
                       onChange={setSearch}
                       placeholder="Search agents by name or role..."
-                      onFilterClick={() => toast.info("Filter options coming soon")}
                       sortBy={sortBy}
                       onSortChange={handleSortChange}
+                      filterByType={filterByType}
+                      onFilterChange={handleFilterChange}
                     />
                   </div>
                 </div>
-
-                {/* Recent Agents Section */}
-                {search === '' && recentAgents.length > 0 && (
-                  <div className="space-y-6">
-                    <h2 className="text-[18px] font-bold text-[var(--text-primary)] tracking-tight">Recent</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                      {recentAgents.map((agent, i) => (
-                        <motion.div
-                          key={`recent-${agent.id}`}
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ delay: i * 0.04 }}
-                        >
-                          <AgentCard agent={agent} onClick={() => onSelectAgent(agent)} />
-                        </motion.div>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 {/* All Agents Section */}
                 <div className="space-y-6">
