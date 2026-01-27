@@ -72,6 +72,8 @@ interface ChatInterfaceProps {
   isPreview?: boolean;
 }
 
+const userEmail = process.env.NEXT_PUBLIC_USER_EMAIL || 'shomron.jacob@intelegencia.com';
+
 export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   agent,
   allAgents = [],
@@ -278,7 +280,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
            };
            setMessages(prev => [...prev, agentMsg]);
            setIsTyping(false);
-           api.sendEmail("pushpender.singh@intelegencia.com", "Agent initialized successfully", newAgent.name, "Agent Initialization");
+           api.sendEmail(userEmail, "Agent initialized successfully", newAgent.name, "Agent Initialization");
          }, delay);
          return;
       }
