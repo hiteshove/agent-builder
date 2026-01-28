@@ -210,14 +210,29 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   );
 };
 
+// Predefined message for delivery notification agent template
+const DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE = "I'm looking to create a delivery notification agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
+
 // Helper components to keep the code clean
-const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => (
+const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => {
+  const handleClick = () => {
+    if (item.agent) {
+      onSelectAgent?.(item.agent);
+    } else if (item.title === 'Delivery Notification Agent') {
+      // Send predefined message for Delivery Notification Agent
+      onSearch(DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE);
+    } else {
+      onSearch(`Hey, I want to build the "${item.title}" AI agent`);
+    }
+  };
+
+  return (
   <motion.button
     initial={{ opacity: 0, scale: 0.9 }}
     animate={{ opacity: 1, scale: 1 }}
     whileHover={{ y: -3, scale: 1.02 }}
     whileTap={{ scale: 0.98 }}
-    onClick={() => item.agent ? onSelectAgent?.(item.agent) : onSearch(`Hey, I want to build the "${item.title}" AI agent`)}
+    onClick={handleClick}
     className="flex items-center gap-3 p-1.5 pr-6 rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-secondary)] transition-all duration-300 group shadow-sm"
   >
     <div className={cn("w-9 h-9 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.bg)}>
@@ -228,7 +243,8 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent
     </span>
     <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors shrink-0" />
   </motion.button>
-);
+  );
+};
 
 const MoreChip = ({ onClick }: { onClick?: () => void }) => (
   <motion.button

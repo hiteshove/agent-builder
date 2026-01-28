@@ -101,8 +101,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Agent Builder State
   const [buildState, setBuildState] = useState<{
     isActive: boolean;
-    step: 'idle' | 'name' | 'role' | 'tone' | 'datasource' | 'db_string' | 'db_table' | 'output' | 'finished';
-    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string };
+    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'datasource' | 'db_string' | 'db_table' | 'output' | 'finished';
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryNotificationAgent?: boolean };
   }>({
     isActive: false,
     step: 'idle',
@@ -159,8 +159,17 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     return newAgent;
   };
 
+  // Predefined message for delivery notification agent template
+  const DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE = "I'm looking to create a delivery notification agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
+
   const processResponse = (userInput: string) => {
     const lowerInput = userInput.toLowerCase();
+    
+    // Check for delivery notification agent predefined message
+    if (!buildState.isActive && userInput === DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE) {
+      setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryNotificationAgent: true } }));
+      return "Great, let's build this agent. What should I call it?";
+    }
     
     // Check for build initiation
     if (!buildState.isActive && lowerInput.includes('i want to build')) {
@@ -176,6 +185,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (buildState.isActive) {
       switch (buildState.step) {
         case 'name':
+          // Check if this is the delivery notification agent flow
+          if (buildState.data.isDeliveryNotificationAgent) {
+            setBuildState(prev => ({ ...prev, step: 'role_confirm', data: { ...prev.data, name: userInput } }));
+            return "Based on your request, the primary role of this agent is to create delivery notifications for any products that have been delayed for delivery. Can you confirm if this is right?";
+          }
+          
           setBuildState(prev => ({ ...prev, step: 'role', data: { ...prev.data, name: userInput } }));
           // Contextual role questions
           if (buildState.data.name?.toLowerCase().includes("delivery") || userInput.toLowerCase().includes("delivery")) return "What types of deliveries will it be handling (packages, food, documents)?";
@@ -183,6 +198,19 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           if (buildState.data.name?.toLowerCase().includes("warranty") || userInput.toLowerCase().includes("warranty")) return "What types of products will it be tracking warranties for?";
           if (buildState.data.name?.toLowerCase().includes("support") || userInput.toLowerCase().includes("support")) return "What product or service will it be supporting?";
           return "What should be the primary role description?";
+        
+        case 'role_confirm':
+          // Handle yes/no confirmation for delivery notification agent
+          if (lowerInput === 'yes' || lowerInput === 'y' || lowerInput.includes('yes') || lowerInput.includes('correct') || lowerInput.includes('right') || lowerInput.includes('confirm')) {
+            const predefinedRole = "Create delivery notifications for any products that have been delayed for delivery";
+            setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, description: predefinedRole, role: predefinedRole } }));
+            return "What tone of voice should the agent use? (e.g., Professional, Witty, Empathetic)";
+          } else if (lowerInput === 'no' || lowerInput === 'n' || lowerInput.includes('no') || lowerInput.includes('wrong') || lowerInput.includes('incorrect')) {
+            // If user says no, ask them to provide the role description
+            setBuildState(prev => ({ ...prev, step: 'role' }));
+            return "I understand. What should be the primary role description for this agent?";
+          }
+          return "Please confirm with 'yes' or 'no'. Is the primary role to create delivery notifications for any products that have been delayed for delivery?";
 
         case 'role':
           setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, description: userInput, role: userInput } }));
@@ -400,19 +428,73 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       };
       setMessages((prev) => [...prev, userMsg]);
       setIsTyping(true);
-      setTimeout(() => {
-        const response = processResponse(initialMessage);
-        const agentMsg: Message = {
-          id: (Date.now() + 1).toString(),
-          role: "agent",
-          content: typeof response === 'string' ? response : response.content,
-          actions: typeof response !== 'string' ? response.actions : undefined,
-          thought: "Analyzing user request...",
-          timestamp: new Date(),
-        };
-        setMessages((prev) => [...prev, agentMsg]);
-        setIsTyping(false);
-      }, 1500);
+      
+      const isDeliveryNotificationRequest = initialMessage === DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE;
+      
+      if (isDeliveryNotificationRequest) {
+        // Staged animation for Delivery Notification Agent
+        // Step 1: Show thinking message first (after initial delay)
+        setTimeout(() => {
+          setIsTyping(false); // Stop initial typing indicator when thinking appears
+          const thinkingMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "", // Empty content initially - will be hidden in render
+            thought: "Continuing with that, analyzing user request...",
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, thinkingMsg]);
+        }, 800);
+        
+        // Step 2: Update thinking with second thought
+        setTimeout(() => {
+          setMessages((prev) => {
+            const updated = [...prev];
+            const lastMsg = updated[updated.length - 1];
+            if (lastMsg && lastMsg.role === "agent") {
+              lastMsg.thought = "Understanding requirements, preparing response...";
+            }
+            return updated;
+          });
+        }, 1800);
+        
+        // Step 3: Keep thinking visible and show typing indicator below it
+        setTimeout(() => {
+          setIsTyping(true); // Show typing bubble below the thinking message
+        }, 2800);
+        
+        // Step 4: Show the actual response after typing
+        setTimeout(() => {
+          const response = processResponse(initialMessage);
+          setMessages((prev) => {
+            const updated = [...prev];
+            const lastMsg = updated[updated.length - 1];
+            if (lastMsg && lastMsg.role === "agent") {
+              lastMsg.content = typeof response === 'string' ? response : response.content;
+              lastMsg.actions = typeof response !== 'string' ? response.actions : undefined;
+              // Keep the thinking visible with the final response
+            }
+            return updated;
+          });
+          setIsTyping(false);
+        }, 4000);
+      } else {
+        // Normal flow for other messages
+        setTimeout(() => {
+          const response = processResponse(initialMessage);
+          const thoughtMessage = "Analyzing user request...";
+          const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: typeof response === 'string' ? response : response.content,
+            actions: typeof response !== 'string' ? response.actions : undefined,
+            thought: thoughtMessage,
+            timestamp: new Date(),
+          };
+          setMessages((prev) => [...prev, agentMsg]);
+          setIsTyping(false);
+        }, 1500);
+      }
     }
   }, [initialMessage]);
 
@@ -814,6 +896,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     </motion.div>
                   )}
 
+                  {/* Only show content bubble if there is content or attachments or actions */}
+                  {(msg.content || (msg.attachments && msg.attachments.length > 0) || (msg.actions && msg.actions.length > 0)) && (
                   <div
                     className={cn(
                       "px-7 py-5 rounded-[32px] shadow-sm relative overflow-hidden",
@@ -1045,6 +1129,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       )}
                     </div>
                   </div>
+                  )}
                   <span
                     suppressHydrationWarning
                     className="text-[10px] text-[var(--text-muted)] mt-3 px-1 font-bold uppercase tracking-widest"
