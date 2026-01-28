@@ -13,6 +13,11 @@ import {
   Lightbulb,
   Ellipsis,
   ChevronRight,
+  Package,
+  Truck,
+  Bell,
+  Shield,
+  Target,
   type LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -69,11 +74,11 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   const firstName = getFirstName(userName) || userName.trim() || 'there';
 
   const templates = [
-    { title: 'Market Analyzer', icon: LayoutGrid, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
-    { title: 'Content Strategist', icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
-    { title: 'Code Reviewer Pro', icon: Plus, bg: 'bg-violet-500/10', color: 'text-violet-500' },
+    { title: 'Delivery Notification Agent', icon: Bell, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
+    { title: 'Delivery Handling Agent', icon: Truck, bg: 'bg-orange-500/10', color: 'text-orange-500' },
+    { title: 'Warranty Reminder Agent', icon: Shield, bg: 'bg-violet-500/10', color: 'text-violet-500' },
     { title: 'Customer Support', icon: User, bg: 'bg-blue-500/10', color: 'text-blue-500' },
-    { title: 'Data Analyst', icon: LayoutGrid, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
+    { title: 'Outbound Cross-sell Agent', icon: Target, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
     { title: 'Content Writer', icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
     { title: 'Sales Agent', icon: Plus, bg: 'bg-violet-500/10', color: 'text-violet-500' },
     { title: 'Code Reviewer', icon: Command, bg: 'bg-zinc-500/10', color: 'text-zinc-500' },

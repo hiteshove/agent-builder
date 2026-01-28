@@ -164,9 +164,9 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (!buildState.isActive && lowerInput.includes('i want to build')) {
       setBuildState(prev => ({ ...prev, isActive: true, step: 'name' }));
       
-      if (lowerInput.includes("market analyzer")) return "Let's build a powerful Market Analyzer. What shall we call this analyst?";
-      if (lowerInput.includes("content strategist")) return "A new Content Strategist! What name fits this creative partner?";
-      if (lowerInput.includes("code reviewer pro")) return "Excellent choice. What should we name your code review assistant?";
+      if (lowerInput.includes("delivery notification agent")) return "Let's build a Delivery Notification Agent. What shall we call this notifier?";
+      if (lowerInput.includes("delivery handling agent")) return "A new Delivery Handling Agent! What name fits this delivery coordinator?";
+      if (lowerInput.includes("warranty reminder agent")) return "Excellent choice. What should we name your warranty reminder assistant?";
       if (lowerInput.includes("customer support")) return "Customer Support agents are essential. What name would you like to give your support rep?";
       return "I can help you build a new agent. What should we name it?";
     }
@@ -176,9 +176,9 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         case 'name':
           setBuildState(prev => ({ ...prev, step: 'role', data: { ...prev.data, name: userInput } }));
           // Contextual role questions
-          if (buildState.data.name?.toLowerCase().includes("market") || userInput.toLowerCase().includes("market")) return "What specific market or sector will it focus on?";
-          if (buildState.data.name?.toLowerCase().includes("content") || userInput.toLowerCase().includes("content")) return "What kind of content channels will it be optimizing for?";
-          if (buildState.data.name?.toLowerCase().includes("code") || userInput.toLowerCase().includes("code")) return "What languages or frameworks should it specialize in?";
+          if (buildState.data.name?.toLowerCase().includes("delivery") || userInput.toLowerCase().includes("delivery")) return "What types of deliveries will it be handling (packages, food, documents)?";
+          if (buildState.data.name?.toLowerCase().includes("notification") || userInput.toLowerCase().includes("notification")) return "What channels should it use for notifications (SMS, email, push)?";
+          if (buildState.data.name?.toLowerCase().includes("warranty") || userInput.toLowerCase().includes("warranty")) return "What types of products will it be tracking warranties for?";
           if (buildState.data.name?.toLowerCase().includes("support") || userInput.toLowerCase().includes("support")) return "What product or service will it be supporting?";
           return "What should be the primary role description?";
 
