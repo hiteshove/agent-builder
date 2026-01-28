@@ -18,7 +18,16 @@ import {
   MessageSquare,
   Phone,
   Table,
-  FolderOpen
+  FolderOpen,
+  Plug,
+  HardDrive,
+  Github,
+  FileText,
+  Trello,
+  Cloud,
+  Workflow,
+  Users,
+  ListChecks
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Agent, KnowledgeBaseFile } from "@/types/api";
@@ -101,8 +110,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Agent Builder State
   const [buildState, setBuildState] = useState<{
     isActive: boolean;
-    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'datasource' | 'db_string' | 'db_table' | 'output' | 'finished';
-    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryNotificationAgent?: boolean };
+    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished';
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryNotificationAgent?: boolean; selectedConnector?: string };
   }>({
     isActive: false,
     step: 'idle',
@@ -113,7 +122,16 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [isKBPickerOpen, setIsKBPickerOpen] = useState(false);
   const [kbFiles, setKBFiles] = useState<KnowledgeBaseFile[]>([]);
   const [isTablePickerOpen, setIsTablePickerOpen] = useState(false);
+  const [isConnectorPickerOpen, setIsConnectorPickerOpen] = useState(false);
   const mockTables = ["users", "orders", "products", "transactions", "analytics_events"];
+
+  // Get connected connectors from Redux store
+  const connectedConnectors = useSelector((state: RootState) => state.connector.connectors.filter(c => c.isConnected));
+
+  // Icon mapping for connectors
+  const connectorIcons: Record<string, React.ElementType> = {
+    HardDrive, Github, FileText, MessageSquare, Trello, Cloud, Workflow, Database, Users, ListChecks
+  };
 
   // Load KB files for the picker
   useEffect(() => {
@@ -232,6 +250,11 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           setIsTablePickerOpen(true); // Open table picker immediately
           return "Connecting to database... Please select a table from the list below.";
 
+        case 'connector_string':
+          setBuildState(prev => ({ ...prev, step: 'connector_table', data: { ...prev.data, dbString: userInput } }));
+          setIsTablePickerOpen(true); // Open table picker immediately for connector
+          return "Connecting to connector... Please select a table from the list below.";
+
         case 'output':
            const updatedData = { ...buildState.data, outputChannel: userInput as 'email' | 'sms' | 'call' };
            setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
@@ -280,16 +303,10 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         } else if (action.value === 'db') {
           setBuildState(prev => ({ ...prev, step: 'db_string', data: { ...prev.data, dataSourceType: 'database' } }));
           response = "Please provide the database connection string.";
-        } else {
-          setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dataSourceType: 'api' } }));
-          response = {
-             content: "How would you like the agent to send updates to the customer?",
-             actions: [
-               { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-               { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
-               { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
-             ]
-          };
+        } else if (action.value === 'api') {
+          // Open connector picker modal
+          setIsConnectorPickerOpen(true);
+          response = "Please select a connector from the list.";
         }
       } else if (buildState.step === 'output') {
          const updatedData = { ...buildState.data, outputChannel: action.value as 'email' | 'sms' | 'call' };
@@ -315,11 +332,20 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
          return;
       }
 
+      if (!response) {
+        setIsTyping(false);
+        return;
+      }
+
+      // Type guard for response
+      const messageContent = typeof response === 'string' ? response : (response as { content: string; actions: MessageAction[] }).content;
+      const messageActions = typeof response === 'string' ? undefined : (response as { content: string; actions: MessageAction[] }).actions;
+
       const agentMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: "agent",
-        content: typeof response === 'string' ? response : response.content,
-        actions: typeof response !== 'string' ? response.actions : undefined,
+        content: messageContent,
+        actions: messageActions,
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, agentMsg]);
@@ -389,6 +415,63 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   };
 
   const handleTableSelect = (table: string) => {
+    setIsTablePickerOpen(false);
+    const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: `Selected table: ${table}`,
+        timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setIsTyping(true);
+
+    setTimeout(() => {
+        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: table } }));
+        const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "How would you like the agent to send updates to the customer?",
+            actions: [
+                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
+                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
+                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+            ],
+            timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+    }, 1000);
+  };
+
+  const handleConnectorSelect = (connectorId: string, connectorName: string) => {
+    setIsConnectorPickerOpen(false);
+    const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: `Selected connector: ${connectorName}`,
+        timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setIsTyping(true);
+
+    setTimeout(() => {
+        setBuildState(prev => ({ 
+          ...prev, 
+          step: 'connector_string', 
+          data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId } 
+        }));
+        const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: `Please provide the connection details for ${connectorName}.`,
+            timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+    }, 1000);
+  };
+
+  const handleConnectorTableSelect = (table: string) => {
     setIsTablePickerOpen(false);
     const userMsg: Message = {
         id: Date.now().toString(),
@@ -1187,7 +1270,52 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         initialSelected={[]}
       />
 
-      {/* Database Table Picker Dialog */}
+      {/* Connector Picker Dialog */}
+      <Dialog open={isConnectorPickerOpen} onOpenChange={setIsConnectorPickerOpen}>
+        <DialogContent className="sm:max-w-[500px] bg-[var(--bg-card)] border-[var(--border-primary)]">
+          <DialogHeader>
+            <DialogTitle className="text-[var(--text-primary)]">Select a Connector</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <p className="text-sm text-[var(--text-muted)]">
+              Choose a connected connector to use as a data source.
+            </p>
+            <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto">
+              {connectedConnectors.length > 0 ? (
+                connectedConnectors.map((connector) => {
+                  const IconComponent = connectorIcons[connector.icon] || Plug;
+                  return (
+                    <button
+                      key={connector.id}
+                      onClick={() => handleConnectorSelect(connector.id, connector.name)}
+                      className="flex items-center gap-3 w-full p-3 rounded-xl border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] transition-all text-left"
+                    >
+                      <div className="w-10 h-10 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
+                        <IconComponent className="w-5 h-5 text-[var(--accent-primary)]" />
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">{connector.name}</span>
+                        <span className="text-xs text-[var(--text-muted)]">{connector.description}</span>
+                      </div>
+                      <div className="ml-auto">
+                        <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">Connected</span>
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="text-center py-8">
+                  <Plug className="w-12 h-12 mx-auto mb-4 text-[var(--text-muted)]" />
+                  <p className="text-sm text-[var(--text-muted)]">No connectors connected.</p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">Go to Settings → Connectors to add one.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Database/Connector Table Picker Dialog */}
       <Dialog open={isTablePickerOpen}>
         <DialogContent className="sm:max-w-[425px] bg-[var(--bg-card)] border-[var(--border-primary)]">
           <DialogHeader>
@@ -1198,7 +1326,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
                 {mockTables.map((table) => (
                   <button
                     key={table}
-                    onClick={() => handleTableSelect(table)}
+                    onClick={() => buildState.step === 'connector_table' ? handleConnectorTableSelect(table) : handleTableSelect(table)}
                     className="flex items-center gap-3 w-full p-3 rounded-xl border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] transition-all text-left"
                   >
                     <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
