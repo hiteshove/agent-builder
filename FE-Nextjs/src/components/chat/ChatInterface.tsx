@@ -37,8 +37,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { addAgent } from "@/store/slices/agentSlice";
+import { RootState } from "@/store";
 import { KnowledgeBasePickerModal } from "../workflow/KnowledgeBasePickerModal";
 import { MockApi } from "@/app/api/mock";
 import { useRouter } from "next/navigation";
@@ -86,6 +87,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 }) => {
   const dispatch = useDispatch();
   const router = useRouter();
+  const userAvatarUrl = useSelector((state: RootState) => state.userProfile.avatarUrl);
   const [currentModel, setCurrentModel] = useState(agent.model || "GPT-4o");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -779,14 +781,18 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
               >
                 <div
                   className={cn(
-                    "w-10 h-10 rounded-[14px] flex-shrink-0 flex items-center justify-center border border-[var(--border-primary)] shadow-sm",
+                    "w-10 h-10 rounded-[14px] flex-shrink-0 flex items-center justify-center border border-[var(--border-primary)] shadow-sm overflow-hidden",
                     msg.role === "user"
                       ? "bg-[var(--accent-primary)] text-[var(--text-inverse)]"
                       : "bg-[var(--bg-card)] text-[var(--text-muted)]",
                   )}
                 >
                   {msg.role === "user" ? (
-                    <User className="w-5 h-5" />
+                    userAvatarUrl ? (
+                      <img src={userAvatarUrl} alt="User" className="w-full h-full object-cover" />
+                    ) : (
+                      <User className="w-5 h-5" />
+                    )
                   ) : (
                     <Bot className="w-5 h-5" />
                   )}
@@ -1083,15 +1089,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             rightButtonType="arrow"
             autoFocus={true}
           />
-          <div className="flex items-center justify-center gap-6 mt-6">
-            <span className="text-[9px] text-[var(--text-muted)] font-extrabold uppercase tracking-[0.3em]">
-              Neural link established
-            </span>
-            <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-secondary)] animate-pulse" />
-            <span className="text-[9px] text-[var(--text-muted)] font-extrabold uppercase tracking-[0.3em]">
-              Privacy mode on
-            </span>
-          </div>
+
         </div>
       </div>
 
