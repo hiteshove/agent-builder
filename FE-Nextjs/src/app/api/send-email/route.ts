@@ -18,7 +18,7 @@ const smtpConfig = {
 
 // endpoint to send email /api/send-email
 export async function POST(req: NextRequest) {
-  const { agentName, subject } = await req.json();
+  const { agentName } = await req.json();
 
   const transporter = nodemailer.createTransport(smtpConfig);
 
