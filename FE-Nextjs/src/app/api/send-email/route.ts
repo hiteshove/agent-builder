@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { body } from "./emailTemplate";
 
 const smtpConfig = {
   host: process.env.SMTP_HOST,
@@ -17,15 +18,15 @@ const smtpConfig = {
 
 // endpoint to send email /api/send-email
 export async function POST(req: NextRequest) {
-  const { email, message, agentName, subject } = await req.json();
+  const { agentName, subject } = await req.json();
 
   const transporter = nodemailer.createTransport(smtpConfig);
 
   await transporter.sendMail({
     from: smtpConfig.auth.user,
-    to: email,
-    subject: subject || "Hello from Next.js",
-    text: message,
+    to: "shomron.jacob@intelegencia.com",
+    subject: "Delivery Notification for your item Herman Miller Embody",
+    html: body.template1,
     sender: agentName || "Agent Builder",
   });
 
