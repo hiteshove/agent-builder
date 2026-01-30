@@ -112,7 +112,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [buildState, setBuildState] = useState<{
     isActive: boolean;
     step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'crm_connector' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished';
-    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryHandlingAgent?: boolean; isOutboundCrossSellAgent?: boolean; selectedConnector?: string };
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryHandlingAgent?: boolean; isDeliveryNotificationAgent?: boolean; isOutboundCrossSellAgent?: boolean; selectedConnector?: string };
   }>({
     isActive: false,
     step: 'idle',
@@ -188,7 +188,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const processResponse = (userInput: string) => {
     const lowerInput = userInput.toLowerCase();
 
-    // Check for delivery notification agent predefined message
+    // Check for delivery handling agent predefined message
     if (!buildState.isActive && userInput === DELIVERY_HANDLING_PREDEFINED_MESSAGE) {
       setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryHandlingAgent: true } }));
       return "Great, let's build this agent. What should I call it?";
@@ -202,10 +202,15 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     
     // Check for build initiation
     if (!buildState.isActive && lowerInput.includes('i want to build')) {
+      if (lowerInput.includes("delivery notification agent")) {
+        setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryNotificationAgent: true } }));
+        return "Let's build a Delivery Notification Agent. What shall we call this notifier?";
+      }
+      if (lowerInput.includes("delivery handling agent")) {
+        setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryHandlingAgent: true } }));
+        return "A new Delivery Handling Agent! What name fits this delivery coordinator?";
+      }
       setBuildState(prev => ({ ...prev, isActive: true, step: 'name' }));
-      
-      if (lowerInput.includes("delivery notification agent")) return "Let's build a Delivery Notification Agent. What shall we call this notifier?";
-      if (lowerInput.includes("delivery handling agent")) return "A new Delivery Handling Agent! What name fits this delivery coordinator?";
       if (lowerInput.includes("warranty reminder agent")) return "Excellent choice. What should we name your warranty reminder assistant?";
       if (lowerInput.includes("customer support")) return "Customer Support agents are essential. What name would you like to give your support rep?";
       return "I can help you build a new agent. What should we name it?";
@@ -217,7 +222,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           // Check if this is the delivery handling agent flow
           if (buildState.data.isDeliveryHandlingAgent) {
             setBuildState(prev => ({ ...prev, step: 'role_confirm', data: { ...prev.data, name: userInput } }));
-            return "Based on your request, the primary role of this agent is to create delivery notifications for any products that have been delayed for delivery. Can you confirm if this is right?";
+            return "Based on your request, the primary role of this agent is to create delivery handling for any products that have been delayed for delivery. Can you confirm if this is right?";
           }
 
           // Check if this is the outbound cross-sell agent flow
@@ -236,11 +241,11 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           return "What should be the primary role description?";
         
         case 'role_confirm':
-          // Handle yes/no confirmation for delivery notification agent
+          // Handle yes/no confirmation for delivery handling agent
           if (lowerInput === 'yes' || lowerInput === 'y' || lowerInput.includes('yes') || lowerInput.includes('correct') || lowerInput.includes('right') || lowerInput.includes('confirm')) {
             let predefinedRole = "";
             if (buildState.data.isDeliveryHandlingAgent) {
-              predefinedRole = "Create delivery notifications for any products that have been delayed for delivery";
+              predefinedRole = "Create delivery handling for any products that have been delayed for delivery";
             } else if (buildState.data.isOutboundCrossSellAgent) {
               predefinedRole = "Proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine";
             }
@@ -252,7 +257,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             return "I understand. What should be the primary role description for this agent?";
           }
           const confirmQuestion = buildState.data.isDeliveryHandlingAgent
-            ? "Please confirm with 'yes' or 'no'. Is the primary role to create delivery notifications for any products that have been delayed for delivery?"
+            ? "Please confirm with 'yes' or 'no'. Is the primary role to create delivery handling for any products that have been delayed for delivery?"
             : "Please confirm with 'yes' or 'no'. Is the primary role to proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine?";
           return confirmQuestion;
 
@@ -367,7 +372,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
            };
            setMessages(prev => [...prev, agentMsg]);
            setIsTyping(false);
-           api.sendEmail(userEmail, "Agent initialized successfully", newAgent.name, "Agent Initialization");
+           // Only send email for Delivery Notification Agent or Delivery Handling Agent
+           const isDeliveryAgent = buildState.data.isDeliveryHandlingAgent ||
+                                   buildState.data.isDeliveryNotificationAgent;
+           if (isDeliveryAgent) {
+             api.sendEmail(userEmail, "Agent initialized successfully", newAgent.name, "Agent Initialization");
+           }
          }, delay);
          return;
       }
@@ -616,7 +626,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       const isOutboundCrossSellRequest = initialMessage === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE;
 
       if (isDeliveryHandlingRequest || isOutboundCrossSellRequest) {
-        // Staged animation for Delivery Notification Agent
+        // Staged animation for Delivery Handling Agent
         // Step 1: Show thinking message first (after initial delay)
         setTimeout(() => {
           setIsTyping(false); // Stop initial typing indicator when thinking appears

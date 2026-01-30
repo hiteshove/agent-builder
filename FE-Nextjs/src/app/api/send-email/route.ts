@@ -18,14 +18,14 @@ const smtpConfig = {
 
 // endpoint to send email /api/send-email
 export async function POST(req: NextRequest) {
-  const { agentName } = await req.json();
+  const { email,agentName } = await req.json();
 
   const transporter = nodemailer.createTransport(smtpConfig);
 
   await transporter.sendMail({
     from: smtpConfig.auth.user,
-    to: "shomron.jacob@intelegencia.com",
-    subject: "Delivery Notification for your item Herman Miller Embody",
+    to: email,
+    subject: "Delivery Handling for your item Herman Miller Embody",
     html: body.template1,
     sender: agentName || "Agent Builder",
   });
