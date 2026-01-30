@@ -150,7 +150,7 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
                 toast.error("Please enter a prompt");
               }
             }}
-            placeholder="Search or ask anything..."
+            placeholder="What should we build today?"
             leftIconType="plus"
             rightButtonType="wave"
             autoFocus
