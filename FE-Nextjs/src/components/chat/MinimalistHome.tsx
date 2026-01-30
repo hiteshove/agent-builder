@@ -213,6 +213,9 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
 // Predefined message for delivery notification agent template
 const DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE = "I'm looking to create a delivery notification agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
 
+// Predefined message for outbound cross-sell agent template
+const OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE = "I want to create an outbound cross-selling agent based on my customer's purchase history for the last six months and then tries to create an cross-sell more products to them based on what they have purchased before. This agent should be able to call them proactively on their phone (their contact number will be available in their user profile) and ask them if they are interested in buying another product, because that product is similar to what they have purchased back in the days. Please stick to a recommendation engine that we already have on the website to figure out the right cross-selling product matching their purchase history.";
+
 // Helper components to keep the code clean
 const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => {
   const handleClick = () => {
@@ -221,6 +224,9 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent
     } else if (item.title === 'Delivery Notification Agent') {
       // Send predefined message for Delivery Notification Agent
       onSearch(DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE);
+    } else if (item.title === 'Outbound Cross-sell Agent') {
+      // Send predefined message for Outbound Cross-sell Agent
+      onSearch(OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE);
     } else {
       onSearch(`Hey, I want to build the "${item.title}" AI agent`);
     }

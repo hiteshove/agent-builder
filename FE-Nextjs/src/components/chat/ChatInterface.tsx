@@ -12,6 +12,7 @@ import {
   Share2,
   ChevronDown,
   Check,
+  CheckCircle2,
   Database,
   Link,
   Mail,
@@ -110,8 +111,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Agent Builder State
   const [buildState, setBuildState] = useState<{
     isActive: boolean;
-    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished';
-    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryNotificationAgent?: boolean; selectedConnector?: string };
+    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'crm_connector' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished';
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryNotificationAgent?: boolean; isOutboundCrossSellAgent?: boolean; selectedConnector?: string };
   }>({
     isActive: false,
     step: 'idle',
@@ -123,6 +124,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [kbFiles, setKBFiles] = useState<KnowledgeBaseFile[]>([]);
   const [isTablePickerOpen, setIsTablePickerOpen] = useState(false);
   const [isConnectorPickerOpen, setIsConnectorPickerOpen] = useState(false);
+  const [selectedTables, setSelectedTables] = useState<string[]>([]);
   const mockTables = ["users", "orders", "products", "transactions", "analytics_events"];
 
   // Get connected connectors from Redux store
@@ -180,13 +182,22 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Predefined message for delivery notification agent template
   const DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE = "I'm looking to create a delivery notification agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
 
+  // Predefined message for outbound cross-sell agent template
+  const OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE = "I want to create an outbound cross-selling agent based on my customer's purchase history for the last six months and then tries to create an cross-sell more products to them based on what they have purchased before. This agent should be able to call them proactively on their phone (their contact number will be available in their user profile) and ask them if they are interested in buying another product, because that product is similar to what they have purchased back in the days. Please stick to a recommendation engine that we already have on the website to figure out the right cross-selling product matching their purchase history.";
+
   const processResponse = (userInput: string) => {
     const lowerInput = userInput.toLowerCase();
-    
+
     // Check for delivery notification agent predefined message
     if (!buildState.isActive && userInput === DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE) {
       setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryNotificationAgent: true } }));
       return "Great, let's build this agent. What should I call it?";
+    }
+
+    // Check for outbound cross-sell agent predefined message
+    if (!buildState.isActive && userInput === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE) {
+      setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isOutboundCrossSellAgent: true } }));
+      return "Sure, I understand you want to sell more products to your customers based on what they are buying. What should we call this agent?";
     }
     
     // Check for build initiation
@@ -208,6 +219,13 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             setBuildState(prev => ({ ...prev, step: 'role_confirm', data: { ...prev.data, name: userInput } }));
             return "Based on your request, the primary role of this agent is to create delivery notifications for any products that have been delayed for delivery. Can you confirm if this is right?";
           }
+
+          // Check if this is the outbound cross-sell agent flow
+          if (buildState.data.isOutboundCrossSellAgent) {
+            const predefinedRole = "Proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine";
+            setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, name: userInput, description: predefinedRole, role: predefinedRole } }));
+            return "How do you want this agent to contact your customers? Should it be friendly, professional, or anything specific?";
+          }
           
           setBuildState(prev => ({ ...prev, step: 'role', data: { ...prev.data, name: userInput } }));
           // Contextual role questions
@@ -220,7 +238,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         case 'role_confirm':
           // Handle yes/no confirmation for delivery notification agent
           if (lowerInput === 'yes' || lowerInput === 'y' || lowerInput.includes('yes') || lowerInput.includes('correct') || lowerInput.includes('right') || lowerInput.includes('confirm')) {
-            const predefinedRole = "Create delivery notifications for any products that have been delayed for delivery";
+            let predefinedRole = "";
+            if (buildState.data.isDeliveryNotificationAgent) {
+              predefinedRole = "Create delivery notifications for any products that have been delayed for delivery";
+            } else if (buildState.data.isOutboundCrossSellAgent) {
+              predefinedRole = "Proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine";
+            }
             setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, description: predefinedRole, role: predefinedRole } }));
             return "What tone of voice should the agent use? (e.g., Professional, Witty, Empathetic)";
           } else if (lowerInput === 'no' || lowerInput === 'n' || lowerInput.includes('no') || lowerInput.includes('wrong') || lowerInput.includes('incorrect')) {
@@ -228,14 +251,25 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             setBuildState(prev => ({ ...prev, step: 'role' }));
             return "I understand. What should be the primary role description for this agent?";
           }
-          return "Please confirm with 'yes' or 'no'. Is the primary role to create delivery notifications for any products that have been delayed for delivery?";
+          const confirmQuestion = buildState.data.isDeliveryNotificationAgent
+            ? "Please confirm with 'yes' or 'no'. Is the primary role to create delivery notifications for any products that have been delayed for delivery?"
+            : "Please confirm with 'yes' or 'no'. Is the primary role to proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine?";
+          return confirmQuestion;
 
         case 'role':
           setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, description: userInput, role: userInput } }));
           return "What tone of voice should the agent use? (e.g., Professional, Witty, Empathetic)";
 
         case 'tone':
-          setBuildState(prev => ({ ...prev, step: 'datasource', data: { ...prev.data, tone: userInput } }));
+          setBuildState(prev => ({ ...prev, step: buildState.data.isOutboundCrossSellAgent ? 'crm_connector' : 'datasource', data: { ...prev.data, tone: userInput } }));
+          if (buildState.data.isOutboundCrossSellAgent) {
+            return {
+              content: "Great, can you help me with connecting to your CRM so I can track the customer details and purchase history?",
+              actions: [
+                { label: "Connectors", value: "api", icon: Link, type: "secondary" as const }
+              ]
+            };
+          }
           return {
             content: "Okay. What data source should I connect to?",
             actions: [
@@ -304,6 +338,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           setBuildState(prev => ({ ...prev, step: 'db_string', data: { ...prev.data, dataSourceType: 'database' } }));
           response = "Please provide the database connection string.";
         } else if (action.value === 'api') {
+          // Open connector picker modal
+          setIsConnectorPickerOpen(true);
+          response = "Please select a connector from the list.";
+        }
+      } else if (buildState.step === 'crm_connector') {
+        if (action.value === 'api') {
           // Open connector picker modal
           setIsConnectorPickerOpen(true);
           response = "Please select a connector from the list.";
@@ -404,8 +444,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             content: "How would you like the agent to send updates to the customer?",
             actions: [
                 { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
-                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
             ],
             timestamp: new Date(),
         };
@@ -433,8 +473,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             content: "How would you like the agent to send updates to the customer?",
             actions: [
                 { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
-                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
             ],
             timestamp: new Date(),
         };
@@ -455,19 +495,39 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setIsTyping(true);
 
     setTimeout(() => {
-        setBuildState(prev => ({ 
-          ...prev, 
-          step: 'connector_string', 
-          data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId } 
-        }));
-        const agentMsg: Message = {
+        // For outbound cross-sell agent, go to datasource selection
+        if (buildState.data.isOutboundCrossSellAgent) {
+          setBuildState(prev => ({
+            ...prev,
+            step: 'datasource',
+            data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId }
+          }));
+          const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "Great, Also help me connecting with the database if there is any, so I can pull more information on their purchase history before I can start cross-selling.",
+            actions: [
+              { label: "Database", value: "db", icon: Database, type: "secondary" as const }
+            ],
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, agentMsg]);
+          setIsTyping(false);
+        } else {
+          setBuildState(prev => ({
+            ...prev,
+            step: 'connector_string',
+            data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId }
+          }));
+          const agentMsg: Message = {
             id: (Date.now() + 1).toString(),
             role: "agent",
             content: `Please provide the connection details for ${connectorName}.`,
             timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, agentMsg]);
-        setIsTyping(false);
+          };
+          setMessages(prev => [...prev, agentMsg]);
+          setIsTyping(false);
+        }
     }, 1000);
   };
 
@@ -490,14 +550,54 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             content: "How would you like the agent to send updates to the customer?",
             actions: [
                 { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "SMS", value: "sms", icon: MessageSquare, type: "secondary" as const },
-                { label: "Call", value: "call", icon: Phone, type: "secondary" as const }
+                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
             ],
             timestamp: new Date(),
         };
         setMessages(prev => [...prev, agentMsg]);
         setIsTyping(false);
     }, 1000);
+  };
+
+  const handleMultiTableSelectConfirm = () => {
+    setIsTablePickerOpen(false);
+    setSelectedTables([]);
+    const userMsg: Message = {
+        id: Date.now().toString(),
+        role: "user",
+        content: `Selected data sources: ${selectedTables.join(', ')}`,
+        timestamp: new Date(),
+    };
+    setMessages(prev => [...prev, userMsg]);
+    setIsTyping(true);
+
+    setTimeout(() => {
+        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: selectedTables.join(',') } }));
+        const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "How would you like the agent to send updates to the customer?",
+            actions: [
+                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
+                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
+            ],
+            timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+    }, 1000);
+  };
+
+  const toggleTableSelection = (tableId: string) => {
+    setSelectedTables(prev => {
+      if (prev.includes(tableId)) {
+        return prev.filter(id => id !== tableId);
+      } else {
+        return [...prev, tableId];
+      }
+    });
   };
 
   useEffect(() => {
@@ -513,8 +613,9 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setIsTyping(true);
       
       const isDeliveryNotificationRequest = initialMessage === DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE;
-      
-      if (isDeliveryNotificationRequest) {
+      const isOutboundCrossSellRequest = initialMessage === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE;
+
+      if (isDeliveryNotificationRequest || isOutboundCrossSellRequest) {
         // Staged animation for Delivery Notification Agent
         // Step 1: Show thinking message first (after initial delay)
         setTimeout(() => {
@@ -1316,26 +1417,75 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       </Dialog>
 
       {/* Database/Connector Table Picker Dialog */}
-      <Dialog open={isTablePickerOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-[var(--bg-card)] border-[var(--border-primary)]">
+      <Dialog open={isTablePickerOpen} onOpenChange={(open) => { if (!open) { setIsTablePickerOpen(false); setSelectedTables([]); } }}>
+        <DialogContent className="sm:max-w-[500px] bg-[var(--bg-card)] border-[var(--border-primary)]">
           <DialogHeader>
-            <DialogTitle className="text-[var(--text-primary)]">Select Table</DialogTitle>
+            <DialogTitle className="text-[var(--text-primary)]">
+              {buildState.data.isOutboundCrossSellAgent ? "Select Data Sources" : "Select Table"}
+            </DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
+             <p className="text-sm text-[var(--text-muted)]">
+              {buildState.data.isOutboundCrossSellAgent
+                ? "Choose the data sources to connect for cross-selling. You can select multiple options."
+                : "Select a table from the database."}
+             </p>
              <div className="flex flex-col gap-2">
-                {mockTables.map((table) => (
-                  <button
-                    key={table}
-                    onClick={() => buildState.step === 'connector_table' ? handleConnectorTableSelect(table) : handleTableSelect(table)}
-                    className="flex items-center gap-3 w-full p-3 rounded-xl border border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)] transition-all text-left"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
-                      <Table className="w-4 h-4 text-[var(--accent-primary)]" />
-                    </div>
-                    <span className="text-sm font-medium text-[var(--text-primary)]">{table}</span>
-                  </button>
-                ))}
+                {(buildState.data.isOutboundCrossSellAgent
+                  ? [
+                      { id: 'users', name: 'User', description: 'Customer profiles and contact information', icon: Users },
+                      { id: 'purchase_history', name: 'Purchase History', description: 'Customer order history and transactions', icon: ListChecks }
+                    ]
+                  : mockTables.map((table) => ({
+                      id: table,
+                      name: table.charAt(0).toUpperCase() + table.slice(1),
+                      description: `Table: ${table}`,
+                      icon: Table
+                    }))
+                ).map((item) => {
+                  const IconComponent = item.icon;
+                  const isSelected = selectedTables.includes(item.id);
+                  const isMultiSelect = buildState.data.isOutboundCrossSellAgent;
+
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => isMultiSelect ? toggleTableSelection(item.id) : (buildState.step === 'connector_table' ? handleConnectorTableSelect(item.id) : handleTableSelect(item.id))}
+                      className={cn(
+                        "flex items-center gap-3 w-full p-3 rounded-xl border transition-all text-left",
+                        isSelected ? "bg-[var(--accent-primary)]/10 border-[var(--accent-primary)]" : "border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)]"
+                      )}
+                    >
+                      {isMultiSelect && (
+                        <div className={cn(
+                          "w-5 h-5 rounded-md border flex items-center justify-center transition-all",
+                          isSelected ? "bg-[var(--accent-primary)] border-[var(--accent-primary)]" : "border-[var(--border-primary)]"
+                        )}>
+                          {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
+                        </div>
+                      )}
+                      <div className="w-10 h-10 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
+                        <IconComponent className={cn("w-5 h-5", isSelected ? "text-[var(--accent-primary)]" : "text-[var(--accent-primary)]")} />
+                      </div>
+                      <div className="flex flex-col flex-1">
+                        <span className={cn("text-sm font-semibold", isSelected ? "text-[var(--accent-primary)]" : "text-[var(--text-primary)]")}>{item.name}</span>
+                        <span className="text-xs text-[var(--text-muted)]">{item.description}</span>
+                      </div>
+                    </button>
+                  );
+                })}
              </div>
+             {buildState.data.isOutboundCrossSellAgent && selectedTables.length > 0 && (
+               <div className="pt-2 border-t border-[var(--border-primary)]">
+                 <button
+                   onClick={handleMultiTableSelectConfirm}
+                   className="w-full py-3 px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2"
+                 >
+                   <Check className="w-4 h-4" />
+                   Confirm Selection ({selectedTables.length})
+                 </button>
+               </div>
+             )}
           </div>
         </DialogContent>
       </Dialog>
