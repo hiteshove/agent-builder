@@ -112,7 +112,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [buildState, setBuildState] = useState<{
     isActive: boolean;
     step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'crm_connector' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished';
-    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryNotificationAgent?: boolean; isOutboundCrossSellAgent?: boolean; selectedConnector?: string };
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryHandlingAgent?: boolean; isOutboundCrossSellAgent?: boolean; selectedConnector?: string };
   }>({
     isActive: false,
     step: 'idle',
@@ -179,8 +179,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     return newAgent;
   };
 
-  // Predefined message for delivery notification agent template
-  const DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE = "I'm looking to create a delivery notification agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
+  // Predefined message for delivery handling agent template
+  const DELIVERY_HANDLING_PREDEFINED_MESSAGE = "I'm looking to create a delivery handling agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
 
   // Predefined message for outbound cross-sell agent template
   const OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE = "I want to create an outbound cross-selling agent based on my customer's purchase history for the last six months and then tries to create an cross-sell more products to them based on what they have purchased before. This agent should be able to call them proactively on their phone (their contact number will be available in their user profile) and ask them if they are interested in buying another product, because that product is similar to what they have purchased back in the days. Please stick to a recommendation engine that we already have on the website to figure out the right cross-selling product matching their purchase history.";
@@ -189,8 +189,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const lowerInput = userInput.toLowerCase();
 
     // Check for delivery notification agent predefined message
-    if (!buildState.isActive && userInput === DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE) {
-      setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryNotificationAgent: true } }));
+    if (!buildState.isActive && userInput === DELIVERY_HANDLING_PREDEFINED_MESSAGE) {
+      setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isDeliveryHandlingAgent: true } }));
       return "Great, let's build this agent. What should I call it?";
     }
 
@@ -214,8 +214,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (buildState.isActive) {
       switch (buildState.step) {
         case 'name':
-          // Check if this is the delivery notification agent flow
-          if (buildState.data.isDeliveryNotificationAgent) {
+          // Check if this is the delivery handling agent flow
+          if (buildState.data.isDeliveryHandlingAgent) {
             setBuildState(prev => ({ ...prev, step: 'role_confirm', data: { ...prev.data, name: userInput } }));
             return "Based on your request, the primary role of this agent is to create delivery notifications for any products that have been delayed for delivery. Can you confirm if this is right?";
           }
@@ -239,7 +239,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           // Handle yes/no confirmation for delivery notification agent
           if (lowerInput === 'yes' || lowerInput === 'y' || lowerInput.includes('yes') || lowerInput.includes('correct') || lowerInput.includes('right') || lowerInput.includes('confirm')) {
             let predefinedRole = "";
-            if (buildState.data.isDeliveryNotificationAgent) {
+            if (buildState.data.isDeliveryHandlingAgent) {
               predefinedRole = "Create delivery notifications for any products that have been delayed for delivery";
             } else if (buildState.data.isOutboundCrossSellAgent) {
               predefinedRole = "Proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine";
@@ -251,7 +251,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             setBuildState(prev => ({ ...prev, step: 'role' }));
             return "I understand. What should be the primary role description for this agent?";
           }
-          const confirmQuestion = buildState.data.isDeliveryNotificationAgent
+          const confirmQuestion = buildState.data.isDeliveryHandlingAgent
             ? "Please confirm with 'yes' or 'no'. Is the primary role to create delivery notifications for any products that have been delayed for delivery?"
             : "Please confirm with 'yes' or 'no'. Is the primary role to proactively call customers based on their purchase history and cross-sell similar products using the recommendation engine?";
           return confirmQuestion;
@@ -612,10 +612,10 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setMessages((prev) => [...prev, userMsg]);
       setIsTyping(true);
       
-      const isDeliveryNotificationRequest = initialMessage === DELIVERY_NOTIFICATION_PREDEFINED_MESSAGE;
+      const isDeliveryHandlingRequest = initialMessage === DELIVERY_HANDLING_PREDEFINED_MESSAGE;
       const isOutboundCrossSellRequest = initialMessage === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE;
 
-      if (isDeliveryNotificationRequest || isOutboundCrossSellRequest) {
+      if (isDeliveryHandlingRequest || isOutboundCrossSellRequest) {
         // Staged animation for Delivery Notification Agent
         // Step 1: Show thinking message first (after initial delay)
         setTimeout(() => {
