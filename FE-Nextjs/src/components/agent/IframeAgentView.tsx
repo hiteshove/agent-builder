@@ -1,95 +1,717 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Agent } from '@/types/api';
-import { Copy, Check, Code, MessageSquare } from 'lucide-react';
+import {
+    Copy,
+    Check,
+    Code,
+    MessageSquare,
+    ExternalLink,
+    Globe,
+    Link2,
+    Send,
+    BookOpen,
+    Search,
+    Sparkles,
+    ShieldCheck,
+    Truck,
+    RotateCcw,
+    X,
+    Bot,
+} from 'lucide-react';
 import { toast } from 'sonner';
-import { ChatInterface } from '../chat/ChatInterface'; // Reuse for preview
+import { ChatInterface } from '../chat/ChatInterface';
 
 interface IframeAgentViewProps {
     agent: Agent;
 }
 
+// ---------------------------------------------------------------------------
+// FAQ Knowledge Base – 25 hardcoded Q&A pairs sourced from buyautoparts.com
+// ---------------------------------------------------------------------------
+interface FaqEntry {
+    keywords: string[];
+    question: string;
+    answer: string;
+}
+
+const FAQ_DATABASE: FaqEntry[] = [
+    {
+        keywords: ['guaranteed', 'exact', 'fit', 'fitment', 'guarantee'],
+        question: "How does the 'Guaranteed Exact Fit' promise work?",
+        answer:
+            "Every part sold on BuyAutoParts.com is guaranteed to fit your vehicle exactly as the original equipment did. Simply use our vehicle selector to enter your Year, Make, and Model, and we'll ensure the part is an exact match. If it doesn't fit, we'll make it right — no questions asked.",
+    },
+    {
+        keywords: ['core', 'deposit', 'refund', 'old part', 'return core'],
+        question: 'What is a core deposit and how do I get my refund?',
+        answer:
+            "A core deposit is a temporary charge added at checkout for certain rebuilt parts. It covers the cost of the old part (the \"core\") that gets remanufactured. Once you ship your old defective part back to us within **90 days**, we'll refund the full core deposit. Refunds typically process within **3–8 business days** after we receive it. Ship cores to: 1261 Aviation Blvd, Suite 100, Hebron, KY 41048.",
+    },
+    {
+        keywords: ['free', 'shipping', 'ship', 'delivery', 'ground'],
+        question: 'Do you offer free shipping?',
+        answer:
+            'Yes! We offer **free UPS Ground shipping** on all orders over **$99** within the contiguous United States. Most orders ship the **same day** if placed before **7:30 PM EST**. Ground shipping typically takes **1–5 business days** depending on your location.',
+    },
+    {
+        keywords: ['overnight', 'next day', 'express', 'fast', 'expedited', 'rush'],
+        question: 'Do you offer overnight or expedited shipping?',
+        answer:
+            'Absolutely! We offer **Next Day Air** and **Overnight shipping** options for every part we sell. You can select your preferred shipping speed at checkout. These options are available for an additional fee and ensure you get your parts as quickly as possible.',
+    },
+    {
+        keywords: ['international', 'worldwide', 'outside', 'country', 'global', 'abroad'],
+        question: 'Do you ship internationally?',
+        answer:
+            'Yes, BuyAutoParts.com ships to almost every country worldwide. International shipping rates and delivery times vary by destination. You can see the available shipping options and costs for your country during checkout.',
+    },
+    {
+        keywords: ['return', 'refund', 'send back', 'exchange', 'return policy'],
+        question: 'What is your return policy?',
+        answer:
+            'We offer a **60-day Easy Return** policy. You can return any part within 60 days of purchase, provided it is in the same condition as when you received it (uninstalled, in original packaging). Simply contact our support team to initiate a return and receive a Return Merchandise Authorization (RMA) number.',
+    },
+    {
+        keywords: ['warranty', 'coverage', 'how long', 'guarantee', 'defective'],
+        question: 'What warranty do your parts come with?',
+        answer:
+            'Most parts come with a **one-year, unlimited mileage warranty** at no extra cost. Many parts also include extended **3–4 year warranties** for free, and select parts offer an optional **lifetime warranty** that can be purchased. The warranty covers the replacement part itself but does not include labor costs.',
+    },
+    {
+        keywords: ['advance', 'replacement', 'warranty claim', 'broken part'],
+        question: 'What is the Advance Replacement warranty option?',
+        answer:
+            "If you have a warranty issue, you can use our **Advance Replacement** program. You pay a temporary deposit, and we'll ship the replacement part to you immediately — before you send the defective one back. Once we receive your defective part, the deposit is refunded. This way you're never without the part you need.",
+    },
+    {
+        keywords: ['labor', 'installation', 'mechanic', 'install cost'],
+        question: 'Does the warranty cover labor or installation costs?',
+        answer:
+            'No, our warranty covers the **replacement part only**. It does not include labor costs for installation or removal. We recommend having parts installed by a certified mechanic to ensure proper fitment and avoid any issues.',
+    },
+    {
+        keywords: ['warranty', 'shipping', 'who pays', 'shipping cost'],
+        question: 'Who pays for warranty replacement shipping?',
+        answer:
+            'BuyAutoParts covers the **shipping costs** for warranty replacements within the contiguous United States. You won\'t have to pay anything extra to receive your replacement part.',
+    },
+    {
+        keywords: ['find', 'search', 'parts', 'vehicle', 'selector', 'year', 'make', 'model'],
+        question: 'How do I find the right parts for my vehicle?',
+        answer:
+            'Use our **Vehicle Selector** on the homepage. Simply choose your vehicle\'s **Year**, **Make**, **Model**, and then select the **Category** and **Part** you need. Our system will show only parts that are guaranteed to fit your specific vehicle. You can also search by part number if you already know what you need.',
+    },
+    {
+        keywords: ['payment', 'pay', 'credit card', 'visa', 'mastercard', 'amex'],
+        question: 'What payment methods do you accept?',
+        answer:
+            'We accept all major credit cards including **Visa**, **MasterCard**, **American Express**, and **Discover**. All payments are processed securely through Authorize.net (owned by Visa) using **128-bit encryption**, and our site is Security Metrics PCI compliant.',
+    },
+    {
+        keywords: ['secure', 'safe', 'security', 'encryption', 'pci'],
+        question: 'Is my payment information secure?',
+        answer:
+            'Yes, your payment information is completely secure. We use **Authorize.net** (owned by Visa) for payment processing with **128-bit SSL encryption**. Our website is also **Security Metrics PCI compliant**, which means your credit card data is protected to the highest industry standards.',
+    },
+    {
+        keywords: ['price', 'match', 'beat', 'cheaper', 'competitor', 'lowest'],
+        question: 'Do you offer a Price Match Guarantee?',
+        answer:
+            "Yes! If you find the **same manufacturer's part** with the **same part number** at a lower price from another retailer, give us a call at **1-888-907-7225** and we'll match or beat that price. We're committed to offering the best value.",
+    },
+    {
+        keywords: ['professional', 'mechanic', 'shop', 'discount', 'bulk', 'wholesale'],
+        question: 'Do you offer discounts for mechanics or auto shops?',
+        answer:
+            'Yes! Our **BuyAutoParts Professional** program is designed for automotive professionals. Members receive up to **10% off** all parts and enjoy **flat-rate $25 next-day shipping**. Contact us to learn more about enrolling in the program.',
+    },
+    {
+        keywords: ['ac', 'air conditioning', 'compressor', 'condenser', 'evaporator', 'cooling'],
+        question: 'What A/C and heating parts do you carry?',
+        answer:
+            'We carry a full line of air conditioning and heating components including **A/C Compressors**, **Complete A/C Repair Kits**, **Condensers**, **Evaporators**, **A/C Accumulators**, and **Receiver Driers**. All parts come with our Guaranteed Exact Fit promise and standard warranty.',
+    },
+    {
+        keywords: ['steering', 'rack', 'pinion', 'power steering', 'gear box', 'pump'],
+        question: 'What steering parts are available?',
+        answer:
+            'We offer a wide selection of steering components including **Rack and Pinion** assemblies, **Steering Gear Boxes** (both power and manual), **Power Steering Pumps**, **Steering Columns**, and related accessories. Each part is guaranteed to fit your specific vehicle.',
+    },
+    {
+        keywords: ['turbo', 'turbocharger', 'boost', 'turbine'],
+        question: 'Do you sell turbochargers?',
+        answer:
+            'Yes! We carry **turbochargers** for a wide variety of makes and models. Our turbochargers are built to OEM specifications for reliable performance. Each one comes with our standard warranty and Guaranteed Exact Fit promise. Use the vehicle selector to find the right turbocharger for your car or truck.',
+    },
+    {
+        keywords: ['suspension', 'strut', 'shock', 'control arm', 'spring'],
+        question: 'What suspension parts do you have?',
+        answer:
+            'Our suspension line includes **Struts**, **Shock Absorbers**, **Control Arms**, **Ball Joints**, **Coil Springs**, and complete **Suspension Kits**. All parts are guaranteed to fit your vehicle and come with our standard warranty.',
+    },
+    {
+        keywords: ['drive', 'axle', 'driveshaft', 'driveline', 'cv'],
+        question: 'Do you carry driveline components?',
+        answer:
+            'Yes, we offer a comprehensive range of driveline parts including **Drive Axles**, **Driveshafts**, **CV Joints**, **CV Axles**, and related components. These parts are manufactured to OEM specifications and come with our Guaranteed Exact Fit and standard warranty.',
+    },
+    {
+        keywords: ['when', 'ship', 'order', 'process', 'same day', 'cutoff'],
+        question: 'When will my order ship?',
+        answer:
+            'Most parts ship the **same day** if your order is placed before **7:30 PM EST**, Monday through Friday. Orders placed after the cutoff or on weekends will ship the next business day. You\'ll receive a tracking number via email once your order ships.',
+    },
+    {
+        keywords: ['track', 'tracking', 'where', 'status', 'order status'],
+        question: 'How can I track my order?',
+        answer:
+            'Once your order ships, you\'ll receive an email with your **UPS tracking number**. You can use this number to track your package on the UPS website or by contacting our customer support team at **1-888-907-7225**.',
+    },
+    {
+        keywords: ['contact', 'phone', 'call', 'support', 'help', 'customer service', 'hours'],
+        question: 'How can I contact customer support?',
+        answer:
+            'You can reach our team by calling **1-888-907-7225**. Sales and Customer Support are available **Monday–Friday, 9 AM – 8 PM ET**. You can also use our **Online Chat** which is available **Monday–Friday, 6 AM – 1 AM ET**. Have your order number ready for faster assistance.',
+    },
+    {
+        keywords: ['about', 'company', 'who', 'history', 'experience', 'years'],
+        question: 'Tell me about BuyAutoParts.com',
+        answer:
+            'BuyAutoParts.com is a **USA-owned and operated** company with over **35 years of experience** in the auto parts industry. Our main warehouse is located in **Hebron, Kentucky**, with multiple fulfillment centers across the country to ensure fast delivery. We specialize in making it easy and affordable to buy high-quality replacement auto parts online.',
+    },
+    {
+        keywords: ['core', 'acceptable', 'condition', 'damaged', 'not accepted', 'unacceptable'],
+        question: 'What condition does my core need to be in for a refund?',
+        answer:
+            'Your core (old part) must be **rebuildable** to qualify for a refund. Cores that are **cracked**, **broken into pieces**, **severely corroded**, or have **missing major components** may not be accepted. The housing should be intact even if internal components are worn or damaged. If your core is not accepted, we\'ll contact you to discuss options.',
+    },
+];
+
+// ---------------------------------------------------------------------------
+// Simple keyword-based FAQ matcher
+// ---------------------------------------------------------------------------
+function findBestFaqMatch(query: string): FaqEntry | null {
+    const lowerQuery = query.toLowerCase();
+    const words = lowerQuery.split(/\s+/);
+
+    let bestMatch: FaqEntry | null = null;
+    let bestScore = 0;
+
+    for (const faq of FAQ_DATABASE) {
+        let score = 0;
+        for (const keyword of faq.keywords) {
+            if (lowerQuery.includes(keyword.toLowerCase())) {
+                score += 2;
+            }
+            for (const word of words) {
+                if (keyword.toLowerCase().includes(word) && word.length > 2) {
+                    score += 1;
+                }
+            }
+        }
+        // Boost score if the question text itself matches
+        const qWords = faq.question.toLowerCase().split(/\s+/);
+        for (const word of words) {
+            if (word.length > 2 && qWords.some((qw) => qw.includes(word))) {
+                score += 0.5;
+            }
+        }
+        if (score > bestScore) {
+            bestScore = score;
+            bestMatch = faq;
+        }
+    }
+
+    return bestScore >= 2 ? bestMatch : null;
+}
+
+// ---------------------------------------------------------------------------
+// Chat message type
+// ---------------------------------------------------------------------------
+interface ChatMessage {
+    id: string;
+    role: 'user' | 'bot';
+    content: string;
+    timestamp: Date;
+}
+
+// Predefined example questions
+const EXAMPLE_QUESTIONS = [
+    "How does the 'Guaranteed Exact Fit' promise work for auto parts?",
+    "What is a core deposit and how do I get my refund after returning one?",
+    "Do you offer free shipping on auto parts orders?",
+];
+
+const WEBSITE_INFO = {
+    url: 'https://www.buyautoparts.com',
+    name: 'BuyAutoParts.com',
+    title: 'Buy Auto Parts',
+    description:
+        'Your trusted online destination for high-quality replacement auto parts. Over 35 years of service with guaranteed exact fit, free shipping, and easy returns.',
+    features: [
+        { icon: ShieldCheck, label: 'Guaranteed Exact Fit' },
+        { icon: Truck, label: 'Free Shipping $99+' },
+        { icon: RotateCcw, label: '60-Day Easy Returns' },
+    ],
+};
+
+const FALLBACK_RESPONSE =
+    "I'm sorry, I don't have a specific answer for that question. Here are some things I can help with:\n\n• **Shipping** — free shipping, overnight options, tracking\n• **Returns** — 60-day return policy, core deposits\n• **Warranty** — coverage, advance replacement\n• **Parts** — A/C, steering, turbochargers, suspension, driveline\n• **Pricing** — price match guarantee, professional discounts\n• **Orders** — payment methods, finding parts, order status\n\nTry asking about any of these topics, or call **1-888-907-7225** for personalized help!";
+
+// ==========================================================================
+// COMPONENT
+// ==========================================================================
+
 export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
     const [copied, setCopied] = useState(false);
-    const [showPreview, setShowPreview] = useState(false);
+    const [linkCopied, setLinkCopied] = useState(false);
+    const [showChat, setShowChat] = useState(false);
+    const [showFullPreview, setShowFullPreview] = useState(false);
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    const [inputValue, setInputValue] = useState('');
+    const [isTyping, setIsTyping] = useState(false);
+    const chatEndRef = useRef<HTMLDivElement>(null);
 
-    // Generate specific embed code
+    const embedUrl = `https://agent-builder.com/embed/${agent.id}`;
     const embedCode = `<iframe
-  src="https://agent-builder.com/embed/${agent.id}"
+  src="${embedUrl}"
   width="100%"
   height="600px"
   frameborder="0"
 ></iframe>`;
 
-    const handleCopy = () => {
+    // Auto-scroll to bottom when messages change
+    useEffect(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages, isTyping]);
+
+    const handleCopyCode = () => {
         navigator.clipboard.writeText(embedCode);
         setCopied(true);
-        toast.success("Embed code copied!");
+        toast.success('Embed code copied!');
         setTimeout(() => setCopied(false), 2000);
+    };
+
+    const handleCopyLink = () => {
+        navigator.clipboard.writeText(embedUrl);
+        setLinkCopied(true);
+        toast.success('iFrame link copied!');
+        setTimeout(() => setLinkCopied(false), 2000);
+    };
+
+    const handleSendMessage = (text: string) => {
+        const trimmed = text.trim();
+        if (!trimmed) return;
+
+        // Add user message
+        const userMsg: ChatMessage = {
+            id: `user-${Date.now()}`,
+            role: 'user',
+            content: trimmed,
+            timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, userMsg]);
+        setInputValue('');
+        setIsTyping(true);
+
+        // Simulate a short delay for "thinking"
+        setTimeout(() => {
+            const match = findBestFaqMatch(trimmed);
+            const botMsg: ChatMessage = {
+                id: `bot-${Date.now()}`,
+                role: 'bot',
+                content: match ? match.answer : FALLBACK_RESPONSE,
+                timestamp: new Date(),
+            };
+            setMessages((prev) => [...prev, botMsg]);
+            setIsTyping(false);
+        }, 600 + Math.random() * 400);
+    };
+
+    // Render markdown-like bold text
+    const renderBotText = (text: string) => {
+        const parts = text.split(/(\*\*[^*]+\*\*)/g);
+        return parts.map((part, i) => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+                return (
+                    <strong key={i} className="text-[var(--text-primary)] font-semibold">
+                        {part.slice(2, -2)}
+                    </strong>
+                );
+            }
+            // Handle newlines
+            return part.split('\n').map((line, j) => (
+                <React.Fragment key={`${i}-${j}`}>
+                    {j > 0 && <br />}
+                    {line}
+                </React.Fragment>
+            ));
+        });
     };
 
     return (
         <div className="flex h-full bg-[var(--bg-secondary)] overflow-hidden">
-            {/* Left Panel: Embed Code */}
-            <div className="flex-1 flex flex-col items-center justify-center p-8 border-r border-[var(--border-primary)]">
-                <div className="max-w-xl w-full bg-[var(--bg-card)] rounded-[24px] border border-[var(--border-primary)] overflow-hidden shadow-xl">
-                    <div className="p-8 border-b border-[var(--border-primary)]">
-                        <div className="flex items-center gap-4 mb-4">
-                            <div className="w-12 h-12 rounded-xl bg-indigo-500/10 flex items-center justify-center">
-                                <Code className="w-6 h-6 text-indigo-500" />
+            {/* Left Panel: Website Preview + Embed Code */}
+            <div
+                className="flex-1 flex flex-col overflow-y-auto"
+                style={{ scrollbarWidth: 'thin' }}
+            >
+                {/* Hero / Website Preview Section */}
+                <div className="flex-1 flex flex-col items-center justify-center p-8 min-h-0">
+                    <div className="max-w-2xl w-full">
+                        {/* Website Card */}
+                        <div className="bg-[var(--bg-card)] rounded-[24px] border border-[var(--border-primary)] overflow-hidden shadow-xl">
+                            {/* Website Header */}
+                            <div className="p-8 pb-6">
+                                <div className="flex items-center gap-3 mb-6">
+                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent-secondary)]/10 flex items-center justify-center border border-[var(--border-primary)]">
+                                        <Globe className="w-5 h-5 text-[var(--accent-secondary)]" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-xs text-[var(--text-muted)] font-medium truncate">
+                                            {WEBSITE_INFO.url}
+                                        </p>
+                                    </div>
+                                    <a
+                                        href={WEBSITE_INFO.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                                    >
+                                        <ExternalLink className="w-4 h-4" />
+                                    </a>
+                                </div>
+
+                                {/* Title Area */}
+                                <h1
+                                    className="text-3xl font-bold text-[var(--text-primary)] mb-3 tracking-tight"
+                                    style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                                >
+                                    {WEBSITE_INFO.title}
+                                </h1>
+                                <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-6">
+                                    {WEBSITE_INFO.description}
+                                </p>
+
+                                {/* Feature Badges */}
+                                <div className="flex flex-wrap gap-2">
+                                    {WEBSITE_INFO.features.map((feature) => (
+                                        <div
+                                            key={feature.label}
+                                            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)]"
+                                        >
+                                            <feature.icon className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                                            <span className="text-xs font-medium text-[var(--text-secondary)]">
+                                                {feature.label}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
-                            <div>
-                                <h2 className="text-xl font-bold text-[var(--text-primary)]">Embed {agent.name}</h2>
-                                <p className="text-[var(--text-muted)] text-sm">Copy this code to add the chatbot to your website.</p>
+
+                            {/* Chat Prompt Bar */}
+                            <div className="px-8 pb-6">
+                                <button
+                                    onClick={() => setShowChat(true)}
+                                    className="w-full flex items-center gap-3 p-4 rounded-2xl bg-[var(--bg-input)] border border-[var(--border-primary)] hover:border-[var(--border-focus)] transition-all group cursor-pointer"
+                                >
+                                    <Search className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors" />
+                                    <span className="text-sm text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors">
+                                        Ask about {WEBSITE_INFO.name}...
+                                    </span>
+                                    <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)]">
+                                        <Sparkles className="w-3 h-3 text-[var(--accent-secondary)]" />
+                                        <span className="text-[10px] font-semibold text-[var(--text-muted)]">
+                                            AI
+                                        </span>
+                                    </div>
+                                </button>
+                            </div>
+
+                            {/* Embed Code Section */}
+                            <div className="border-t border-[var(--border-primary)]">
+                                <div className="px-8 py-5 flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-8 h-8 rounded-lg bg-[var(--accent-secondary)]/10 flex items-center justify-center">
+                                            <Code className="w-4 h-4 text-[var(--accent-secondary)]" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                                                Embed {agent.name}
+                                            </h3>
+                                            <p className="text-xs text-[var(--text-muted)]">
+                                                Add the chatbot to your website
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        onClick={handleCopyLink}
+                                        className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--bg-tertiary)] hover:bg-[var(--bg-card-hover)] border border-[var(--border-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all active:scale-95"
+                                    >
+                                        {linkCopied ? (
+                                            <Check className="w-3.5 h-3.5 text-[var(--color-success)]" />
+                                        ) : (
+                                            <Link2 className="w-3.5 h-3.5" />
+                                        )}
+                                        {linkCopied ? 'Link Copied!' : 'Copy iFrame Link'}
+                                    </button>
+                                </div>
+
+                                <div className="px-8 pb-6">
+                                    <div className="relative group rounded-2xl overflow-hidden bg-[var(--bg-code-block)] border border-[var(--border-primary)]">
+                                        <pre className="text-[var(--text-code)] font-mono text-sm overflow-x-auto p-5 leading-relaxed">
+                                            <code>{embedCode}</code>
+                                        </pre>
+                                        <button
+                                            onClick={handleCopyCode}
+                                            className="absolute top-3 right-3 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white/70 hover:text-white transition-all active:scale-95"
+                                            title="Copy embed code"
+                                        >
+                                            {copied ? (
+                                                <Check className="w-4 h-4" />
+                                            ) : (
+                                                <Copy className="w-4 h-4" />
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="px-8 py-4 bg-[var(--bg-tertiary)] flex justify-between items-center border-t border-[var(--border-primary)]">
+                                    <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-[0.15em]">
+                                        Ready to Deploy
+                                    </p>
+                                    <button
+                                        onClick={() => setShowFullPreview(!showFullPreview)}
+                                        className="text-xs font-bold text-[var(--accent-secondary)] hover:opacity-80 flex items-center gap-2 transition-all active:scale-95"
+                                    >
+                                        {showFullPreview ? 'Hide Preview' : 'Test Chatbot'}{' '}
+                                        <MessageSquare className="w-3 h-3" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                    </div>
-
-                    <div className="p-8 bg-[#0D0D15]">
-                        <div className="relative group">
-                            <pre className="text-gray-300 font-mono text-sm overflow-x-auto p-4 rounded-xl border border-white/10 bg-white/5 line-clamp-none">
-                                <code>{embedCode}</code>
-                            </pre>
-                            <button
-                                onClick={handleCopy}
-                                className="absolute top-4 right-4 p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
-                            >
-                                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="p-6 bg-[var(--bg-tertiary)] flex justify-between items-center">
-                        <p className="text-xs text-[var(--text-muted)] font-medium uppercase tracking-widest">
-                            Ready to Deploy
-                        </p>
-                        <button
-                            onClick={() => setShowPreview(!showPreview)}
-                            className="text-xs font-bold text-indigo-500 hover:text-indigo-400 flex items-center gap-2"
-                        >
-                            {showPreview ? "Hide Preview" : "Test Chatbot"} <MessageSquare className="w-3 h-3" />
-                        </button>
                     </div>
                 </div>
             </div>
 
-            {/* Right Panel: Chat Preview */}
-            {showPreview && (
-                <div className="w-[450px] border-l border-[var(--border-primary)] bg-[var(--bg-primary)] flex flex-col shadow-2xl animate-in slide-in-from-right duration-300">
-                    <div className="p-4 border-b border-[var(--border-primary)] bg-[var(--bg-card)]">
-                        <h3 className="text-sm font-bold text-[var(--text-primary)]">Preview: {agent.name}</h3>
+            {/* ============================================================ */}
+            {/* Right Panel: Ask AI Chat (Expandable)                        */}
+            {/* ============================================================ */}
+            {showChat && (
+                <div
+                    className="w-[480px] flex flex-col bg-[var(--bg-card)] border-l border-[var(--border-primary)] shadow-2xl"
+                    style={{
+                        animation: 'slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                >
+                    {/* Chat Header */}
+                    <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-primary)] bg-[var(--bg-card)]">
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">
+                            Ask AI
+                        </span>
+                        <div className="flex items-center gap-1">
+                            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)] transition-colors">
+                                <Search className="w-3 h-3" />
+                                Search
+                            </button>
+                            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]">
+                                <Sparkles className="w-3 h-3" />
+                                Ask Docs
+                            </button>
+                            <button
+                                onClick={() => setShowChat(false)}
+                                className="ml-1 p-1.5 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
-                    <div className="flex-1 overflow-hidden relative">
-                        {/* Render ChatInterface in a constrained container. 
-                        We pass minimal props since it's just a preview. */}
-                        <ChatInterface
-                            agent={agent}
-                            onBack={() => { }} // No back action needed in preview
-                            // Hide header controls for preview if possible, or we rely on ChatInterface's adaptability
-                            isPreview={true}
-                        />
+
+                    {/* Chat Body */}
+                    <div className="flex-1 overflow-y-auto p-6" style={{ scrollbarWidth: 'thin' }}>
+                        {/* Bot Welcome Message */}
+                        <div className="flex gap-4 mb-8">
+                            <div className="w-10 h-10 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] flex items-center justify-center flex-shrink-0">
+                                <BookOpen className="w-5 h-5 text-[var(--text-secondary)]" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-sm font-bold text-[var(--text-primary)] mb-2">
+                                    Hi!
+                                </p>
+                                <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-3">
+                                    I&apos;m an AI assistant trained on documentation, help articles,
+                                    and other content.
+                                </p>
+                                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                                    Ask me anything about{' '}
+                                    <span className="font-bold text-[var(--text-primary)]">
+                                        {WEBSITE_INFO.name}
+                                    </span>{' '}
+                                    .
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Example Questions (only show when no messages) */}
+                        {messages.length === 0 && (
+                            <div className="mb-6">
+                                <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.15em] mb-4">
+                                    Example Questions
+                                </p>
+                                <div className="flex flex-col gap-2.5">
+                                    {EXAMPLE_QUESTIONS.map((question, index) => (
+                                        <button
+                                            key={index}
+                                            onClick={() => handleSendMessage(question)}
+                                            className="text-left px-4 py-3 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] hover:border-[var(--border-focus)] transition-all"
+                                        >
+                                            {question}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Chat Messages */}
+                        {messages.map((msg) => (
+                            <div
+                                key={msg.id}
+                                className={`mb-4 flex ${msg.role === 'user' ? 'justify-end' : 'gap-3'}`}
+                            >
+                                {msg.role === 'bot' && (
+                                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <Bot className="w-4 h-4 text-[var(--accent-secondary)]" />
+                                    </div>
+                                )}
+                                <div
+                                    className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === 'user'
+                                            ? 'bg-[var(--accent-secondary)] text-white rounded-br-md'
+                                            : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-secondary)] rounded-bl-md'
+                                        }`}
+                                >
+                                    {msg.role === 'bot'
+                                        ? renderBotText(msg.content)
+                                        : msg.content}
+                                </div>
+                            </div>
+                        ))}
+
+                        {/* Typing Indicator */}
+                        {isTyping && (
+                            <div className="mb-4 flex gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <Bot className="w-4 h-4 text-[var(--accent-secondary)]" />
+                                </div>
+                                <div className="px-4 py-3 rounded-2xl rounded-bl-md bg-[var(--bg-tertiary)] border border-[var(--border-primary)]">
+                                    <div className="flex items-center gap-1.5">
+                                        <div
+                                            className="w-2 h-2 rounded-full bg-[var(--text-muted)]"
+                                            style={{
+                                                animation: 'typingDot 1.4s infinite ease-in-out',
+                                                animationDelay: '0s',
+                                            }}
+                                        />
+                                        <div
+                                            className="w-2 h-2 rounded-full bg-[var(--text-muted)]"
+                                            style={{
+                                                animation: 'typingDot 1.4s infinite ease-in-out',
+                                                animationDelay: '0.2s',
+                                            }}
+                                        />
+                                        <div
+                                            className="w-2 h-2 rounded-full bg-[var(--text-muted)]"
+                                            style={{
+                                                animation: 'typingDot 1.4s infinite ease-in-out',
+                                                animationDelay: '0.4s',
+                                            }}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        <div ref={chatEndRef} />
+                    </div>
+
+                    {/* Chat Input */}
+                    <div className="p-4 border-t border-[var(--border-primary)] bg-[var(--bg-tertiary)]">
+                        <div className="flex items-center gap-2 bg-[var(--bg-input)] rounded-2xl border border-[var(--border-primary)] px-4 py-3">
+                            <input
+                                type="text"
+                                value={inputValue}
+                                onChange={(e) => setInputValue(e.target.value)}
+                                placeholder="How do I get started?"
+                                className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        handleSendMessage(inputValue);
+                                    }
+                                }}
+                                disabled={isTyping}
+                            />
+                            <button
+                                className="p-2 rounded-xl bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] transition-colors active:scale-95 disabled:opacity-40"
+                                onClick={() => handleSendMessage(inputValue)}
+                                disabled={isTyping || !inputValue.trim()}
+                            >
+                                <Send className="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}
+
+            {/* Full Chat Preview (Test Chatbot) */}
+            {showFullPreview && (
+                <div
+                    className="w-[450px] border-l border-[var(--border-primary)] bg-[var(--bg-primary)] flex flex-col shadow-2xl"
+                    style={{
+                        animation: 'slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                    }}
+                >
+                    <div className="p-4 border-b border-[var(--border-primary)] bg-[var(--bg-card)] flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                            Preview: {agent.name}
+                        </h3>
+                        <button
+                            onClick={() => setShowFullPreview(false)}
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] transition-colors"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    </div>
+                    <div className="flex-1 overflow-hidden relative">
+                        <ChatInterface agent={agent} onBack={() => { }} isPreview={true} />
+                    </div>
+                </div>
+            )}
+
+            {/* Animations */}
+            <style jsx>{`
+                @keyframes slideInRight {
+                    from {
+                        transform: translateX(100%);
+                        opacity: 0;
+                    }
+                    to {
+                        transform: translateX(0);
+                        opacity: 1;
+                    }
+                }
+                @keyframes typingDot {
+                    0%,
+                    80%,
+                    100% {
+                        opacity: 0.3;
+                        transform: scale(0.8);
+                    }
+                    40% {
+                        opacity: 1;
+                        transform: scale(1);
+                    }
+                }
+            `}</style>
         </div>
     );
 };
