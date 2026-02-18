@@ -18,6 +18,7 @@ import {
   Bell,
   Shield,
   Target,
+  Globe,
   type LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -76,7 +77,7 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   const templates = [
     { title: 'Delivery Notification Agent', icon: Bell, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
     { title: 'Delivery Handling Agent', icon: Truck, bg: 'bg-orange-500/10', color: 'text-orange-500' },
-    { title: 'Warranty Reminder Agent', icon: Shield, bg: 'bg-violet-500/10', color: 'text-violet-500' },
+    { title: 'Crawler', icon: Globe, bg: 'bg-violet-500/10', color: 'text-violet-500' },
     { title: 'Customer Support', icon: User, bg: 'bg-blue-500/10', color: 'text-blue-500' },
     { title: 'Outbound Cross-sell Agent', icon: Target, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
     { title: 'Content Writer', icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
@@ -216,6 +217,9 @@ const DELIVERY_HANDLING_PREDEFINED_MESSAGE = "I'm looking to create a delivery h
 // Predefined message for outbound cross-sell agent template
 const OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE = "I want to create an outbound cross-selling agent based on my customer's purchase history for the last six months and then tries to create an cross-sell more products to them based on what they have purchased before. This agent should be able to call them proactively on their phone (their contact number will be available in their user profile) and ask them if they are interested in buying another product, because that product is similar to what they have purchased back in the days. Please stick to a recommendation engine that we already have on the website to figure out the right cross-selling product matching their purchase history.";
 
+// Predefined message for crawler agent template
+const CRAWLER_PREDEFINED_MESSAGE = "Hey there, I am trying to create a website crawler that can turn all the information on a given URL into structured information that can then be used to power FAQ on a website. These websites can be multi-pages, different sections, etc. This agent should be smart enough to go through entire pages and collect all the information available and then turn them into usable knowledge.";
+
 // Helper components to keep the code clean
 const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => {
   const handleClick = () => {
@@ -227,6 +231,9 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent
     } else if (item.title === 'Outbound Cross-sell Agent') {
       // Send predefined message for Outbound Cross-sell Agent
       onSearch(OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE);
+    } else if (item.title === 'Crawler') {
+      // Send predefined message for Crawler Agent
+      onSearch(CRAWLER_PREDEFINED_MESSAGE);
     } else {
       onSearch(`Hey, I want to build the "${item.title}" AI agent`);
     }

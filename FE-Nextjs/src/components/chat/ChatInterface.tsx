@@ -28,7 +28,8 @@ import {
   Cloud,
   Workflow,
   Users,
-  ListChecks
+  ListChecks,
+  Copy
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Agent, KnowledgeBaseFile } from "@/types/api";
@@ -111,8 +112,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Agent Builder State
   const [buildState, setBuildState] = useState<{
     isActive: boolean;
-    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'crm_connector' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished';
-    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryHandlingAgent?: boolean; isDeliveryNotificationAgent?: boolean; isOutboundCrossSellAgent?: boolean; selectedConnector?: string };
+    step: 'idle' | 'name' | 'role' | 'role_confirm' | 'tone' | 'crm_connector' | 'datasource' | 'db_string' | 'db_table' | 'connector_string' | 'connector_table' | 'output' | 'finished' | 'crawler_url' | 'crawler_website_type' | 'crawler_creating';
+    data: Partial<Agent> & { dataSourceType?: string; dbString?: string; dbTable?: string; outputChannel?: string; isDeliveryHandlingAgent?: boolean; isDeliveryNotificationAgent?: boolean; isOutboundCrossSellAgent?: boolean; isCrawlerAgent?: boolean; selectedConnector?: string; agentType?: string; websiteUrl?: string };
   }>({
     isActive: false,
     step: 'idle',
@@ -167,7 +168,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       role: finalData.role || "Assistant",
       model: "GPT-4o",
       status: "idle",
-      type: "dashboard",
+      type: finalData.agentType || "dashboard",
       tasksCompleted: 0,
       lastActive: "Just now",
       lastActiveTimestamp: Date.now(),
@@ -185,6 +186,9 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Predefined message for outbound cross-sell agent template
   const OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE = "I want to create an outbound cross-selling agent based on my customer's purchase history for the last six months and then tries to create an cross-sell more products to them based on what they have purchased before. This agent should be able to call them proactively on their phone (their contact number will be available in their user profile) and ask them if they are interested in buying another product, because that product is similar to what they have purchased back in the days. Please stick to a recommendation engine that we already have on the website to figure out the right cross-selling product matching their purchase history.";
 
+  // Predefined message for crawler agent template
+  const CRAWLER_PREDEFINED_MESSAGE = "Hey there, I am trying to create a website crawler that can turn all the information on a given URL into structured information that can then be used to power FAQ on a website. These websites can be multi-pages, different sections, etc. This agent should be smart enough to go through entire pages and collect all the information available and then turn them into usable knowledge.";
+
   const processResponse = (userInput: string) => {
     const lowerInput = userInput.toLowerCase();
 
@@ -198,6 +202,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (!buildState.isActive && userInput === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE) {
       setBuildState(prev => ({ ...prev, isActive: true, step: 'name', data: { ...prev.data, isOutboundCrossSellAgent: true } }));
       return "Sure, I understand you want to sell more products to your customers based on what they are buying. What should we call this agent?";
+    }
+
+    // Check for crawler agent predefined message
+    if (!buildState.isActive && userInput === CRAWLER_PREDEFINED_MESSAGE) {
+      setBuildState(prev => ({ ...prev, isActive: true, step: 'crawler_url', data: { ...prev.data, isCrawlerAgent: true } }));
+      return "I understand you want to create an agent that can crawl a website and convert all the available data into structured usable data. Is this right?";
     }
     
     // Check for build initiation
@@ -218,6 +228,77 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
     if (buildState.isActive) {
       switch (buildState.step) {
+        case 'crawler_url':
+          // User confirmed, now ask for the URL
+          setBuildState(prev => ({ ...prev, step: 'crawler_website_type' }));
+          return "Great. To get started, Please provide the URL of the website.";
+
+        case 'crawler_website_type':
+          // User has provided the URL, now ask about the website type
+          setBuildState(prev => ({ ...prev, step: 'crawler_creating', data: { ...prev.data, websiteUrl: userInput } }));
+          return "Great, Can you help me understand what kind of website it is? You can give me whatever information you have, and I will take it from there.";
+
+        case 'crawler_creating': {
+          // Auto-create the crawler agent after user describes the website
+          const websiteUrl = buildState.data.websiteUrl || 'website';
+          const websiteType = userInput;
+          
+          // Generate agent name based on URL
+          let agentName = 'Website Crawler';
+          try {
+            const url = new URL(websiteUrl);
+            const domain = url.hostname.replace('www.', '').split('.')[0];
+            agentName = `${domain.charAt(0).toUpperCase() + domain.slice(1)} Crawler`;
+          } catch {
+            agentName = 'Website Crawler';
+          }
+          
+          const finalData = {
+            name: agentName,
+            description: `Crawl ${websiteUrl} and convert all available information into structured FAQ-ready knowledge. Website type: ${websiteType}`,
+            role: `Crawl websites and extract structured data from ${websiteUrl}`,
+            tone: 'Professional',
+            outputChannel: 'chat' as const,
+            websiteUrl: websiteUrl,
+            agentType: 'iframe',
+          };
+          
+          // Create the agent
+          const newAgent = handleAgentCreation(finalData);
+          
+          // Generate iframe embed code
+          const iframeCode = `<iframe
+  src="${typeof window !== 'undefined' ? window.location.origin : ''}/share/${newAgent.id}"
+  width="100%"
+  height="600"
+  frameborder="0"
+  allow="microphone"
+  title="${newAgent.name}"
+></iframe>`;
+          
+          return {
+            content: `Perfect. I was able to search the web and find the website. I will now create the agent that can scrape the data available on all the pages of this website.
+
+**${newAgent.name}** has been created successfully! 🎉
+
+You can embed this agent on your website using the iframe code below:`,
+            actions: [
+              { 
+                label: "Copy Embed Code", 
+                value: `copy_iframe:${iframeCode}`, 
+                icon: Copy, 
+                type: "primary" as const 
+              },
+              { 
+                label: "Go to Agent Dashboard", 
+                value: `goto_agent:${newAgent.id}`, 
+                icon: ArrowRight, 
+                type: "secondary" as const 
+              }
+            ]
+          };
+        }
+
         case 'name':
           // Check if this is the delivery handling agent flow
           if (buildState.data.isDeliveryHandlingAgent) {
@@ -231,6 +312,13 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, name: userInput, description: predefinedRole, role: predefinedRole } }));
             return "How do you want this agent to contact your customers? Should it be friendly, professional, or anything specific?";
           }
+
+          // Check if this is the crawler agent flow
+          if (buildState.data.isCrawlerAgent) {
+            const predefinedRole = "Crawl websites and convert all available information into structured FAQ-ready knowledge";
+            setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, name: userInput, description: predefinedRole, role: predefinedRole } }));
+            return "What tone of voice should the agent use? (e.g., Professional, Witty, Empathetic)";
+          }
           
           setBuildState(prev => ({ ...prev, step: 'role', data: { ...prev.data, name: userInput } }));
           // Contextual role questions
@@ -238,6 +326,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           if (buildState.data.name?.toLowerCase().includes("notification") || userInput.toLowerCase().includes("notification")) return "What channels should it use for notifications (SMS, email, push)?";
           if (buildState.data.name?.toLowerCase().includes("warranty") || userInput.toLowerCase().includes("warranty")) return "What types of products will it be tracking warranties for?";
           if (buildState.data.name?.toLowerCase().includes("support") || userInput.toLowerCase().includes("support")) return "What product or service will it be supporting?";
+          if (buildState.data.name?.toLowerCase().includes("crawler") || userInput.toLowerCase().includes("crawler")) return "What types of websites will it be crawling?";
           return "What should be the primary role description?";
         
         case 'role_confirm':
@@ -318,6 +407,16 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (action.value.startsWith('goto_agent:')) {
       const agentId = action.value.split(':')[1];
       router.push(`/agent/${agentId}`);
+      return;
+    }
+
+    if (action.value.startsWith('copy_iframe:')) {
+      const iframeCode = action.value.replace('copy_iframe:', '');
+      navigator.clipboard.writeText(iframeCode).then(() => {
+        toast.success("Embed code copied to clipboard!");
+      }).catch(() => {
+        toast.error("Failed to copy embed code");
+      });
       return;
     }
 
@@ -624,8 +723,9 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       
       const isDeliveryHandlingRequest = initialMessage === DELIVERY_HANDLING_PREDEFINED_MESSAGE;
       const isOutboundCrossSellRequest = initialMessage === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE;
+      const isCrawlerRequest = initialMessage === CRAWLER_PREDEFINED_MESSAGE;
 
-      if (isDeliveryHandlingRequest || isOutboundCrossSellRequest) {
+      if (isDeliveryHandlingRequest || isOutboundCrossSellRequest || isCrawlerRequest) {
         // Staged animation for Delivery Handling Agent
         // Step 1: Show thinking message first (after initial delay)
         setTimeout(() => {
@@ -714,22 +814,65 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
-    setIsTyping(true);
 
-    // Mock agent response
-    setTimeout(() => {
-      const response = processResponse(text);
-      const agentMsg: Message = {
+    // Check if this is the crawler creating step for staged animation
+    const isCrawlerCreatingStep = buildState.isActive && buildState.step === 'crawler_creating';
+
+    if (isCrawlerCreatingStep) {
+      // Staged animation for crawler agent creation
+      // Dynamic delay: 10-20 seconds
+      const delay = Math.floor(Math.random() * 10000) + 10000; // 10-20 seconds (10000-20000ms)
+      
+      // Step 1: Show thinking message first
+      setIsTyping(false);
+      const thinkingMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: "agent",
-        content: typeof response === 'string' ? response : response.content,
-        actions: typeof response !== 'string' ? response.actions : undefined,
-        thought: "Analyzing input...",
+        content: "", // Empty content initially
+        thought: "Searching the web and calling the provided URL...",
         timestamp: new Date(),
       };
-      setMessages((prev) => [...prev, agentMsg]);
-      setIsTyping(false);
-    }, 1500);
+      setMessages((prev) => [...prev, thinkingMsg]);
+
+      // Step 2: Show typing indicator below thinking message for the remaining time
+      setTimeout(() => {
+        setIsTyping(true);
+      }, 1000);
+
+      // Step 3: Show the actual response after delay
+      setTimeout(() => {
+        const response = processResponse(text);
+        setMessages((prev) => {
+          const updated = [...prev];
+          const lastMsg = updated[updated.length - 1];
+          if (lastMsg && lastMsg.role === "agent") {
+            lastMsg.content = typeof response === 'string' ? response : response.content;
+            lastMsg.actions = typeof response !== 'string' ? response.actions : undefined;
+            // Keep the thinking visible with the final response
+          }
+          return updated;
+        });
+        setIsTyping(false);
+      }, delay);
+    } else {
+      // Normal flow for other messages
+      setIsTyping(true);
+      const delay = 1500; // 1.5 seconds for normal flow
+
+      setTimeout(() => {
+        const response = processResponse(text);
+        const agentMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "agent",
+          content: typeof response === 'string' ? response : response.content,
+          actions: typeof response !== 'string' ? response.actions : undefined,
+          thought: "Analyzing input...",
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, agentMsg]);
+        setIsTyping(false);
+      }, delay);
+    }
   };
 
   if (isPreview) {
