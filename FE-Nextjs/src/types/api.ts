@@ -155,7 +155,7 @@ export type Agent = {
   lastActiveTimestamp?: number; // For sorting
   stepsCompleted?: number;
   workspaceId?: string;
-  outputChannel?: 'email' | 'sms' | 'call';
+  outputChannel?: 'email' | 'sms' | 'call' | 'chat';
   dashboardData?: {
     email?: {
       stats: { sent: number; pending: number; failed: number };
@@ -179,6 +179,11 @@ export type Agent = {
         inboundCalls: number;       // Number of inbound calls
         outboundCalls: number;      // Number of outbound calls
       };
+    };
+    chat?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
     };
   };
   pricing?: {

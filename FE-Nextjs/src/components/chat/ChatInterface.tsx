@@ -168,7 +168,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       role: finalData.role || "Assistant",
       model: "GPT-4o",
       status: "idle",
-      type: finalData.agentType || "dashboard",
+      type: (finalData.agentType as Agent['type']) || "dashboard",
       tasksCompleted: 0,
       lastActive: "Just now",
       lastActiveTimestamp: Date.now(),
