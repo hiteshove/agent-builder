@@ -32,7 +32,178 @@ interface FaqEntry {
     keywords: string[];
     question: string;
     answer: string;
+    topSellerCategory?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Top Seller Products – real product data from buyautoparts.com
+// ---------------------------------------------------------------------------
+interface TopSellerProduct {
+    name: string;
+    price: string;
+    brand: string;
+    partNumber: string;
+    condition: string;
+    warranty: string;
+    url: string;
+}
+
+// Category page URLs for "View All" links
+const CATEGORY_URLS: Record<string, { label: string; url: string }> = {
+    turbocharger: { label: 'Turbochargers', url: 'https://www.buyautoparts.com/autoparts/turbocharger' },
+    ac: { label: 'A/C Compressors', url: 'https://www.buyautoparts.com/autoparts/a-c-compressor' },
+    steering: { label: 'Rack & Pinion / Steering', url: 'https://www.buyautoparts.com/autoparts/rack-and-pinion' },
+    suspension: { label: 'Shock Absorbers / Suspension', url: 'https://www.buyautoparts.com/autoparts/shock-absorber' },
+    driveline: { label: 'Drive Axle Kits', url: 'https://www.buyautoparts.com/autoparts/drive-axle-kit' },
+};
+
+const TOP_SELLERS_DB: Record<string, TopSellerProduct[]> = {
+    turbocharger: [
+        {
+            name: 'New Stigan Premium Turbocharger with New Electronic Actuator',
+            price: '$739.10',
+            brand: 'Stigan',
+            partNumber: '847-1654',
+            condition: 'New',
+            warranty: '2-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/40-39149-SE',
+        },
+        {
+            name: 'New Stigan Premium Turbocharger with New Electronic Actuator',
+            price: '$855.10',
+            brand: 'Stigan',
+            partNumber: '847-1656',
+            condition: 'New',
+            warranty: '2-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/40-39146-SE',
+        },
+        {
+            name: 'BuyAutoParts New Turbocharger with New Electronic Actuator',
+            price: '$1,485.98',
+            brand: 'BuyAutoParts',
+            partNumber: '40-31404AE',
+            condition: 'New',
+            warranty: '1-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/40-31404-AE',
+        },
+    ],
+    ac: [
+        {
+            name: 'New BuyAutoParts AC Compressor w/ Clutch',
+            price: '$310.98',
+            brand: 'BuyAutoParts',
+            partNumber: '60-03622NA',
+            condition: 'New',
+            warranty: '1-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/60-03622-NA',
+        },
+        {
+            name: 'New BuyAutoParts AC Compressor w/ Clutch',
+            price: '$244.98',
+            brand: 'BuyAutoParts',
+            partNumber: '60-03149NA',
+            condition: 'New',
+            warranty: '1-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/60-03149-NA',
+        },
+        {
+            name: 'New BuyAutoParts AC Compressor w/ Clutch',
+            price: '$239.98',
+            brand: 'BuyAutoParts',
+            partNumber: '60-03315NA',
+            condition: 'New',
+            warranty: '1-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/60-03315-NA',
+        },
+    ],
+    steering: [
+        {
+            name: 'Remanufactured Rack and Pinion',
+            price: '$1,549.00',
+            brand: 'BuyAutoParts',
+            partNumber: '80-30104R',
+            condition: 'Remanufactured',
+            warranty: '3-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/80-30104_r',
+        },
+        {
+            name: 'Duralo Premium Remanufactured Electric Power Steering Rack',
+            price: '$1,599.98',
+            brand: 'Duralo',
+            partNumber: '847-0169',
+            condition: 'Remanufactured',
+            warranty: 'FREE Lifetime Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/80-30104_de',
+        },
+        {
+            name: 'BuyAutoParts New Rack and Pinion',
+            price: '$253.10',
+            brand: 'BuyAutoParts',
+            partNumber: '80-70087AN',
+            condition: 'New',
+            warranty: 'FREE Lifetime Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/80-70087_an',
+        },
+    ],
+    suspension: [
+        {
+            name: 'BuyAutoParts New Shock Absorber',
+            price: '$372.41',
+            brand: 'BuyAutoParts',
+            partNumber: '75-03103AN',
+            condition: 'New',
+            warranty: '1-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/75-03103-AN',
+        },
+        {
+            name: 'Arnott Industries New Shock Absorber',
+            price: '$409.59',
+            brand: 'Arnott Industries',
+            partNumber: 'AS-3066',
+            condition: 'New',
+            warranty: '2-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/75-03103-AI',
+        },
+        {
+            name: 'Arnott Industries New Shock Absorber',
+            price: '$694.69',
+            brand: 'Arnott Industries',
+            partNumber: 'AS-2888',
+            condition: 'New',
+            warranty: '2-Year Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/75-01116-AI',
+        },
+    ],
+    driveline: [
+        {
+            name: 'Pair of Drive Axles / CV Axle Assemblies',
+            price: '$274.41',
+            brand: 'BuyAutoParts',
+            partNumber: '90-920232D',
+            condition: 'New',
+            warranty: 'FREE Lifetime Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/90-92023-2D',
+        },
+        {
+            name: 'Pair of Drive Axles / CV Axle Assemblies',
+            price: '$199.98',
+            brand: 'BuyAutoParts',
+            partNumber: '90-918202D',
+            condition: 'New',
+            warranty: 'FREE Lifetime Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/90-91820-2D',
+        },
+        {
+            name: 'Pair of Drive Axles / CV Axle Assemblies',
+            price: '$173.41',
+            brand: 'BuyAutoParts',
+            partNumber: '90-916052D',
+            condition: 'New',
+            warranty: 'FREE Lifetime Unlimited Mileage',
+            url: 'https://www.buyautoparts.com/buynow/90-91605-2D',
+        },
+    ],
+};
 
 const FAQ_DATABASE: FaqEntry[] = [
     {
@@ -130,30 +301,35 @@ const FAQ_DATABASE: FaqEntry[] = [
         question: 'What A/C and heating parts do you carry?',
         answer:
             'We carry a full line of air conditioning and heating components including **A/C Compressors**, **Complete A/C Repair Kits**, **Condensers**, **Evaporators**, **A/C Accumulators**, and **Receiver Driers**. All parts come with our Guaranteed Exact Fit promise and standard warranty.',
+        topSellerCategory: 'ac',
     },
     {
         keywords: ['steering', 'rack', 'pinion', 'power steering', 'gear box', 'pump'],
         question: 'What steering parts are available?',
         answer:
             'We offer a wide selection of steering components including **Rack and Pinion** assemblies, **Steering Gear Boxes** (both power and manual), **Power Steering Pumps**, **Steering Columns**, and related accessories. Each part is guaranteed to fit your specific vehicle.',
+        topSellerCategory: 'steering',
     },
     {
         keywords: ['turbo', 'turbocharger', 'boost', 'turbine'],
         question: 'Do you sell turbochargers?',
         answer:
             'Yes! We carry **turbochargers** for a wide variety of makes and models. Our turbochargers are built to OEM specifications for reliable performance. Each one comes with our standard warranty and Guaranteed Exact Fit promise. Use the vehicle selector to find the right turbocharger for your car or truck.',
+        topSellerCategory: 'turbocharger',
     },
     {
         keywords: ['suspension', 'strut', 'shock', 'control arm', 'spring'],
         question: 'What suspension parts do you have?',
         answer:
             'Our suspension line includes **Struts**, **Shock Absorbers**, **Control Arms**, **Ball Joints**, **Coil Springs**, and complete **Suspension Kits**. All parts are guaranteed to fit your vehicle and come with our standard warranty.',
+        topSellerCategory: 'suspension',
     },
     {
         keywords: ['drive', 'axle', 'driveshaft', 'driveline', 'cv'],
         question: 'Do you carry driveline components?',
         answer:
             'Yes, we offer a comprehensive range of driveline parts including **Drive Axles**, **Driveshafts**, **CV Joints**, **CV Axles**, and related components. These parts are manufactured to OEM specifications and come with our Guaranteed Exact Fit and standard warranty.',
+        topSellerCategory: 'driveline',
     },
     {
         keywords: ['when', 'ship', 'order', 'process', 'same day', 'cutoff'],
@@ -233,6 +409,9 @@ interface ChatMessage {
     role: 'user' | 'bot';
     content: string;
     timestamp: Date;
+    products?: TopSellerProduct[];
+    categoryUrl?: string;
+    categoryLabel?: string;
 }
 
 // Predefined example questions
@@ -299,6 +478,13 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
         setTimeout(() => setLinkCopied(false), 2000);
     };
 
+    // Detect if the user is asking about top/best sellers
+    const isTopSellerQuery = (query: string): boolean => {
+        const lower = query.toLowerCase();
+        const sellerKeywords = ['top', 'best', 'popular', 'seller', 'selling', 'rated', 'recommended'];
+        return sellerKeywords.some((kw) => lower.includes(kw));
+    };
+
     const handleSendMessage = (text: string) => {
         const trimmed = text.trim();
         if (!trimmed) return;
@@ -317,11 +503,39 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
         // Simulate a short delay for "thinking"
         setTimeout(() => {
             const match = findBestFaqMatch(trimmed);
+            const wantsTopSellers = isTopSellerQuery(trimmed);
+            let products: TopSellerProduct[] | undefined;
+
+            // If user asks about top sellers and the matched FAQ has a category
+            if (wantsTopSellers && match?.topSellerCategory) {
+                products = TOP_SELLERS_DB[match.topSellerCategory];
+            }
+
+            const categoryLabel = match?.topSellerCategory
+                ? match.topSellerCategory === 'ac'
+                    ? 'A/C Compressor'
+                    : match.topSellerCategory === 'driveline'
+                        ? 'Drive Axle'
+                        : match.topSellerCategory.charAt(0).toUpperCase() + match.topSellerCategory.slice(1)
+                : '';
+
+            const botContent =
+                wantsTopSellers && products
+                    ? `Here are the **top 3 best-selling ${categoryLabel}** products on BuyAutoParts.com:`
+                    : match
+                        ? match.answer
+                        : FALLBACK_RESPONSE;
+
+            const catInfo = match?.topSellerCategory ? CATEGORY_URLS[match.topSellerCategory] : undefined;
+
             const botMsg: ChatMessage = {
                 id: `bot-${Date.now()}`,
                 role: 'bot',
-                content: match ? match.answer : FALLBACK_RESPONSE,
+                content: botContent,
                 timestamp: new Date(),
+                products,
+                categoryUrl: wantsTopSellers && products ? catInfo?.url : undefined,
+                categoryLabel: wantsTopSellers && products ? catInfo?.label : undefined,
             };
             setMessages((prev) => [...prev, botMsg]);
             setIsTyping(false);
@@ -557,25 +771,94 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
 
                         {/* Chat Messages */}
                         {messages.map((msg) => (
-                            <div
-                                key={msg.id}
-                                className={`mb-4 flex ${msg.role === 'user' ? 'justify-end' : 'gap-3'}`}
-                            >
-                                {msg.role === 'bot' && (
-                                    <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)] flex items-center justify-center flex-shrink-0 mt-0.5">
-                                        <Bot className="w-4 h-4 text-[var(--accent-secondary)]" />
+                            <div key={msg.id}>
+                                <div
+                                    className={`mb-4 flex ${msg.role === 'user' ? 'justify-end' : 'gap-3'}`}
+                                >
+                                    {msg.role === 'bot' && (
+                                        <div className="w-8 h-8 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                            <Bot className="w-4 h-4 text-[var(--accent-secondary)]" />
+                                        </div>
+                                    )}
+                                    <div
+                                        className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === 'user'
+                                            ? 'bg-[var(--accent-secondary)] text-white rounded-br-md'
+                                            : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-secondary)] rounded-bl-md'
+                                            }`}
+                                    >
+                                        {msg.role === 'bot'
+                                            ? renderBotText(msg.content)
+                                            : msg.content}
+                                    </div>
+                                </div>
+
+                                {/* Product Cards */}
+                                {msg.products && msg.products.length > 0 && (
+                                    <div className="ml-11 mb-4 flex flex-col gap-2.5">
+                                        {/* Category Title Header */}
+                                        {msg.categoryLabel && msg.categoryUrl && (
+                                            <a
+                                                href={msg.categoryUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--accent-secondary)]/10 border border-[var(--accent-secondary)]/20 hover:bg-[var(--accent-secondary)]/20 transition-all group"
+                                            >
+                                                <span className="text-xs">🏷️</span>
+                                                <span className="text-xs font-bold text-[var(--accent-secondary)] group-hover:underline">
+                                                    {msg.categoryLabel}
+                                                </span>
+                                                <ExternalLink className="w-3 h-3 text-[var(--accent-secondary)] opacity-60 group-hover:opacity-100 transition-opacity ml-auto" />
+                                            </a>
+                                        )}
+
+                                        {msg.products.map((product, idx) => (
+                                            <a
+                                                key={idx}
+                                                href={product.url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="block rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] hover:border-[var(--border-focus)] hover:shadow-lg transition-all overflow-hidden group"
+                                            >
+                                                <div className="p-3.5">
+                                                    {/* Price + Badge row */}
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <span className="text-lg font-bold text-[var(--accent-secondary)]">
+                                                            {product.price}
+                                                        </span>
+                                                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
+                                                            🚚 Free Shipping
+                                                        </span>
+                                                    </div>
+
+                                                    {/* Product name */}
+                                                    <p className="text-xs font-semibold text-[var(--text-primary)] mb-2.5 leading-snug group-hover:text-[var(--accent-secondary)] transition-colors">
+                                                        {product.name}
+                                                    </p>
+
+                                                    {/* Details grid */}
+                                                    <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-[10px] text-[var(--text-muted)] font-medium">Brand:</span>
+                                                            <span className="text-[10px] text-[var(--text-secondary)] font-semibold">{product.brand}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-[10px] text-[var(--text-muted)] font-medium">Part #:</span>
+                                                            <span className="text-[10px] text-[var(--text-secondary)] font-semibold">{product.partNumber}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-[10px] text-[var(--text-muted)] font-medium">Condition:</span>
+                                                            <span className="text-[10px] text-[var(--text-secondary)] font-semibold">{product.condition}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <span className="text-[10px] text-[var(--text-muted)] font-medium">Warranty:</span>
+                                                            <span className="text-[10px] text-[var(--text-secondary)] font-semibold">{product.warranty}</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        ))}
                                     </div>
                                 )}
-                                <div
-                                    className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === 'user'
-                                        ? 'bg-[var(--accent-secondary)] text-white rounded-br-md'
-                                        : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-secondary)] rounded-bl-md'
-                                        }`}
-                                >
-                                    {msg.role === 'bot'
-                                        ? renderBotText(msg.content)
-                                        : msg.content}
-                                </div>
                             </div>
                         ))}
 
