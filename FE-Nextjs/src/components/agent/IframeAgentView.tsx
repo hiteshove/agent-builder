@@ -475,19 +475,6 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                         </button>
                                     </div>
                                 </div>
-
-                                <div className="px-8 py-4 bg-[var(--bg-tertiary)] flex justify-between items-center border-t border-[var(--border-primary)]">
-                                    <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-[0.15em]">
-                                        Ready to Deploy
-                                    </p>
-                                    <button
-                                        onClick={() => setShowFullPreview(!showFullPreview)}
-                                        className="text-xs font-bold text-[var(--accent-secondary)] hover:opacity-80 flex items-center gap-2 transition-all active:scale-95"
-                                    >
-                                        {showFullPreview ? 'Hide Preview' : 'Test Chatbot'}{' '}
-                                        <MessageSquare className="w-3 h-3" />
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -510,10 +497,6 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                             Ask AI
                         </span>
                         <div className="flex items-center gap-1">
-                            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)] transition-colors">
-                                <Search className="w-3 h-3" />
-                                Search
-                            </button>
                             <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)]">
                                 <Sparkles className="w-3 h-3" />
                                 Ask Docs
@@ -585,8 +568,8 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                 )}
                                 <div
                                     className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === 'user'
-                                            ? 'bg-[var(--accent-secondary)] text-white rounded-br-md'
-                                            : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-secondary)] rounded-bl-md'
+                                        ? 'bg-[var(--accent-secondary)] text-white rounded-br-md'
+                                        : 'bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-secondary)] rounded-bl-md'
                                         }`}
                                 >
                                     {msg.role === 'bot'
