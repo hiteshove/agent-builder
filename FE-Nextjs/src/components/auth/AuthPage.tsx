@@ -141,13 +141,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
           </div>
           <div className={styles.heading1}>
              <div className={styles.welcomeTo}>Welcome to</div>
-             <div className={styles.aiPoweredAgents}>AI-Powered Agents</div>
+             <div className={styles.aiPoweredAgents}>Agent Builder</div>
           </div>
           <div className={styles.container18} />
           
           <div className={styles.paragraph9}>
-            Experience intelligent call analysis with our modern platform
-            designed to elevate agent performance.
+            Build micro agents using natural language and deploy them with one click.
           </div>
 
           <div className={styles.orbitSection}>
