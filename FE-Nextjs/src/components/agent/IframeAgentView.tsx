@@ -367,99 +367,99 @@ const FAQ_DATABASE: FaqEntry[] = [
 // Mixbook.com – FAQ Knowledge Base
 // ---------------------------------------------------------------------------
 const MIXBOOK_CATEGORY_URLS: Record<string, { label: string; url: string }> = {
-    photobooks: { label: 'Photo Books', url: 'https://www.mixbook.com/photo-books' },
+    photobooks: { label: 'Photo Books', url: 'https://www.mixbook.com/all-photo-books' },
     cards: { label: 'Cards', url: 'https://www.mixbook.com/cards' },
-    calendars: { label: 'Calendars', url: 'https://www.mixbook.com/photo-calendars-home' },
+    calendars: { label: 'Calendars', url: 'https://www.mixbook.com/photo-calendars' },
     homedecor: { label: 'Home Decor', url: 'https://www.mixbook.com/home-decor' },
-    canvasprints: { label: 'Canvas Prints', url: 'https://www.mixbook.com/home-decor/canvas-prints' },
+    wedding: { label: 'Wedding Photo Books', url: 'https://www.mixbook.com/wedding-photo-books' },
 };
 
 const MIXBOOK_TOP_SELLERS_DB: Record<string, TopSellerProduct[]> = {
     photobooks: [
         {
-            name: 'Classic Hardcover Photo Book – 8.5×11"',
-            price: '$34.99',
+            name: 'Blank Canvas Photo Book',
+            price: '$42.99',
             brand: 'Mixbook',
-            partNumber: 'MB-HC-8511',
-            condition: '20 pages included',
+            partNumber: 'Start from scratch',
+            condition: 'Fully customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/photo-books',
+            url: 'https://www.mixbook.com/all-photo-books/blank-canvas-10?ptid=97',
         },
         {
-            name: 'Lay Flat Premium Photo Book – 10×10"',
-            price: '$59.99',
+            name: 'Minimal White Photo Book',
+            price: '$42.99',
             brand: 'Mixbook',
-            partNumber: 'MB-LF-1010',
-            condition: '20 pages included',
+            partNumber: 'Clean & modern',
+            condition: 'Fully customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/photo-books',
+            url: 'https://www.mixbook.com/all-photo-books/minimal-white-5998?ptid=13503',
         },
         {
-            name: 'Softcover Photo Book – 6×6"',
-            price: '$14.99',
+            name: 'Full Photo Travel Book',
+            price: '$42.99',
             brand: 'Mixbook',
-            partNumber: 'MB-SC-0606',
-            condition: '20 pages included',
+            partNumber: 'Travel themed',
+            condition: 'Fully customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/photo-books',
+            url: 'https://www.mixbook.com/all-photo-books/full-photo-travel-7871?ptid=27382',
         },
     ],
     cards: [
         {
-            name: 'Holiday Photo Cards – Set of 25',
-            price: '$29.99',
+            name: 'Classic Ribbon Wreath Holiday Card',
+            price: '$1.36',
             brand: 'Mixbook',
-            partNumber: 'MB-HC-25PK',
+            partNumber: 'Real foil option',
             condition: 'Premium cardstock',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/cards/holiday-photo-cards',
+            url: 'https://www.mixbook.com/cards/holiday-photo-cards/classic-ribbon-wreath-9649',
         },
         {
-            name: 'Save the Date Cards – Set of 25',
-            price: '$24.99',
+            name: 'Glory to God Foil Card',
+            price: '$1.36',
             brand: 'Mixbook',
-            partNumber: 'MB-STD-25PK',
+            partNumber: 'Real foil option',
             condition: 'Premium cardstock',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/cards/save-the-date-cards',
+            url: 'https://www.mixbook.com/cards/holiday-photo-cards/glory-to-god-foil-9645',
         },
         {
-            name: 'Birth Announcement Cards – Set of 25',
-            price: '$27.99',
+            name: 'Christmas Tree Foil Collage Card',
+            price: '$1.36',
             brand: 'Mixbook',
-            partNumber: 'MB-BA-25PK',
+            partNumber: 'Real foil option',
             condition: 'Premium cardstock',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/cards/photo-birth-announcements',
+            url: 'https://www.mixbook.com/cards/holiday-photo-cards/christmas-tree-foil-collage-9654',
         },
     ],
     calendars: [
         {
-            name: 'Wall Calendar – 11×8.5"',
-            price: '$24.99',
+            name: 'Blank Canvas Calendar',
+            price: '$34.99',
             brand: 'Mixbook',
-            partNumber: 'MB-CAL-1185',
-            condition: '12-month',
+            partNumber: 'Start from scratch',
+            condition: '12-month, customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/photo-calendars-home',
+            url: 'https://www.mixbook.com/photo-calendars/custom-calendars/blank-canvas-10',
         },
         {
-            name: 'Desktop Calendar – 5×8"',
-            price: '$19.99',
+            name: 'Full Photo Layout Calendar',
+            price: '$34.99',
             brand: 'Mixbook',
-            partNumber: 'MB-CAL-0508',
-            condition: '12-month',
+            partNumber: 'Full photo pages',
+            condition: '12-month, customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/photo-calendars-home',
+            url: 'https://www.mixbook.com/photo-calendars/custom-calendars/full-photo-layout-6798',
         },
         {
-            name: 'Poster Calendar – 16×20"',
-            price: '$29.99',
+            name: 'Hand Lettered Phrases Calendar',
+            price: '$34.99',
             brand: 'Mixbook',
-            partNumber: 'MB-CAL-1620',
-            condition: '12-month',
+            partNumber: 'Hand lettered design',
+            condition: '12-month, customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/photo-calendars-home',
+            url: 'https://www.mixbook.com/photo-calendars/custom-calendars/hand-lettered-phrases-calendar-8959',
         },
     ],
     homedecor: [
@@ -491,33 +491,33 @@ const MIXBOOK_TOP_SELLERS_DB: Record<string, TopSellerProduct[]> = {
             url: 'https://www.mixbook.com/home-decor/metal-prints',
         },
     ],
-    canvasprints: [
+    wedding: [
         {
-            name: 'Canvas Print – 8×10"',
-            price: '$29.99',
+            name: 'Bold Modern Wedding Photo Book',
+            price: '$14.99',
             brand: 'Mixbook',
-            partNumber: 'MB-CVS-0810',
-            condition: 'Gallery wrapped',
+            partNumber: 'Modern design',
+            condition: 'Fully customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+            url: 'https://www.mixbook.com/wedding-photo-books/bold-modern-wedding-8835?ptid=32424',
         },
         {
-            name: 'Canvas Print – 20×30"',
-            price: '$79.99',
+            name: 'Editorial Wedding Coffee Table Book',
+            price: '$14.99',
             brand: 'Mixbook',
-            partNumber: 'MB-CVS-2030',
-            condition: 'Gallery wrapped',
+            partNumber: 'Coffee table style',
+            condition: 'Fully customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+            url: 'https://www.mixbook.com/wedding-photo-books/editorial-wedding-coffee-table-book-9387?ptid=33717',
         },
         {
-            name: 'Canvas Print – 24×36"',
-            price: '$99.99',
+            name: 'Timeless Wedding Photo Book',
+            price: '$14.99',
             brand: 'Mixbook',
-            partNumber: 'MB-CVS-2436',
-            condition: 'Gallery wrapped',
+            partNumber: 'Classic elegance',
+            condition: 'Fully customizable',
             warranty: '100% Happiness Guarantee',
-            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+            url: 'https://www.mixbook.com/wedding-photo-books/timeless-wedding-7360?ptid=23569',
         },
     ],
 };
@@ -604,6 +604,7 @@ const MIXBOOK_FAQ_DATABASE: FaqEntry[] = [
         question: 'Do you have wedding products?',
         answer:
             'Yes! Mixbook offers a complete wedding collection including **Wedding Photo Books**, **Wedding Albums**, **Wedding Guest Books**, **Wedding Invitations**, **Save the Date Cards**, and **Engagement Announcements**. All products are fully customizable with your photos.',
+        topSellerCategory: 'wedding',
     },
     {
         keywords: ['baby', 'newborn', 'first year', 'milestone', 'birth announcement'],
@@ -857,8 +858,8 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
             const wantsTopSellers = isTopSellerQuery(trimmed);
             let products: TopSellerProduct[] | undefined;
 
-            // If user asks about top sellers and the matched FAQ has a category
-            if (wantsTopSellers && match?.topSellerCategory) {
+            // Show products whenever the matched FAQ has a category
+            if (match?.topSellerCategory) {
                 products = siteConfig.topSellersDb[match.topSellerCategory];
             }
 
@@ -870,14 +871,18 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                         : match.topSellerCategory.charAt(0).toUpperCase() + match.topSellerCategory.slice(1)
                 : '';
 
-            const botContent =
-                wantsTopSellers && products
-                    ? `Here are the **top 3 best-selling ${categoryLabel}** products on ${siteConfig.websiteInfo.name}:`
-                    : match
-                        ? match.answer
-                        : siteConfig.fallbackResponse;
-
             const catInfo = match?.topSellerCategory ? siteConfig.categoryUrls[match.topSellerCategory] : undefined;
+
+            let botContent: string;
+            if (wantsTopSellers && products) {
+                botContent = `Here are the **top 3 best-selling ${categoryLabel}** products on ${siteConfig.websiteInfo.name}:`;
+            } else if (match) {
+                botContent = products
+                    ? `${match.answer}\n\nHere are some popular **${categoryLabel}** products:`
+                    : match.answer;
+            } else {
+                botContent = siteConfig.fallbackResponse;
+            }
 
             const botMsg: ChatMessage = {
                 id: `bot-${Date.now()}`,
@@ -885,8 +890,8 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                 content: botContent,
                 timestamp: new Date(),
                 products,
-                categoryUrl: wantsTopSellers && products ? catInfo?.url : undefined,
-                categoryLabel: wantsTopSellers && products ? catInfo?.label : undefined,
+                categoryUrl: products ? catInfo?.url : undefined,
+                categoryLabel: products ? catInfo?.label : undefined,
             };
             setMessages((prev) => [...prev, botMsg]);
             setIsTyping(false);
