@@ -113,6 +113,7 @@ const initialState: AgentState = {
             avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=legacy-dashboard',
             role: 'Admin',
             type: 'iframe',
+            websiteUrl: 'https://www.buyautoparts.com',
             lastActive: 'Just now',
             lastActiveTimestamp: Date.now()
         },

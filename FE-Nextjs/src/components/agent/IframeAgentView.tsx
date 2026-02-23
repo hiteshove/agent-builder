@@ -364,16 +364,364 @@ const FAQ_DATABASE: FaqEntry[] = [
 ];
 
 // ---------------------------------------------------------------------------
+// Mixbook.com – FAQ Knowledge Base
+// ---------------------------------------------------------------------------
+const MIXBOOK_CATEGORY_URLS: Record<string, { label: string; url: string }> = {
+    photobooks: { label: 'Photo Books', url: 'https://www.mixbook.com/photo-books' },
+    cards: { label: 'Cards', url: 'https://www.mixbook.com/cards' },
+    calendars: { label: 'Calendars', url: 'https://www.mixbook.com/photo-calendars-home' },
+    homedecor: { label: 'Home Decor', url: 'https://www.mixbook.com/home-decor' },
+    canvasprints: { label: 'Canvas Prints', url: 'https://www.mixbook.com/home-decor/canvas-prints' },
+};
+
+const MIXBOOK_TOP_SELLERS_DB: Record<string, TopSellerProduct[]> = {
+    photobooks: [
+        {
+            name: 'Classic Hardcover Photo Book – 8.5×11"',
+            price: '$34.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-HC-8511',
+            condition: '20 pages included',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/photo-books',
+        },
+        {
+            name: 'Lay Flat Premium Photo Book – 10×10"',
+            price: '$59.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-LF-1010',
+            condition: '20 pages included',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/photo-books',
+        },
+        {
+            name: 'Softcover Photo Book – 6×6"',
+            price: '$14.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-SC-0606',
+            condition: '20 pages included',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/photo-books',
+        },
+    ],
+    cards: [
+        {
+            name: 'Holiday Photo Cards – Set of 25',
+            price: '$29.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-HC-25PK',
+            condition: 'Premium cardstock',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/cards/holiday-photo-cards',
+        },
+        {
+            name: 'Save the Date Cards – Set of 25',
+            price: '$24.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-STD-25PK',
+            condition: 'Premium cardstock',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/cards/save-the-date-cards',
+        },
+        {
+            name: 'Birth Announcement Cards – Set of 25',
+            price: '$27.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-BA-25PK',
+            condition: 'Premium cardstock',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/cards/photo-birth-announcements',
+        },
+    ],
+    calendars: [
+        {
+            name: 'Wall Calendar – 11×8.5"',
+            price: '$24.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CAL-1185',
+            condition: '12-month',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/photo-calendars-home',
+        },
+        {
+            name: 'Desktop Calendar – 5×8"',
+            price: '$19.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CAL-0508',
+            condition: '12-month',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/photo-calendars-home',
+        },
+        {
+            name: 'Poster Calendar – 16×20"',
+            price: '$29.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CAL-1620',
+            condition: '12-month',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/photo-calendars-home',
+        },
+    ],
+    homedecor: [
+        {
+            name: 'Canvas Print – 16×20"',
+            price: '$49.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CVS-1620',
+            condition: 'Gallery wrapped',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+        },
+        {
+            name: 'Acrylic Print – 12×12"',
+            price: '$59.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-ACR-1212',
+            condition: 'Crystal clear finish',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/home-decor/acrylic-prints',
+        },
+        {
+            name: 'Metal Print – 11×14"',
+            price: '$44.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-MTL-1114',
+            condition: 'HD aluminium',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/home-decor/metal-prints',
+        },
+    ],
+    canvasprints: [
+        {
+            name: 'Canvas Print – 8×10"',
+            price: '$29.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CVS-0810',
+            condition: 'Gallery wrapped',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+        },
+        {
+            name: 'Canvas Print – 20×30"',
+            price: '$79.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CVS-2030',
+            condition: 'Gallery wrapped',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+        },
+        {
+            name: 'Canvas Print – 24×36"',
+            price: '$99.99',
+            brand: 'Mixbook',
+            partNumber: 'MB-CVS-2436',
+            condition: 'Gallery wrapped',
+            warranty: '100% Happiness Guarantee',
+            url: 'https://www.mixbook.com/home-decor/canvas-prints',
+        },
+    ],
+};
+
+const MIXBOOK_FAQ_DATABASE: FaqEntry[] = [
+    {
+        keywords: ['photo book', 'photobook', 'book', 'create', 'make', 'how'],
+        question: 'How do I create a photo book on Mixbook?',
+        answer:
+            "Creating a photo book on Mixbook is easy and fun! Simply **choose a free customizable theme**, **upload your photos**, and let Mixbook Studio's **AI-powered automagic** arrange everything for you. You can then add your own text, change colours, and add embellishments like stickers and borders. It works on desktop and through the **Mixbook mobile app**.",
+        topSellerCategory: 'photobooks',
+    },
+    {
+        keywords: ['price', 'cost', 'pricing', 'how much', 'budget', 'affordable'],
+        question: 'How much do Mixbook products cost?',
+        answer:
+            "Mixbook offers options to fit **any budget**. Photo books start from as low as **$14.99** for a 6×6\" softcover. Hardcover books start around **$34.99**, and premium lay-flat books start at **$59.99**. Prices vary by size, cover type, and paper quality. Visit the **Photo Book Pricing** page for a full breakdown.",
+    },
+    {
+        keywords: ['shipping', 'delivery', 'ship', 'how long', 'fast', 'time'],
+        question: 'How long does shipping take?',
+        answer:
+            'Photo books, cards, and calendars take **1–2 business days** to produce and print. Shipping time depends on the method you choose at checkout. Mixbook ships within the **US, Canada, Europe, and other international destinations**. Use the **Shipping Estimator** on the website to see estimated delivery dates and costs for your location.',
+    },
+    {
+        keywords: ['return', 'refund', 'guarantee', 'happiness', 'not happy', 'exchange'],
+        question: 'What is your return/refund policy?',
+        answer:
+            "Mixbook offers a **100% Happiness Guarantee**. If you don't love your order, contact the team at **hello@mixbook.com** or via **Live Chat**. If they can't make it better, they'll **refund your order**. You can also receive **store credit** towards future Mixbook purchases as an alternative.",
+    },
+    {
+        keywords: ['studio', 'editor', 'design', 'tool', 'ai', 'mixbook studio'],
+        question: 'What is Mixbook Studio?',
+        answer:
+            "**Mixbook Studio** is Mixbook's AI-powered design tool that makes creating photo books, cards, and calendars incredibly easy. It **instantly organizes your photos** into ready-to-use albums and **spotlights your best shots** with a tap. You can create stunning projects in minutes, whether on desktop or the mobile app.",
+    },
+    {
+        keywords: ['app', 'mobile', 'phone', 'ios', 'android', 'download'],
+        question: 'Is there a Mixbook mobile app?',
+        answer:
+            'Yes! The **Mixbook app** lets you create photo books, cards, and more right from your phone. It uses AI to instantly organize your photos and create beautiful layouts. The app is available on **iOS** and makes it easy to design on the go.',
+    },
+    {
+        keywords: ['card', 'cards', 'holiday', 'christmas', 'birthday', 'greeting', 'invitation'],
+        question: 'What types of cards does Mixbook offer?',
+        answer:
+            'Mixbook offers a wide variety of cards including **Holiday Photo Cards**, **Save the Date Cards**, **Birth Announcement Cards**, **Wedding Invitations**, **Engagement Announcements**, and more. All cards are printed on **premium cardstock** and are fully customizable with your photos and text.',
+        topSellerCategory: 'cards',
+    },
+    {
+        keywords: ['calendar', 'calendars', 'wall', 'desk', 'monthly', 'yearly'],
+        question: 'Can I create custom photo calendars?',
+        answer:
+            'Absolutely! Mixbook lets you create beautiful **custom photo calendars** in multiple sizes. Choose from wall calendars, desktop calendars, and poster calendars. Each month can feature your favourite photos, and you can customize dates with special events and birthdays.',
+        topSellerCategory: 'calendars',
+    },
+    {
+        keywords: ['canvas', 'print', 'wall art', 'poster', 'acrylic', 'metal', 'decor', 'home decor'],
+        question: 'What home decor products are available?',
+        answer:
+            'Mixbook offers a range of home decor products including **Canvas Prints**, **Poster Prints**, **Acrylic Prints**, and **Metal Prints**. Turn your favourite photos into stunning wall art in various sizes. All prints come with the **100% Happiness Guarantee**.',
+        topSellerCategory: 'homedecor',
+    },
+    {
+        keywords: ['quality', 'paper', 'print quality', 'material', 'finish'],
+        question: 'What is the print quality like?',
+        answer:
+            'Mixbook is **Rated #1 in Photo Books** and is known for excellent print quality. They use professional-grade printing techniques and offer multiple paper types including matte, semi-gloss, and premium lustre. The finish is so excellent that customers describe it as "creating a work of art."',
+    },
+    {
+        keywords: ['layout', 'customize', 'customization', 'design', 'template', 'theme'],
+        question: 'Can I customize my photo book layouts?',
+        answer:
+            'Yes! Mixbook offers **full customization** of your photo book layouts. You can choose different page layouts, change background designs and colours, add multiple photos per page, and incorporate text, stickers, and borders. Start with a free theme and make it uniquely yours.',
+    },
+    {
+        keywords: ['sort', 'organize', 'photos', 'arrange', 'find', 'search'],
+        question: 'How can I organize my photos in Mixbook?',
+        answer:
+            'Mixbook has a **"Sort by"** feature that lets you arrange photos by **Date Taken**, **Date Added**, or **File Name**. You can also **"Hide Used"** photos to avoid duplicates, and use the **search feature** to find specific photos by keyword.',
+    },
+    {
+        keywords: ['wedding', 'guest book', 'album', 'bride', 'groom', 'marriage'],
+        question: 'Do you have wedding products?',
+        answer:
+            'Yes! Mixbook offers a complete wedding collection including **Wedding Photo Books**, **Wedding Albums**, **Wedding Guest Books**, **Wedding Invitations**, **Save the Date Cards**, and **Engagement Announcements**. All products are fully customizable with your photos.',
+    },
+    {
+        keywords: ['baby', 'newborn', 'first year', 'milestone', 'birth announcement'],
+        question: 'Do you have baby photo book options?',
+        answer:
+            "Yes! Mixbook has beautiful **Baby Photo Books** to capture your little one's milestones. You can also create **Birth Announcement Cards** to share the joyful news. Choose from adorable themes designed specifically for babies, and customize every detail.",
+    },
+    {
+        keywords: ['travel', 'vacation', 'trip', 'adventure', 'journey'],
+        question: 'Can I make a travel photo book?',
+        answer:
+            'Absolutely! Mixbook offers dedicated **Travel Photo Books** with beautiful themes designed for vacations and adventures. Upload your travel photos, and Mixbook Studio will help you create a stunning keepsake of your journey.',
+    },
+    {
+        keywords: ['contact', 'support', 'help', 'customer service', 'email', 'chat'],
+        question: 'How do I contact Mixbook support?',
+        answer:
+            'You can reach Mixbook support via **Live Chat** on their website or by emailing **hello@mixbook.com**. You can also visit the **Help Center** at help.mixbook.com for answers to common questions. The support team is available **24/7** to help you.',
+    },
+    {
+        keywords: ['track', 'order', 'status', 'tracking', 'where'],
+        question: 'How can I track my order?',
+        answer:
+            "You can track your Mixbook order at **tracking.mixbook.com**. Once your order ships, you'll receive a tracking number via email. If you have questions about your order status, contact the support team via Live Chat or at hello@mixbook.com.",
+    },
+    {
+        keywords: ['about', 'company', 'history', 'who', 'years', 'experience'],
+        question: 'Tell me about Mixbook',
+        answer:
+            'Mixbook has been in the business for **19 years**, helping over **6 million happy Mixbookers** create more than **20 million projects**. They are **Rated #1 in Photo Books** and are known for their easy-to-use AI-powered design tools, exceptional print quality, and **100% Happiness Guarantee**.',
+    },
+    {
+        keywords: ['designer', 'collection', 'premium', 'exclusive', 'themed'],
+        question: 'What is the Designer Collection?',
+        answer:
+            'The **Designer Collection** features exclusive, premium themes created by professional designers. These curated templates give your photo books, cards, and other products a polished, magazine-quality look while still being fully customizable.',
+    },
+    {
+        keywords: ['coupon', 'deal', 'discount', 'promo', 'sale', 'offer'],
+        question: 'Are there any deals or coupons available?',
+        answer:
+            'Yes! Mixbook regularly offers **deals and promotions**. Check the **Deals page** at mixbook.com/mixbook-coupons for the latest offers. You can also sign up for the Mixbook email newsletter to receive **exclusive offers** and news about upcoming sales.',
+    },
+    {
+        keywords: ['inspiration', 'ideas', 'gallery', 'examples', 'customer stories'],
+        question: 'Where can I find design inspiration?',
+        answer:
+            'Visit the **Mixbook Inspiration Gallery** to explore stunning creations from other Mixbookers. You can also check out the **Inspiration page** for tips, ideas, and design guides to help you create the perfect photo book, card, or calendar.',
+    },
+];
+
+const MIXBOOK_WEBSITE_INFO = {
+    url: 'https://www.mixbook.com',
+    name: 'Mixbook',
+    title: 'Mixbook',
+    description:
+        'Rated #1 in Photo Books. Easily create photo books, cards, calendars, and wall art with AI-powered Mixbook Studio. 19 years in the biz, 6 million+ happy Mixbookers.',
+    features: [
+        { icon: ShieldCheck, label: '100% Happiness Guarantee' },
+        { icon: Sparkles, label: 'AI-Powered Studio' },
+        { icon: RotateCcw, label: 'Rated #1 Photo Books' },
+    ],
+};
+
+const MIXBOOK_EXAMPLE_QUESTIONS = [
+    'How do I create a photo book on Mixbook?',
+    'What types of cards and calendars does Mixbook offer?',
+    'What is the return/refund policy?',
+];
+
+const MIXBOOK_FALLBACK_RESPONSE =
+    "I'm sorry, I don't have a specific answer for that question. Here are some things I can help with:\n\n• **Photo Books** — creating, customizing layouts, pricing\n• **Cards** — holiday cards, save the dates, birth announcements\n• **Calendars** — wall, desktop, and poster calendars\n• **Home Decor** — canvas, acrylic, metal, and poster prints\n• **Shipping** — delivery times, international shipping\n• **Returns** — 100% Happiness Guarantee, refunds\n• **Mixbook Studio** — AI design tools, mobile app\n\nTry asking about any of these topics, or contact **hello@mixbook.com** for personalized help!";
+
+// ---------------------------------------------------------------------------
+// Website config selector – picks the right data based on agent.websiteUrl
+// ---------------------------------------------------------------------------
+interface WebsiteConfig {
+    faqDatabase: FaqEntry[];
+    topSellersDb: Record<string, TopSellerProduct[]>;
+    categoryUrls: Record<string, { label: string; url: string }>;
+    websiteInfo: typeof WEBSITE_INFO;
+    exampleQuestions: string[];
+    fallbackResponse: string;
+}
+
+function getWebsiteConfig(websiteUrl?: string): WebsiteConfig {
+    if (websiteUrl && websiteUrl.toLowerCase().includes('mixbook.com')) {
+        return {
+            faqDatabase: MIXBOOK_FAQ_DATABASE,
+            topSellersDb: MIXBOOK_TOP_SELLERS_DB,
+            categoryUrls: MIXBOOK_CATEGORY_URLS,
+            websiteInfo: MIXBOOK_WEBSITE_INFO,
+            exampleQuestions: MIXBOOK_EXAMPLE_QUESTIONS,
+            fallbackResponse: MIXBOOK_FALLBACK_RESPONSE,
+        };
+    }
+    // Default: BuyAutoParts
+    return {
+        faqDatabase: FAQ_DATABASE,
+        topSellersDb: TOP_SELLERS_DB,
+        categoryUrls: CATEGORY_URLS,
+        websiteInfo: WEBSITE_INFO,
+        exampleQuestions: EXAMPLE_QUESTIONS,
+        fallbackResponse: FALLBACK_RESPONSE,
+    };
+}
+
+// ---------------------------------------------------------------------------
 // Simple keyword-based FAQ matcher
 // ---------------------------------------------------------------------------
-function findBestFaqMatch(query: string): FaqEntry | null {
+function findBestFaqMatch(query: string, faqDatabase: FaqEntry[]): FaqEntry | null {
     const lowerQuery = query.toLowerCase();
     const words = lowerQuery.split(/\s+/);
 
     let bestMatch: FaqEntry | null = null;
     let bestScore = 0;
 
-    for (const faq of FAQ_DATABASE) {
+    for (const faq of faqDatabase) {
         let score = 0;
         for (const keyword of faq.keywords) {
             if (lowerQuery.includes(keyword.toLowerCase())) {
@@ -414,7 +762,7 @@ interface ChatMessage {
     categoryLabel?: string;
 }
 
-// Predefined example questions
+// Predefined example questions (BuyAutoParts default)
 const EXAMPLE_QUESTIONS = [
     "How does the 'Guaranteed Exact Fit' promise work for auto parts?",
     "What is a core deposit and how do I get my refund after returning one?",
@@ -442,6 +790,9 @@ const FALLBACK_RESPONSE =
 // ==========================================================================
 
 export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
+    // Select the correct website config based on the agent's crawled URL
+    const siteConfig = getWebsiteConfig(agent.websiteUrl);
+
     const [copied, setCopied] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
     const [showChat, setShowChat] = useState(false);
@@ -502,13 +853,13 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
 
         // Simulate a short delay for "thinking"
         setTimeout(() => {
-            const match = findBestFaqMatch(trimmed);
+            const match = findBestFaqMatch(trimmed, siteConfig.faqDatabase);
             const wantsTopSellers = isTopSellerQuery(trimmed);
             let products: TopSellerProduct[] | undefined;
 
             // If user asks about top sellers and the matched FAQ has a category
             if (wantsTopSellers && match?.topSellerCategory) {
-                products = TOP_SELLERS_DB[match.topSellerCategory];
+                products = siteConfig.topSellersDb[match.topSellerCategory];
             }
 
             const categoryLabel = match?.topSellerCategory
@@ -521,12 +872,12 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
 
             const botContent =
                 wantsTopSellers && products
-                    ? `Here are the **top 3 best-selling ${categoryLabel}** products on BuyAutoParts.com:`
+                    ? `Here are the **top 3 best-selling ${categoryLabel}** products on ${siteConfig.websiteInfo.name}:`
                     : match
                         ? match.answer
-                        : FALLBACK_RESPONSE;
+                        : siteConfig.fallbackResponse;
 
-            const catInfo = match?.topSellerCategory ? CATEGORY_URLS[match.topSellerCategory] : undefined;
+            const catInfo = match?.topSellerCategory ? siteConfig.categoryUrls[match.topSellerCategory] : undefined;
 
             const botMsg: ChatMessage = {
                 id: `bot-${Date.now()}`,
@@ -583,11 +934,11 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-xs text-[var(--text-muted)] font-medium truncate">
-                                            {WEBSITE_INFO.url}
+                                            {siteConfig.websiteInfo.url}
                                         </p>
                                     </div>
                                     <a
-                                        href={WEBSITE_INFO.url}
+                                        href={siteConfig.websiteInfo.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
@@ -601,15 +952,15 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                     className="text-3xl font-bold text-[var(--text-primary)] mb-3 tracking-tight"
                                     style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
                                 >
-                                    {WEBSITE_INFO.title}
+                                    {siteConfig.websiteInfo.title}
                                 </h1>
                                 <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-6">
-                                    {WEBSITE_INFO.description}
+                                    {siteConfig.websiteInfo.description}
                                 </p>
 
                                 {/* Feature Badges */}
                                 <div className="flex flex-wrap gap-2">
-                                    {WEBSITE_INFO.features.map((feature) => (
+                                    {siteConfig.websiteInfo.features.map((feature) => (
                                         <div
                                             key={feature.label}
                                             className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)]"
@@ -631,7 +982,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                 >
                                     <Search className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors" />
                                     <span className="text-sm text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors">
-                                        Ask about {WEBSITE_INFO.name}...
+                                        Ask about {siteConfig.websiteInfo.name}...
                                     </span>
                                     <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)]">
                                         <Sparkles className="w-3 h-3 text-[var(--accent-secondary)]" />
@@ -742,7 +1093,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                                     Ask me anything about{' '}
                                     <span className="font-bold text-[var(--text-primary)]">
-                                        {WEBSITE_INFO.name}
+                                        {siteConfig.websiteInfo.name}
                                     </span>{' '}
                                     .
                                 </p>
@@ -756,7 +1107,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent }) => {
                                     Example Questions
                                 </p>
                                 <div className="flex flex-col gap-2.5">
-                                    {EXAMPLE_QUESTIONS.map((question, index) => (
+                                    {siteConfig.exampleQuestions.map((question, index) => (
                                         <button
                                             key={index}
                                             onClick={() => handleSendMessage(question)}

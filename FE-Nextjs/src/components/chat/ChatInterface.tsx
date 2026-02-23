@@ -158,7 +158,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       ]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); 
+  }, []);
 
   const handleAgentCreation = (finalData: typeof buildState.data) => {
     const newAgent: Agent = {
@@ -174,6 +174,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       lastActiveTimestamp: Date.now(),
       avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${finalData.name}`,
       outputChannel: finalData.outputChannel || "email",
+      websiteUrl: finalData.websiteUrl,
     };
     dispatch(addAgent(newAgent));
     toast.success("Agent created successfully!");
@@ -209,7 +210,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       setBuildState(prev => ({ ...prev, isActive: true, step: 'crawler_url', data: { ...prev.data, isCrawlerAgent: true } }));
       return "I understand you want to create an agent that can crawl a website and convert all the available data into structured usable data. Is this right?";
     }
-    
+
     // Check for build initiation
     if (!buildState.isActive && lowerInput.includes('i want to build')) {
       if (lowerInput.includes("delivery notification agent")) {
@@ -242,7 +243,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           // Auto-create the crawler agent after user describes the website
           const websiteUrl = buildState.data.websiteUrl || 'website';
           const websiteType = userInput;
-          
+
           // Generate agent name based on URL
           let agentName = 'Website Crawler';
           try {
@@ -252,7 +253,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
           } catch {
             agentName = 'Website Crawler';
           }
-          
+
           const finalData = {
             name: agentName,
             description: `Crawl ${websiteUrl} and convert all available information into structured FAQ-ready knowledge. Website type: ${websiteType}`,
@@ -262,10 +263,10 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
             websiteUrl: websiteUrl,
             agentType: 'iframe',
           };
-          
+
           // Create the agent
           const newAgent = handleAgentCreation(finalData);
-          
+
           // Generate iframe embed code
           const iframeCode = `<iframe
   src="${typeof window !== 'undefined' ? window.location.origin : ''}/share/${newAgent.id}"
@@ -275,7 +276,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   allow="microphone"
   title="${newAgent.name}"
 ></iframe>`;
-          
+
           return {
             content: `Perfect. I was able to search the web and find the website. I will now create the agent that can scrape the data available on all the pages of this website.
 
@@ -283,17 +284,17 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
 You can embed this agent on your website using the iframe code below:`,
             actions: [
-              { 
-                label: "Copy Embed Code", 
-                value: `copy_iframe:${iframeCode}`, 
-                icon: Copy, 
-                type: "primary" as const 
+              {
+                label: "Copy Embed Code",
+                value: `copy_iframe:${iframeCode}`,
+                icon: Copy,
+                type: "primary" as const
               },
-              { 
-                label: "Go to Agent Dashboard", 
-                value: `goto_agent:${newAgent.id}`, 
-                icon: ArrowRight, 
-                type: "secondary" as const 
+              {
+                label: "Go to Agent Dashboard",
+                value: `goto_agent:${newAgent.id}`,
+                icon: ArrowRight,
+                type: "secondary" as const
               }
             ]
           };
@@ -319,7 +320,7 @@ You can embed this agent on your website using the iframe code below:`,
             setBuildState(prev => ({ ...prev, step: 'tone', data: { ...prev.data, name: userInput, description: predefinedRole, role: predefinedRole } }));
             return "What tone of voice should the agent use? (e.g., Professional, Witty, Empathetic)";
           }
-          
+
           setBuildState(prev => ({ ...prev, step: 'role', data: { ...prev.data, name: userInput } }));
           // Contextual role questions
           if (buildState.data.name?.toLowerCase().includes("delivery") || userInput.toLowerCase().includes("delivery")) return "What types of deliveries will it be handling (packages, food, documents)?";
@@ -328,7 +329,7 @@ You can embed this agent on your website using the iframe code below:`,
           if (buildState.data.name?.toLowerCase().includes("support") || userInput.toLowerCase().includes("support")) return "What product or service will it be supporting?";
           if (buildState.data.name?.toLowerCase().includes("crawler") || userInput.toLowerCase().includes("crawler")) return "What types of websites will it be crawling?";
           return "What should be the primary role description?";
-        
+
         case 'role_confirm':
           // Handle yes/no confirmation for delivery handling agent
           if (lowerInput === 'yes' || lowerInput === 'y' || lowerInput.includes('yes') || lowerInput.includes('correct') || lowerInput.includes('right') || lowerInput.includes('confirm')) {
@@ -384,16 +385,16 @@ You can embed this agent on your website using the iframe code below:`,
           return "Connecting to connector... Please select a table from the list below.";
 
         case 'output':
-           const updatedData = { ...buildState.data, outputChannel: userInput as 'email' | 'sms' | 'call' };
-           setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
-           // Trigger creation
-           const newAgent = handleAgentCreation(updatedData);
-           return {
-             content: "Perfect! I'm initializing the agent with these settings... Done!",
-             actions: [
-               { label: "Go to Agent Dashboard", value: `goto_agent:${newAgent.id}`, icon: ArrowRight, type: "primary" as const }
-             ]
-           };
+          const updatedData = { ...buildState.data, outputChannel: userInput as 'email' | 'sms' | 'call' };
+          setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
+          // Trigger creation
+          const newAgent = handleAgentCreation(updatedData);
+          return {
+            content: "Perfect! I'm initializing the agent with these settings... Done!",
+            actions: [
+              { label: "Go to Agent Dashboard", value: `goto_agent:${newAgent.id}`, icon: ArrowRight, type: "primary" as const }
+            ]
+          };
 
         default:
           return `I've noted that. Anything else?`;
@@ -453,32 +454,32 @@ You can embed this agent on your website using the iframe code below:`,
           response = "Please select a connector from the list.";
         }
       } else if (buildState.step === 'output') {
-         const updatedData = { ...buildState.data, outputChannel: action.value as 'email' | 'sms' | 'call' };
-         setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
-         
-         const delay = Math.floor(Math.random() * 4000) + 1000; // 1-5 seconds
-         
-         setTimeout(() => {
-           const newAgent = handleAgentCreation(updatedData);
-           const agentMsg: Message = {
-             id: (Date.now() + 1).toString(),
-             role: "agent",
-             content: "Perfect! I'm initializing the agent with these settings... Done!",
-             actions: [
-               { label: "Go to Agent Dashboard", value: `goto_agent:${newAgent.id}`, icon: ArrowRight, type: "primary" as const }
-             ],
-             timestamp: new Date(),
-           };
-           setMessages(prev => [...prev, agentMsg]);
-           setIsTyping(false);
-           // Only send email for Delivery Notification Agent or Delivery Handling Agent
-           const isDeliveryAgent = buildState.data.isDeliveryHandlingAgent ||
-                                   buildState.data.isDeliveryNotificationAgent;
-           if (isDeliveryAgent) {
-             api.sendEmail(userEmail, "Agent initialized successfully", newAgent.name, "Agent Initialization");
-           }
-         }, delay);
-         return;
+        const updatedData = { ...buildState.data, outputChannel: action.value as 'email' | 'sms' | 'call' };
+        setBuildState(prev => ({ ...prev, step: 'finished', data: updatedData }));
+
+        const delay = Math.floor(Math.random() * 4000) + 1000; // 1-5 seconds
+
+        setTimeout(() => {
+          const newAgent = handleAgentCreation(updatedData);
+          const agentMsg: Message = {
+            id: (Date.now() + 1).toString(),
+            role: "agent",
+            content: "Perfect! I'm initializing the agent with these settings... Done!",
+            actions: [
+              { label: "Go to Agent Dashboard", value: `goto_agent:${newAgent.id}`, icon: ArrowRight, type: "primary" as const }
+            ],
+            timestamp: new Date(),
+          };
+          setMessages(prev => [...prev, agentMsg]);
+          setIsTyping(false);
+          // Only send email for Delivery Notification Agent or Delivery Handling Agent
+          const isDeliveryAgent = buildState.data.isDeliveryHandlingAgent ||
+            buildState.data.isDeliveryNotificationAgent;
+          if (isDeliveryAgent) {
+            api.sendEmail(userEmail, "Agent initialized successfully", newAgent.name, "Agent Initialization");
+          }
+        }, delay);
+        return;
       }
 
       if (!response) {
@@ -504,7 +505,7 @@ You can embed this agent on your website using the iframe code below:`,
 
   const handleKBSelect = (files: KnowledgeBaseFile[]) => {
     setIsKBPickerOpen(false);
-    
+
     // Handle cancellation or empty selection
     if (!files || files.length === 0) {
       const userMsg: Message = {
@@ -531,141 +532,141 @@ You can embed this agent on your website using the iframe code below:`,
         setMessages(prev => [...prev, agentMsg]);
         setIsTyping(false);
         // Reset step to datasource to allow re-selection
-        setBuildState(prev => ({ ...prev, step: 'datasource' })); 
+        setBuildState(prev => ({ ...prev, step: 'datasource' }));
       }, 1000);
       return;
     }
 
     const userMsg: Message = {
-        id: Date.now().toString(),
-        role: "user",
-        content: `Selected ${files.length} file(s) from Knowledge Base`,
-        timestamp: new Date(),
+      id: Date.now().toString(),
+      role: "user",
+      content: `Selected ${files.length} file(s) from Knowledge Base`,
+      timestamp: new Date(),
     };
     setMessages(prev => [...prev, userMsg]);
     setIsTyping(true);
 
     setTimeout(() => {
-        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dataSourceType: 'kb' } }));
-        const agentMsg: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "agent",
-            content: "How would you like the agent to send updates to the customer?",
-            actions: [
-                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
-                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
-            ],
-            timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, agentMsg]);
-        setIsTyping(false);
+      setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dataSourceType: 'kb' } }));
+      const agentMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "agent",
+        content: "How would you like the agent to send updates to the customer?",
+        actions: [
+          { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
+          { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+          { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
+        ],
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, agentMsg]);
+      setIsTyping(false);
     }, 1000);
   };
 
   const handleTableSelect = (table: string) => {
     setIsTablePickerOpen(false);
     const userMsg: Message = {
-        id: Date.now().toString(),
-        role: "user",
-        content: `Selected table: ${table}`,
-        timestamp: new Date(),
+      id: Date.now().toString(),
+      role: "user",
+      content: `Selected table: ${table}`,
+      timestamp: new Date(),
     };
     setMessages(prev => [...prev, userMsg]);
     setIsTyping(true);
 
     setTimeout(() => {
-        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: table } }));
-        const agentMsg: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "agent",
-            content: "How would you like the agent to send updates to the customer?",
-            actions: [
-                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
-                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
-            ],
-            timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, agentMsg]);
-        setIsTyping(false);
+      setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: table } }));
+      const agentMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "agent",
+        content: "How would you like the agent to send updates to the customer?",
+        actions: [
+          { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
+          { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+          { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
+        ],
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, agentMsg]);
+      setIsTyping(false);
     }, 1000);
   };
 
   const handleConnectorSelect = (connectorId: string, connectorName: string) => {
     setIsConnectorPickerOpen(false);
     const userMsg: Message = {
-        id: Date.now().toString(),
-        role: "user",
-        content: `Selected connector: ${connectorName}`,
-        timestamp: new Date(),
+      id: Date.now().toString(),
+      role: "user",
+      content: `Selected connector: ${connectorName}`,
+      timestamp: new Date(),
     };
     setMessages(prev => [...prev, userMsg]);
     setIsTyping(true);
 
     setTimeout(() => {
-        // For outbound cross-sell agent, go to datasource selection
-        if (buildState.data.isOutboundCrossSellAgent) {
-          setBuildState(prev => ({
-            ...prev,
-            step: 'datasource',
-            data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId }
-          }));
-          const agentMsg: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "agent",
-            content: "Great, Also help me connecting with the database if there is any, so I can pull more information on their purchase history before I can start cross-selling.",
-            actions: [
-              { label: "Database", value: "db", icon: Database, type: "secondary" as const }
-            ],
-            timestamp: new Date(),
-          };
-          setMessages(prev => [...prev, agentMsg]);
-          setIsTyping(false);
-        } else {
-          setBuildState(prev => ({
-            ...prev,
-            step: 'connector_string',
-            data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId }
-          }));
-          const agentMsg: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "agent",
-            content: `Please provide the connection details for ${connectorName}.`,
-            timestamp: new Date(),
-          };
-          setMessages(prev => [...prev, agentMsg]);
-          setIsTyping(false);
-        }
+      // For outbound cross-sell agent, go to datasource selection
+      if (buildState.data.isOutboundCrossSellAgent) {
+        setBuildState(prev => ({
+          ...prev,
+          step: 'datasource',
+          data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId }
+        }));
+        const agentMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "agent",
+          content: "Great, Also help me connecting with the database if there is any, so I can pull more information on their purchase history before I can start cross-selling.",
+          actions: [
+            { label: "Database", value: "db", icon: Database, type: "secondary" as const }
+          ],
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+      } else {
+        setBuildState(prev => ({
+          ...prev,
+          step: 'connector_string',
+          data: { ...prev.data, dataSourceType: 'connector', selectedConnector: connectorId }
+        }));
+        const agentMsg: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "agent",
+          content: `Please provide the connection details for ${connectorName}.`,
+          timestamp: new Date(),
+        };
+        setMessages(prev => [...prev, agentMsg]);
+        setIsTyping(false);
+      }
     }, 1000);
   };
 
   const handleConnectorTableSelect = (table: string) => {
     setIsTablePickerOpen(false);
     const userMsg: Message = {
-        id: Date.now().toString(),
-        role: "user",
-        content: `Selected table: ${table}`,
-        timestamp: new Date(),
+      id: Date.now().toString(),
+      role: "user",
+      content: `Selected table: ${table}`,
+      timestamp: new Date(),
     };
     setMessages(prev => [...prev, userMsg]);
     setIsTyping(true);
 
     setTimeout(() => {
-        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: table } }));
-        const agentMsg: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "agent",
-            content: "How would you like the agent to send updates to the customer?",
-            actions: [
-                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
-                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
-            ],
-            timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, agentMsg]);
-        setIsTyping(false);
+      setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: table } }));
+      const agentMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "agent",
+        content: "How would you like the agent to send updates to the customer?",
+        actions: [
+          { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
+          { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+          { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
+        ],
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, agentMsg]);
+      setIsTyping(false);
     }, 1000);
   };
 
@@ -673,29 +674,29 @@ You can embed this agent on your website using the iframe code below:`,
     setIsTablePickerOpen(false);
     setSelectedTables([]);
     const userMsg: Message = {
-        id: Date.now().toString(),
-        role: "user",
-        content: `Selected data sources: ${selectedTables.join(', ')}`,
-        timestamp: new Date(),
+      id: Date.now().toString(),
+      role: "user",
+      content: `Selected data sources: ${selectedTables.join(', ')}`,
+      timestamp: new Date(),
     };
     setMessages(prev => [...prev, userMsg]);
     setIsTyping(true);
 
     setTimeout(() => {
-        setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: selectedTables.join(',') } }));
-        const agentMsg: Message = {
-            id: (Date.now() + 1).toString(),
-            role: "agent",
-            content: "How would you like the agent to send updates to the customer?",
-            actions: [
-                { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
-                { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
-                { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
-            ],
-            timestamp: new Date(),
-        };
-        setMessages(prev => [...prev, agentMsg]);
-        setIsTyping(false);
+      setBuildState(prev => ({ ...prev, step: 'output', data: { ...prev.data, dbTable: selectedTables.join(',') } }));
+      const agentMsg: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "agent",
+        content: "How would you like the agent to send updates to the customer?",
+        actions: [
+          { label: "Email", value: "email", icon: Mail, type: "secondary" as const },
+          { label: "Text", value: "text", icon: MessageSquare, type: "secondary" as const },
+          { label: "Voice", value: "voice", icon: Phone, type: "secondary" as const }
+        ],
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, agentMsg]);
+      setIsTyping(false);
     }, 1000);
   };
 
@@ -720,7 +721,7 @@ You can embed this agent on your website using the iframe code below:`,
       };
       setMessages((prev) => [...prev, userMsg]);
       setIsTyping(true);
-      
+
       const isDeliveryHandlingRequest = initialMessage === DELIVERY_HANDLING_PREDEFINED_MESSAGE;
       const isOutboundCrossSellRequest = initialMessage === OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE;
       const isCrawlerRequest = initialMessage === CRAWLER_PREDEFINED_MESSAGE;
@@ -739,7 +740,7 @@ You can embed this agent on your website using the iframe code below:`,
           };
           setMessages((prev) => [...prev, thinkingMsg]);
         }, 800);
-        
+
         // Step 2: Update thinking with second thought
         setTimeout(() => {
           setMessages((prev) => {
@@ -751,12 +752,12 @@ You can embed this agent on your website using the iframe code below:`,
             return updated;
           });
         }, 1800);
-        
+
         // Step 3: Keep thinking visible and show typing indicator below it
         setTimeout(() => {
           setIsTyping(true); // Show typing bubble below the thinking message
         }, 2800);
-        
+
         // Step 4: Show the actual response after typing
         setTimeout(() => {
           const response = processResponse(initialMessage);
@@ -822,7 +823,7 @@ You can embed this agent on your website using the iframe code below:`,
       // Staged animation for crawler agent creation
       // Dynamic delay: 10-20 seconds
       const delay = Math.floor(Math.random() * 10000) + 10000; // 10-20 seconds (10000-20000ms)
-      
+
       // Step 1: Show thinking message first
       setIsTyping(false);
       const thinkingMsg: Message = {
@@ -1235,237 +1236,237 @@ You can embed this agent on your website using the iframe code below:`,
 
                   {/* Only show content bubble if there is content or attachments or actions */}
                   {(msg.content || (msg.attachments && msg.attachments.length > 0) || (msg.actions && msg.actions.length > 0)) && (
-                  <div
-                    className={cn(
-                      "px-7 py-5 rounded-[32px] shadow-sm relative overflow-hidden",
-                      msg.role === "user"
-                        ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] rounded-tr-[4px]"
-                        : "bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-tl-[4px]",
-                    )}
-                  >
-                    {/* Integrated Attachments */}
-                    {msg.attachments && msg.attachments.length > 0 && (
-                      <div className="mb-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          {(expandedAttachments.has(msg.id)
-                            ? msg.attachments
-                            : msg.attachments.slice(0, 3)
-                          ).map((att, idx) => (
-                            <div
-                              key={idx}
-                              className={cn(
-                                "flex items-center gap-2 p-1.5 pr-2 rounded-lg border max-w-[150px] w-full transition-colors cursor-pointer group bg-opacity-50",
-                                msg.role === "user"
-                                  ? "bg-[var(--text-inverse)]/5 border-[var(--text-inverse)]/10 hover:bg-[var(--text-inverse)]/10"
-                                  : "bg-[var(--bg-tertiary)] border-[var(--border-primary)] hover:bg-[var(--bg-primary)]",
-                              )}
-                            >
+                    <div
+                      className={cn(
+                        "px-7 py-5 rounded-[32px] shadow-sm relative overflow-hidden",
+                        msg.role === "user"
+                          ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] rounded-tr-[4px]"
+                          : "bg-[var(--bg-card)] border border-[var(--border-primary)] text-[var(--text-primary)] rounded-tl-[4px]",
+                      )}
+                    >
+                      {/* Integrated Attachments */}
+                      {msg.attachments && msg.attachments.length > 0 && (
+                        <div className="mb-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            {(expandedAttachments.has(msg.id)
+                              ? msg.attachments
+                              : msg.attachments.slice(0, 3)
+                            ).map((att, idx) => (
                               <div
+                                key={idx}
                                 className={cn(
-                                  "w-7 h-7 rounded-md flex items-center justify-center shrink-0 overflow-hidden",
+                                  "flex items-center gap-2 p-1.5 pr-2 rounded-lg border max-w-[150px] w-full transition-colors cursor-pointer group bg-opacity-50",
                                   msg.role === "user"
-                                    ? "bg-black/20"
-                                    : "bg-white border border-black/5",
+                                    ? "bg-[var(--text-inverse)]/5 border-[var(--text-inverse)]/10 hover:bg-[var(--text-inverse)]/10"
+                                    : "bg-[var(--bg-tertiary)] border-[var(--border-primary)] hover:bg-[var(--bg-primary)]",
                                 )}
                               >
-                                {att.preview ? (
-                                  <img
-                                    src={att.preview}
-                                    alt="attachment"
-                                    className="w-full h-full object-cover"
-                                  />
-                                ) : (
-                                  <Paperclip
+                                <div
+                                  className={cn(
+                                    "w-7 h-7 rounded-md flex items-center justify-center shrink-0 overflow-hidden",
+                                    msg.role === "user"
+                                      ? "bg-black/20"
+                                      : "bg-white border border-black/5",
+                                  )}
+                                >
+                                  {att.preview ? (
+                                    <img
+                                      src={att.preview}
+                                      alt="attachment"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <Paperclip
+                                      className={cn(
+                                        "w-3.5 h-3.5",
+                                        msg.role === "user"
+                                          ? "text-[var(--text-inverse)]/70"
+                                          : "text-gray-400",
+                                      )}
+                                    />
+                                  )}
+                                </div>
+                                <div className="flex flex-col min-w-0 flex-1">
+                                  <span
                                     className={cn(
-                                      "w-3.5 h-3.5",
+                                      "text-[10px] font-medium truncate leading-tight",
                                       msg.role === "user"
-                                        ? "text-[var(--text-inverse)]/70"
-                                        : "text-gray-400",
+                                        ? "text-[var(--text-inverse)]/90"
+                                        : "text-[var(--text-primary)]",
                                     )}
-                                  />
-                                )}
+                                  >
+                                    {att.file.name}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      "text-[8px] leading-none mt-0.5",
+                                      msg.role === "user"
+                                        ? "text-[var(--text-inverse)]/50"
+                                        : "text-[var(--text-muted)]",
+                                    )}
+                                  >
+                                    {(att.file.size / 1024).toFixed(0)}KB
+                                  </span>
+                                </div>
                               </div>
-                              <div className="flex flex-col min-w-0 flex-1">
-                                <span
+                            ))}
+                            {msg.attachments.length > 3 &&
+                              !expandedAttachments.has(msg.id) && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedAttachments((prev) => {
+                                      const next = new Set(prev);
+                                      next.add(msg.id);
+                                      return next;
+                                    });
+                                  }}
                                   className={cn(
-                                    "text-[10px] font-medium truncate leading-tight",
+                                    "flex items-center justify-center h-[34px] px-2.5 rounded-lg border text-[10px] font-bold transition-colors shrink-0",
                                     msg.role === "user"
-                                      ? "text-[var(--text-inverse)]/90"
-                                      : "text-[var(--text-primary)]",
+                                      ? "bg-[var(--text-inverse)]/5 border-[var(--text-inverse)]/10 hover:bg-[var(--text-inverse)]/10 text-[var(--text-inverse)]"
+                                      : "bg-[var(--bg-tertiary)] border-[var(--border-primary)] hover:bg-[var(--bg-primary)] text-[var(--text-primary)]",
                                   )}
                                 >
-                                  {att.file.name}
-                                </span>
-                                <span
-                                  className={cn(
-                                    "text-[8px] leading-none mt-0.5",
-                                    msg.role === "user"
-                                      ? "text-[var(--text-inverse)]/50"
-                                      : "text-[var(--text-muted)]",
-                                  )}
-                                >
-                                  {(att.file.size / 1024).toFixed(0)}KB
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                          {msg.attachments.length > 3 &&
-                            !expandedAttachments.has(msg.id) && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setExpandedAttachments((prev) => {
-                                    const next = new Set(prev);
-                                    next.add(msg.id);
-                                    return next;
-                                  });
-                                }}
-                                className={cn(
-                                  "flex items-center justify-center h-[34px] px-2.5 rounded-lg border text-[10px] font-bold transition-colors shrink-0",
-                                  msg.role === "user"
-                                    ? "bg-[var(--text-inverse)]/5 border-[var(--text-inverse)]/10 hover:bg-[var(--text-inverse)]/10 text-[var(--text-inverse)]"
-                                    : "bg-[var(--bg-tertiary)] border-[var(--border-primary)] hover:bg-[var(--bg-primary)] text-[var(--text-primary)]",
-                                )}
-                              >
-                                +{msg.attachments.length - 3}
-                              </button>
-                            )}
-                          {msg.attachments.length > 3 &&
-                            expandedAttachments.has(msg.id) && (
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setExpandedAttachments((prev) => {
-                                    const next = new Set(prev);
-                                    next.delete(msg.id);
-                                    return next;
-                                  });
-                                }}
-                                className={cn(
-                                  "flex items-center justify-center h-[34px] px-2.5 rounded-lg border text-[10px] font-bold transition-colors shrink-0",
-                                  msg.role === "user"
-                                    ? "bg-[var(--text-inverse)]/5 border-[var(--text-inverse)]/10 hover:bg-[var(--text-inverse)]/10 text-[var(--text-inverse)]"
-                                    : "bg-[var(--bg-tertiary)] border-[var(--border-primary)] hover:bg-[var(--bg-primary)] text-[var(--text-primary)]",
-                                )}
-                              >
-                                Less
-                              </button>
-                            )}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="text-[15px] leading-relaxed font-medium">
-                      <div className="prose prose-invert prose-sm max-w-none break-words [&>p]:mb-2 [&>p:last-child]:mb-0 [&>pre]:bg-black/20 [&>pre]:p-2 [&>pre]:rounded-lg [&>code]:bg-black/20 [&>code]:px-1 [&>code]:rounded">
-                        <ReactMarkdown
-                          remarkPlugins={[remarkGfm]}
-                          components={{
-                            a: ({ node: _node, ...props }) => (
-                              <a
-                                {...props}
-                                className="underline text-blue-400 hover:text-blue-300"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              />
-                            ),
-                            img: ({ node: _node, ...props }) => (
-                              <img
-                                {...props}
-                                className="rounded-lg max-w-full h-auto my-2"
-                                alt={props.alt || "markdown image"}
-                              />
-                            ),
-                            ul: ({ node: _node, className, ...props }) => {
-                              const isTaskList =
-                                className?.includes("contains-task-list");
-                              return (
-                                <ul
-                                  {...props}
-                                  className={cn(
-                                    "mb-3 space-y-1",
-                                    isTaskList
-                                      ? "list-none pl-0"
-                                      : "list-disc pl-5",
-                                    className,
-                                  )}
-                                />
-                              );
-                            },
-                            ol: ({ node: _node, ...props }) => (
-                              <ol
-                                {...props}
-                                className="list-decimal pl-5 mb-3 space-y-1"
-                              />
-                            ),
-                            li: ({ node: _node, ...props }) => (
-                              <li {...props} className="" />
-                            ),
-                            input: ({ node: _node, ...props }) => (
-                              <input
-                                {...props}
-                                className="mr-2 align-middle accent-[var(--accent-primary)] h-3.5 w-3.5"
-                              />
-                            ),
-                            table: ({ node: _node, ...props }) => (
-                              <div className="overflow-x-auto my-3 rounded-lg border border-[var(--border-primary)]">
-                                <table
-                                  {...props}
-                                  className="w-full text-sm text-left border-collapse"
-                                />
-                              </div>
-                            ),
-                            thead: ({ node: _node, ...props }) => (
-                              <thead
-                                {...props}
-                                className="bg-[var(--bg-tertiary)]"
-                              />
-                            ),
-                            th: ({ node: _node, ...props }) => (
-                              <th
-                                {...props}
-                                className="p-2 font-semibold border-b border-[var(--border-primary)] whitespace-nowrap"
-                              />
-                            ),
-                            td: ({ node: _node, ...props }) => (
-                              <td
-                                {...props}
-                                className="p-2 border-b border-[var(--border-primary)]"
-                              />
-                            ),
-                            blockquote: ({ node: _node, ...props }) => (
-                              <blockquote
-                                {...props}
-                                className="border-l-4 border-[var(--accent-primary)] pl-4 italic text-[var(--text-muted)] my-3"
-                              />
-                            ),
-                          }}
-                        >
-                          {msg.content}
-                        </ReactMarkdown>
-                      </div>
-
-                      {/* Render Actions */}
-                      {msg.actions && msg.actions.length > 0 && (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {msg.actions.map((action, idx) => (
-                            <button
-                              key={idx}
-                              onClick={() => handleActionClick(action)}
-                              className={cn(
-                                "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all hover:-translate-y-0.5 active:scale-95",
-                                action.type === 'primary' 
-                                  ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-lg shadow-[var(--accent-primary)]/20" 
-                                  : "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-primary)]"
+                                  +{msg.attachments.length - 3}
+                                </button>
                               )}
-                            >
-                              {action.icon && <action.icon className="w-4 h-4" />}
-                              {action.label}
-                            </button>
-                          ))}
+                            {msg.attachments.length > 3 &&
+                              expandedAttachments.has(msg.id) && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedAttachments((prev) => {
+                                      const next = new Set(prev);
+                                      next.delete(msg.id);
+                                      return next;
+                                    });
+                                  }}
+                                  className={cn(
+                                    "flex items-center justify-center h-[34px] px-2.5 rounded-lg border text-[10px] font-bold transition-colors shrink-0",
+                                    msg.role === "user"
+                                      ? "bg-[var(--text-inverse)]/5 border-[var(--text-inverse)]/10 hover:bg-[var(--text-inverse)]/10 text-[var(--text-inverse)]"
+                                      : "bg-[var(--bg-tertiary)] border-[var(--border-primary)] hover:bg-[var(--bg-primary)] text-[var(--text-primary)]",
+                                  )}
+                                >
+                                  Less
+                                </button>
+                              )}
+                          </div>
                         </div>
                       )}
+
+                      <div className="text-[15px] leading-relaxed font-medium">
+                        <div className="prose prose-invert prose-sm max-w-none break-words [&>p]:mb-2 [&>p:last-child]:mb-0 [&>pre]:bg-black/20 [&>pre]:p-2 [&>pre]:rounded-lg [&>code]:bg-black/20 [&>code]:px-1 [&>code]:rounded">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                              a: ({ node: _node, ...props }) => (
+                                <a
+                                  {...props}
+                                  className="underline text-blue-400 hover:text-blue-300"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                />
+                              ),
+                              img: ({ node: _node, ...props }) => (
+                                <img
+                                  {...props}
+                                  className="rounded-lg max-w-full h-auto my-2"
+                                  alt={props.alt || "markdown image"}
+                                />
+                              ),
+                              ul: ({ node: _node, className, ...props }) => {
+                                const isTaskList =
+                                  className?.includes("contains-task-list");
+                                return (
+                                  <ul
+                                    {...props}
+                                    className={cn(
+                                      "mb-3 space-y-1",
+                                      isTaskList
+                                        ? "list-none pl-0"
+                                        : "list-disc pl-5",
+                                      className,
+                                    )}
+                                  />
+                                );
+                              },
+                              ol: ({ node: _node, ...props }) => (
+                                <ol
+                                  {...props}
+                                  className="list-decimal pl-5 mb-3 space-y-1"
+                                />
+                              ),
+                              li: ({ node: _node, ...props }) => (
+                                <li {...props} className="" />
+                              ),
+                              input: ({ node: _node, ...props }) => (
+                                <input
+                                  {...props}
+                                  className="mr-2 align-middle accent-[var(--accent-primary)] h-3.5 w-3.5"
+                                />
+                              ),
+                              table: ({ node: _node, ...props }) => (
+                                <div className="overflow-x-auto my-3 rounded-lg border border-[var(--border-primary)]">
+                                  <table
+                                    {...props}
+                                    className="w-full text-sm text-left border-collapse"
+                                  />
+                                </div>
+                              ),
+                              thead: ({ node: _node, ...props }) => (
+                                <thead
+                                  {...props}
+                                  className="bg-[var(--bg-tertiary)]"
+                                />
+                              ),
+                              th: ({ node: _node, ...props }) => (
+                                <th
+                                  {...props}
+                                  className="p-2 font-semibold border-b border-[var(--border-primary)] whitespace-nowrap"
+                                />
+                              ),
+                              td: ({ node: _node, ...props }) => (
+                                <td
+                                  {...props}
+                                  className="p-2 border-b border-[var(--border-primary)]"
+                                />
+                              ),
+                              blockquote: ({ node: _node, ...props }) => (
+                                <blockquote
+                                  {...props}
+                                  className="border-l-4 border-[var(--accent-primary)] pl-4 italic text-[var(--text-muted)] my-3"
+                                />
+                              ),
+                            }}
+                          >
+                            {msg.content}
+                          </ReactMarkdown>
+                        </div>
+
+                        {/* Render Actions */}
+                        {msg.actions && msg.actions.length > 0 && (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            {msg.actions.map((action, idx) => (
+                              <button
+                                key={idx}
+                                onClick={() => handleActionClick(action)}
+                                className={cn(
+                                  "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all hover:-translate-y-0.5 active:scale-95",
+                                  action.type === 'primary'
+                                    ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-lg shadow-[var(--accent-primary)]/20"
+                                    : "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-primary)] hover:bg-[var(--bg-primary)]"
+                                )}
+                              >
+                                {action.icon && <action.icon className="w-4 h-4" />}
+                                {action.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
                   )}
                   <span
                     suppressHydrationWarning
@@ -1578,67 +1579,67 @@ You can embed this agent on your website using the iframe code below:`,
             </DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
-             <p className="text-sm text-[var(--text-muted)]">
+            <p className="text-sm text-[var(--text-muted)]">
               {buildState.data.isOutboundCrossSellAgent
                 ? "Choose the data sources to connect for cross-selling. You can select multiple options."
                 : "Select a table from the database."}
-             </p>
-             <div className="flex flex-col gap-2">
-                {(buildState.data.isOutboundCrossSellAgent
-                  ? [
-                      { id: 'users', name: 'User', description: 'Customer profiles and contact information', icon: Users },
-                      { id: 'purchase_history', name: 'Purchase History', description: 'Customer order history and transactions', icon: ListChecks }
-                    ]
-                  : mockTables.map((table) => ({
-                      id: table,
-                      name: table.charAt(0).toUpperCase() + table.slice(1),
-                      description: `Table: ${table}`,
-                      icon: Table
-                    }))
-                ).map((item) => {
-                  const IconComponent = item.icon;
-                  const isSelected = selectedTables.includes(item.id);
-                  const isMultiSelect = buildState.data.isOutboundCrossSellAgent;
+            </p>
+            <div className="flex flex-col gap-2">
+              {(buildState.data.isOutboundCrossSellAgent
+                ? [
+                  { id: 'users', name: 'User', description: 'Customer profiles and contact information', icon: Users },
+                  { id: 'purchase_history', name: 'Purchase History', description: 'Customer order history and transactions', icon: ListChecks }
+                ]
+                : mockTables.map((table) => ({
+                  id: table,
+                  name: table.charAt(0).toUpperCase() + table.slice(1),
+                  description: `Table: ${table}`,
+                  icon: Table
+                }))
+              ).map((item) => {
+                const IconComponent = item.icon;
+                const isSelected = selectedTables.includes(item.id);
+                const isMultiSelect = buildState.data.isOutboundCrossSellAgent;
 
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => isMultiSelect ? toggleTableSelection(item.id) : (buildState.step === 'connector_table' ? handleConnectorTableSelect(item.id) : handleTableSelect(item.id))}
-                      className={cn(
-                        "flex items-center gap-3 w-full p-3 rounded-xl border transition-all text-left",
-                        isSelected ? "bg-[var(--accent-primary)]/10 border-[var(--accent-primary)]" : "border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)]"
-                      )}
-                    >
-                      {isMultiSelect && (
-                        <div className={cn(
-                          "w-5 h-5 rounded-md border flex items-center justify-center transition-all",
-                          isSelected ? "bg-[var(--accent-primary)] border-[var(--accent-primary)]" : "border-[var(--border-primary)]"
-                        )}>
-                          {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
-                        </div>
-                      )}
-                      <div className="w-10 h-10 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
-                        <IconComponent className={cn("w-5 h-5", isSelected ? "text-[var(--accent-primary)]" : "text-[var(--accent-primary)]")} />
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => isMultiSelect ? toggleTableSelection(item.id) : (buildState.step === 'connector_table' ? handleConnectorTableSelect(item.id) : handleTableSelect(item.id))}
+                    className={cn(
+                      "flex items-center gap-3 w-full p-3 rounded-xl border transition-all text-left",
+                      isSelected ? "bg-[var(--accent-primary)]/10 border-[var(--accent-primary)]" : "border-[var(--border-primary)] hover:bg-[var(--bg-tertiary)]"
+                    )}
+                  >
+                    {isMultiSelect && (
+                      <div className={cn(
+                        "w-5 h-5 rounded-md border flex items-center justify-center transition-all",
+                        isSelected ? "bg-[var(--accent-primary)] border-[var(--accent-primary)]" : "border-[var(--border-primary)]"
+                      )}>
+                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-white" />}
                       </div>
-                      <div className="flex flex-col flex-1">
-                        <span className={cn("text-sm font-semibold", isSelected ? "text-[var(--accent-primary)]" : "text-[var(--text-primary)]")}>{item.name}</span>
-                        <span className="text-xs text-[var(--text-muted)]">{item.description}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-             </div>
-             {buildState.data.isOutboundCrossSellAgent && selectedTables.length > 0 && (
-               <div className="pt-2 border-t border-[var(--border-primary)]">
-                 <button
-                   onClick={handleMultiTableSelectConfirm}
-                   className="w-full py-3 px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2"
-                 >
-                   <Check className="w-4 h-4" />
-                   Confirm Selection ({selectedTables.length})
-                 </button>
-               </div>
-             )}
+                    )}
+                    <div className="w-10 h-10 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center border border-[var(--border-primary)]">
+                      <IconComponent className={cn("w-5 h-5", isSelected ? "text-[var(--accent-primary)]" : "text-[var(--accent-primary)]")} />
+                    </div>
+                    <div className="flex flex-col flex-1">
+                      <span className={cn("text-sm font-semibold", isSelected ? "text-[var(--accent-primary)]" : "text-[var(--text-primary)]")}>{item.name}</span>
+                      <span className="text-xs text-[var(--text-muted)]">{item.description}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {buildState.data.isOutboundCrossSellAgent && selectedTables.length > 0 && (
+              <div className="pt-2 border-t border-[var(--border-primary)]">
+                <button
+                  onClick={handleMultiTableSelectConfirm}
+                  className="w-full py-3 px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-2"
+                >
+                  <Check className="w-4 h-4" />
+                  Confirm Selection ({selectedTables.length})
+                </button>
+              </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>

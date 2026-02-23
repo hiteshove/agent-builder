@@ -155,6 +155,7 @@ export type Agent = {
   lastActiveTimestamp?: number; // For sorting
   stepsCompleted?: number;
   workspaceId?: string;
+  websiteUrl?: string;
   outputChannel?: 'email' | 'sms' | 'call' | 'chat';
   dashboardData?: {
     email?: {
