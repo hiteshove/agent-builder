@@ -1,0 +1,74 @@
+name: Publish Docker Images
+
+on:
+  push:
+    branches: [ "FE-MOCK" ]
+    # Also trigger on tags if you want versioned releases
+    tags: [ 'v*.*.*' ]
+  workflow_dispatch: # Allows manual trigger
+
+env:
+  REGISTRY: ghcr.io
+  # github.repository as <account>/<repo>
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            context: ./BE-Nestjs
+            dockerfile: ./BE-Nestjs/Dockerfile
+            image_suffix: backend
+          - service: frontend
+            context: ./FE-Nextjs
+            dockerfile: ./FE-Nextjs/Dockerfile
+            image_suffix: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/${{ matrix.image_suffix }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha,format=long
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Pass build args if needed (though secrets should be runtime env vars)
+          build-args: |
+            NODE_ENV=production
+            NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+            NEXTAUTH_URL=http://localhost:3000
+            NEXTAUTH_SECRET=dummy_secret_for_build
+            AZURE_AD_CLIENT_ID=dummy_client_id
+            AZURE_AD_CLIENT_SECRET=dummy_client_secret
+            AZURE_AD_TENANT_ID=dummy_tenant_id
+            AZURE_AD_CALLBACK_URL=/api/auth/azure-ad/custom-callback

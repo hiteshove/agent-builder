@@ -32,7 +32,7 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
   onCreateWorkspace,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const Icon = iconMap[currentWorkspace.icon];
+  const Icon = iconMap[currentWorkspace?.icon ?? 'folder'];
 
   return (
     <div className="relative">
@@ -48,16 +48,16 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
       >
         <div 
           className="w-8 h-8 rounded-full flex items-center justify-center"
-          style={{ backgroundColor: `${currentWorkspace.color}15` }}
+          style={{ backgroundColor: `${currentWorkspace?.color}15` }}
         >
-          <Icon className="w-4 h-4" style={{ color: currentWorkspace.color }} />
+          <Icon className="w-4 h-4" style={{ color: currentWorkspace?.color }} />
         </div>
         <div className="flex flex-col items-start min-w-[140px]">
           <span className="text-[13px] font-semibold text-zinc-900 leading-none mb-1">
-            {currentWorkspace.name}
+            {currentWorkspace?.name}
           </span>
           <span className="text-[11px] text-zinc-400 leading-none">
-            {currentWorkspace.agentCount} {currentWorkspace.agentCount === 1 ? 'agent' : 'agents'}
+            {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
           </span>
         </div>
         <ChevronDown 

@@ -5,7 +5,6 @@ import { AppSidebar } from '@/components/layout/AppSidebar';
 import { ManageWorkspacesDialog } from '@/components/workspace/ManageWorkspacesDialog';
 import { Toaster } from '@/components/ui/sonner';
 import { api } from '@/lib/api-client';
-import { useSession } from 'next-auth/react';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'motion/react';
 import { useDispatch, useSelector } from 'react-redux';
@@ -20,29 +19,33 @@ interface MainLayoutShellProps {
 }
 
 export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) => {
-    const { data: session } = useSession();
     const dispatch = useDispatch();
     const { workspaces, currentWorkspace } = useSelector((state: RootState) => state.workspace);
     const userProfile = useSelector((state: RootState) => state.userProfile);
+    const authUser = useSelector((state: RootState) => state.auth.user);
 
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
     // Initialize user profile from session + localStorage (once)
     useEffect(() => {
-        if (session?.user && !userProfile.isInitialized) {
+        if (authUser && !userProfile.isInitialized) {
             dispatch(initializeFromSession({
-                name: session.user.name,
-                email: session.user.email,
-                image: session.user.image,
-                plan: (session.user as any)?.plan,
+                name: authUser.name,
+                email: authUser.email,
+                image: null,
+                plan: 'Free Plan',
             }));
         }
-    }, [session?.user, userProfile.isInitialized, dispatch]);
+    }, [authUser, userProfile.isInitialized, dispatch]);
 
     // Fetch workspaces from API on mount
     useEffect(() => {
         const fetchWorkspaces = async () => {
+            if (!authUser) {
+                setIsLoading(false);
+                return;
+            }
             try {
                 setIsLoading(true);
                 const response = await api.getWorkspaces();
@@ -68,7 +71,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
             }
         };
         fetchWorkspaces();
-    }, [dispatch]);
+    }, [dispatch, authUser]);
 
     const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
         try {

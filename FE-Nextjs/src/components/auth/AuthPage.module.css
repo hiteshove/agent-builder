@@ -1,0 +1,446 @@
+.enhanceLoginFormDesign {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  background-color: #fff;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+}
+
+/* --- Left Section (Dark Panel) --- */
+.leftminimalsection {
+  flex: 0 0 40%;
+  background: radial-gradient(108.96% 47.74% at 50% 50%, rgba(20, 30, 48, 0.8) 0%, #0f172a 100%), #0f172a;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #fff;
+  overflow: hidden;
+  padding: 60px;
+}
+
+@media (max-width: 1024px) {
+  .leftminimalsection {
+    display: none;
+  }
+}
+
+.container11 {
+  /* Abstract background shapes container */
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.container12, .container13, .container15 {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(120px);
+}
+
+.container12 {
+  top: -20%;
+  left: -20%;
+  width: 600px;
+  height: 600px;
+  background-color: rgba(173, 70, 255, 0.08);
+}
+
+.container13 {
+  bottom: -10%;
+  right: -10%;
+  width: 500px;
+  height: 500px;
+  background-color: rgba(43, 127, 255, 0.08);
+}
+
+.container16 {
+  /* Content Wrapper for Left Panel */
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.logoWrapper {
+  background-color: #fff;
+  width: 90px;
+  height: 90px;
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.heading1 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.welcomeTo {
+  font-size: 2.75rem;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  color: #fff;
+}
+
+.aiPoweredAgents {
+  font-size: 2.75rem;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  background: linear-gradient(90deg, #c27aff, #51a2ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.container18 {
+  width: 80px;
+  height: 4px;
+  background: linear-gradient(90deg, #ad46ff, rgba(173, 70, 255, 0));
+  border-radius: 2px;
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.paragraph9 {
+  color: #94a3b8;
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 400px;
+  font-weight: 400;
+  margin-bottom: 2rem;
+}
+
+/* Floating Badges Area */
+.orbitSection {
+  position: relative;
+  height: 400px;
+  width: 100%;
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orbitCircle {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border: 2px solid rgba(81, 162, 255, 0.1);
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.orbitDot {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background-color: #3b82f6;
+  border-radius: 50%;
+  top: 16%; /* Adjust to sit on the circle roughly where Chat is */
+  right: 28%;
+  box-shadow: 0 0 15px #3b82f6;
+  opacity: 0.8;
+}
+
+/* Badge common styles */
+.badge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 23px;
+  border-radius: 16px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s ease;
+  z-index: 2;
+}
+
+.badge:hover {
+  transform: scale(1.05);
+  background-color: rgba(30, 41, 59, 0.8);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.badgeChat {
+  top: 15%;
+  left: 8%;
+}
+
+.badgeVoice {
+  bottom: 15%;
+  left: 8%;
+}
+
+.badgeAgentic {
+  top: 65%;
+  right: -5%;
+  transform: translateY(-50%);
+}
+
+.voice {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #fff;
+}
+
+/* Agents Graphic Group */
+.agentsGroup {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.agentsStar {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 0;
+  opacity: 0.8;
+}
+
+.agentsText {
+  position: relative;
+  z-index: 1;
+  font-size: 2rem;
+  font-weight: 700;
+  background: linear-gradient(90deg, #c27aff, #51a2ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.5px;
+  margin-top: 10px; /* Adjust based on star alignment */
+}
+
+
+/* --- Right Section (Login Form) --- */
+.rightloginsection {
+  flex: 1;
+  background-color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem;
+  position: relative;
+}
+
+.loginContentWrapper {
+  width: 100%;
+  max-width: 45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.headerSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.signIn {
+  font-size: 2rem;
+  font-weight: 700;
+  color: #0f172b;
+  letter-spacing: -0.5px;
+}
+
+.enterYourCredentials {
+  font-size: 0.95rem;
+  color: #64748b;
+}
+
+.formCard {
+  background-color: #fff;
+  /* Removed border and heavy shadow to look cleaner like the screenshot, 
+     but added subtle shadow if needed. The provided screenshot shows a card-like container 
+     with a very subtle border/shadow or just white on white. 
+     I will keep a subtle card style. */
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  border-radius: 24px;
+  padding: 40px;
+  box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.02);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.labelText {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.forgotPassword {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.inputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.inputField {
+  width: 100%;
+  height: 52px;
+  background-color: #f8fafc;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 0 16px 0 44px;
+  font-size: 1rem;
+  color: #0f172b;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.inputField:focus {
+  background-color: #fff;
+  border-color: #e2e8f0;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.05);
+}
+
+.inputIcon {
+  position: absolute;
+  left: 14px;
+  color: #94a3b8;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.submitButton {
+  width: 100%;
+  height: 52px;
+  background-color: #0f172b;
+  color: #fff;
+  border-radius: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+  margin-top: 0.5rem;
+}
+
+.submitButton:hover {
+  background-color: #1e293b;
+  transform: translateY(-1px);
+}
+
+.submitButton:active {
+  transform: translateY(0);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+  margin: 0.5rem 0;
+}
+
+.line {
+  flex: 1;
+  height: 1px;
+  background-color: #f1f5f9;
+}
+
+.ssoButtons {
+  display: flex;
+  gap: 1rem;
+}
+
+.ssoButton {
+  flex: 1;
+  height: 52px;
+  background-color: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ssoButton:hover {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.ssoText {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0f172b;
+}
+
+.footer {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.linkText {
+  color: #0f172b;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: 0.5rem;
+}
+
+.linkText:hover {
+  text-decoration: underline;
+}

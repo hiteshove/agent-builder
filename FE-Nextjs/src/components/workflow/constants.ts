@@ -12,14 +12,14 @@ export const toneOfVoiceOptions = [
 ];
 
 export const dataSourceOptions = [
-    { id: 'google-drive', name: 'Google Drive', icon: '📁', connected: true },
-    { id: 'notion', name: 'Notion Workspace', icon: '📝', connected: false },
-    { id: 'github', name: 'GitHub Repositories', icon: '🐙', connected: true },
-    { id: 'confluence', name: 'Confluence Docs', icon: '📘', connected: false },
-    { id: 'sharepoint', name: 'SharePoint Files', icon: '📂', connected: false },
-    { id: 'dropbox', name: 'Dropbox Storage', icon: '📦', connected: false },
-    { id: 's3', name: 'AWS S3 Bucket', icon: '☁️', connected: false },
-    { id: 'local', name: 'Local Files', icon: '💾', connected: true },
+    { id: 'local', name: 'Knowledge Base', icon: 'database', connected: true },
+    { id: 'google-drive', name: 'Google Drive', icon: 'hard-drive', connected: true },
+    { id: 'github', name: 'GitHub Repositories', icon: 'github', connected: true },
+    { id: 'notion', name: 'Notion Workspace', icon: 'file-text', connected: false },
+    { id: 'confluence', name: 'Confluence Docs', icon: 'book-open', connected: false },
+    { id: 'sharepoint', name: 'SharePoint Files', icon: 'folder', connected: false },
+    { id: 'dropbox', name: 'Dropbox Storage', icon: 'box', connected: false },
+    { id: 's3', name: 'AWS S3 Bucket', icon: 'cloud', connected: false },
 ];
 
 export const localKnowledgeBaseFiles = [
@@ -51,12 +51,13 @@ export const decisionTreeOptions = [
     'Escalation Ladder',
 ];
 
-export const outputFormatOptions = [
-    'Chat Widget',
-    'Voice Assistant',
-    'iFrame Embed',
-    'API Only',
-];
+export const outputFormatOptions = {
+    voice: 'Voice Assistant',
+    chat: 'Chat Widget',
+    iframe: 'Embedded Iframe',
+    api: 'API Endpoint',
+    dashboard: 'Admin Dashboard'
+};
 
 export interface StepConfig {
     id: number;
@@ -101,3 +102,8 @@ export const workflowSteps: StepConfig[] = [
         bestExample: 'Format: Chat Widget | Webhook: https://api.slack.com/...'
     }
 ];
+
+// Workflow Node Types
+export const triggers = ['New Lead', 'Form Submitted', 'Schedule Trigger', 'Webhook Received', 'Email Received'];
+export const actions = ['Send Email', 'Update CRM', 'Create Ticket', 'Slack Notification', 'Delay 1h', 'HTTP Request', 'Generate Report'];
+export const logic = ['Condition', 'Filter Data', 'Split Path', 'Merge'];

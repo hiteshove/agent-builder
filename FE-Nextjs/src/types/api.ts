@@ -112,8 +112,12 @@ export type CacheConfig = {
 export type KnowledgeBaseFile = {
   id: string;
   filename: string;
+  name: string; // Unified name
   fileSize: number;
+  size?: number; // Compat
   mimeType: string;
+  type: string; // 'folder' | 'pdf' | etc.
+  parentId: string | null;
   uploadedAt: string;
   uploadedBy: string;
 };
@@ -142,12 +146,52 @@ export type Agent = {
   name: string;
   description: string;
   role?: string;
-  type?: 'voice' | 'chat' | 'iframe' | 'api';
+  type?: 'voice' | 'chat' | 'iframe' | 'api' | 'dashboard';
   avatar?: string;
   status?: 'idle' | 'running' | 'paused' | 'draft';
   model?: string;
   tasksCompleted?: number;
   lastActive?: string;
+  lastActiveTimestamp?: number; // For sorting
   stepsCompleted?: number;
   workspaceId?: string;
+  websiteUrl?: string;
+  outputChannel?: 'email' | 'sms' | 'call' | 'chat';
+  dashboardData?: {
+    email?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+    };
+    sms?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+    };
+    call?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+      callDetails?: {
+        totalDuration: number;      // Total duration in seconds
+        avgDuration: number;        // Average duration in seconds
+        longestCall: number;        // Longest call duration in seconds
+        shortestCall: number;       // Shortest call duration in seconds
+        inboundCalls: number;       // Number of inbound calls
+        outboundCalls: number;      // Number of outbound calls
+      };
+    };
+    chat?: {
+      stats: { sent: number; pending: number; failed: number };
+      daily: { name: string; sent: number; pending: number; failed: number }[];
+      status: { name: string; value: number; color: string }[];
+    };
+  };
+  pricing?: {
+    totalCost: number;        // Total cost in dollars
+    costPerUnit: number;      // Cost per call/email/sms
+    monthlySpend: number;     // Current month spending
+    budget?: number;          // Optional budget limit
+    currency?: string;        // Currency code (default: USD)
+  };
 };

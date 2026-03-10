@@ -1,12 +1,10 @@
-import React, { useState, useRef } from 'react';
-import { 
-  User, 
-  Palette, 
-  Cpu, 
-  ShieldCheck, 
-  CreditCard, 
-  Globe, 
-  Bell,
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  User,
+  Palette,
+  Cpu,
+  ShieldCheck,
+  CreditCard,
   ChevronRight,
   LogOut,
   Sparkles,
@@ -16,33 +14,48 @@ import {
   Sun,
   Monitor,
   Check,
-  ChevronLeft
+  ChevronLeft,
+  Plug
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'next/navigation';
 import { RootState } from '@/store';
 import { setTheme, toggleCompactMode } from '@/store/slices/themeSlice';
-import type { ThemeMode } from '@/config/themes';
+import { setDefaultModel, setTemperature } from '@/store/slices/aiSlice';
 import { themeMetadata } from '@/config/themes';
+import ConnectionsSettings from './ConnectionsSettings';
 
 interface SettingsProps {
-  user: any;
+  user: {
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    email?: string | null;
+  };
   onSignOut: () => void;
   onBack?: () => void;
   onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
 }
 
-type SettingsSection = 'profile' | 'appearance' | 'ai' | 'security' | 'billing';
+type SettingsSection = 'profile' | 'appearance' | 'ai' | 'security' | 'billing' | 'connectors';
 
 export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onUpdateProfile }) => {
   const dispatch = useDispatch();
+  const searchParams = useSearchParams();
   const { mode: currentTheme, isCompact } = useSelector((state: RootState) => state.theme);
-  
+  const { defaultModel, temperature } = useSelector((state: RootState) => state.ai);
+
   const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
-  const [isThemeDark, setIsThemeDark] = useState(false);
-  
+
+  // Set active section from query params if available
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['profile', 'appearance', 'ai', 'security', 'billing', 'connectors'].includes(tab)) {
+      setActiveSection(tab as SettingsSection);
+    }
+  }, [searchParams]);
+
   // Profile state - initialized from Redux profile (which was initialized from session + localStorage)
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl || null);
@@ -76,7 +89,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     }
   };
 
-  const hasChanges = 
+  const hasChanges =
     displayName !== (user?.displayName || '') ||
     avatarUrl !== (user?.avatarUrl || null);
 
@@ -84,6 +97,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'ai', label: 'AI configuration', icon: Cpu },
+    { id: 'connectors', label: 'Connectors', icon: Plug },
     { id: 'security', label: 'Security', icon: ShieldCheck },
     { id: 'billing', label: 'Billing', icon: CreditCard },
   ];
@@ -102,10 +116,10 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
               <div className="relative group">
                 <div className="w-20 h-20 rounded-[24px] overflow-hidden bg-[var(--bg-tertiary)] border-2 border-[var(--bg-card)] shadow-sm transition-transform group-hover:scale-105">
                   {avatarUrl ? (
-                    <img 
-                      src={avatarUrl} 
-                      alt="Profile" 
-                      className="w-full h-full object-cover" 
+                    <img
+                      src={avatarUrl}
+                      alt="Profile"
+                      className="w-full h-full object-cover"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center bg-[var(--bg-tertiary)]">
@@ -113,7 +127,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                     </div>
                   )}
                 </div>
-                <button 
+                <button
                   onClick={() => fileInputRef.current?.click()}
                   className="absolute -bottom-2 -right-2 w-8 h-8 rounded-full bg-[var(--bg-card)] border border-[var(--border-primary)] shadow-sm flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-all"
                 >
@@ -124,24 +138,24 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                 <h4 className="text-sm font-semibold text-[var(--text-primary)] mb-1">Avatar image</h4>
                 <p className="text-xs text-[var(--text-muted)] mb-3">Upload a square image for your profile avatar.</p>
                 <div className="flex gap-2">
-                  <input 
+                  <input
                     ref={fileInputRef}
-                    type="file" 
+                    type="file"
                     accept="image/*"
                     onChange={handleAvatarUpload}
                     className="hidden"
                   />
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
+                  <Button
+                    variant="outline"
+                    size="sm"
                     className="rounded-xl px-4 text-xs"
                     onClick={() => fileInputRef.current?.click()}
                   >
                     Upload
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     className="rounded-xl px-4 text-xs text-zinc-500"
                     onClick={handleRemoveAvatar}
                     disabled={!avatarUrl}
@@ -155,8 +169,8 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-[var(--text-primary)]">Display name</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] transition-all text-sm"
@@ -165,9 +179,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-[var(--text-primary)]">Email address</label>
-                <input 
-                  type="email" 
-                  value={user?.email || ""} 
+                <input
+                  type="email"
+                  value={user?.email || ""}
                   disabled
                   className="w-full px-4 py-2.5 rounded-xl border border-[var(--border-secondary)] bg-[var(--bg-tertiary)] text-[var(--text-muted)] text-sm cursor-not-allowed"
                 />
@@ -175,7 +189,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
             </div>
 
             <div className="pt-4 border-t border-[var(--border-secondary)]">
-              <Button 
+              <Button
                 className="rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)] px-8 py-5 text-sm disabled:opacity-50"
                 onClick={handleSaveChanges}
                 disabled={!hasChanges || isSaving}
@@ -209,9 +223,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                       key={theme.id}
                       onClick={() => dispatch(setTheme(theme.id))}
                       className={cn(
-                        "flex flex-col items-start gap-4 p-4 rounded-[24px] border transition-all text-left group",
+                        "flex flex-col items-start gap-4 p-4 rounded-[24px] border transition-all text-left group relative",
                         isActive
-                          ? "border-[var(--accent-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--border-focus)] shadow-sm" 
+                          ? "border-[var(--accent-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--border-focus)] shadow-sm"
                           : "border-[var(--border-primary)] hover:border-[var(--border-secondary)] bg-[var(--bg-tertiary)]/50"
                       )}
                     >
@@ -248,7 +262,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                     <p className="text-xs text-[var(--text-muted)]">Show more information with less padding.</p>
                   </div>
                 </div>
-                <button 
+                <button
                   onClick={() => dispatch(toggleCompactMode())}
                   className={cn(
                     "w-12 h-6 rounded-full relative transition-colors",
@@ -278,15 +292,16 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                 <label className="text-sm font-semibold text-[var(--text-primary)]">Default global model</label>
                 <div className="grid grid-cols-1 gap-3">
                   {[
-                    { id: 'gpt4', name: 'GPT-4o', provider: 'OpenAI', desc: 'Most capable model for complex reasoning.' },
-                    { id: 'claude35', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', desc: 'Superior speed and creative writing.' },
-                    { id: 'llama3', name: 'Llama 3.1 405B', provider: 'Meta', desc: 'Powerful open-source intelligence.' },
+                    { id: 'GPT-4o', name: 'GPT-4o', provider: 'OpenAI', desc: 'Most capable model for complex reasoning.' },
+                    { id: 'Claude 3.5 Sonnet', name: 'Claude 3.5 Sonnet', provider: 'Anthropic', desc: 'Superior speed and creative writing.' },
+                    { id: 'Llama 3.1 405B', name: 'Llama 3.1 405B', provider: 'Meta', desc: 'Powerful open-source intelligence.' },
                   ].map((model) => (
                     <button
                       key={model.id}
+                      onClick={() => dispatch(setDefaultModel(model.id))}
                       className={cn(
                         "flex items-center gap-4 p-4 rounded-[24px] border transition-all text-left",
-                        model.id === 'gpt4' ? "border-[var(--accent-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--border-focus)] shadow-sm" : "border-[var(--border-primary)] hover:border-[var(--border-secondary)] bg-[var(--bg-tertiary)]/50"
+                        model.id === defaultModel ? "border-[var(--accent-primary)] bg-[var(--bg-card)] ring-2 ring-[var(--border-focus)] shadow-sm" : "border-[var(--border-primary)] hover:border-[var(--border-secondary)] bg-[var(--bg-tertiary)]/50"
                       )}
                     >
                       <div className="w-10 h-10 rounded-xl bg-[var(--bg-tertiary)] flex items-center justify-center shrink-0">
@@ -299,7 +314,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                         </div>
                         <p className="text-xs text-[var(--text-muted)]">{model.desc}</p>
                       </div>
-                      {model.id === 'gpt4' && <Check className="w-5 h-5 text-[var(--accent-primary)]" />}
+                      {model.id === defaultModel && <Check className="w-5 h-5 text-[var(--accent-primary)]" />}
                     </button>
                   ))}
                 </div>
@@ -308,11 +323,21 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
               <div className="space-y-4 pt-4">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-semibold text-[var(--text-primary)]">Intelligence temperature</label>
-                  <span className="text-sm font-medium text-[var(--text-muted)]">0.7</span>
+                  <span className="text-sm font-medium text-[var(--text-muted)]">{temperature}</span>
                 </div>
-                <div className="relative h-2 w-full bg-[var(--bg-tertiary)] rounded-full">
-                  <div className="absolute left-0 top-0 h-full w-[70%] bg-[var(--accent-primary)] rounded-full" />
-                  <div className="absolute left-[70%] top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-[var(--bg-card)] border-2 border-[var(--accent-primary)] shadow-md cursor-pointer" />
+                <div className="relative h-6 flex items-center">
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.1"
+                    value={temperature}
+                    onChange={(e) => dispatch(setTemperature(parseFloat(e.target.value)))}
+                    style={{
+                      background: `linear-gradient(to right, var(--accent-primary) 0%, var(--accent-primary) ${temperature * 100}%, var(--bg-tertiary) ${temperature * 100}%, var(--bg-tertiary) 100%)`
+                    }}
+                    className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[var(--accent-primary)]"
+                  />
                 </div>
                 <div className="flex justify-between text-[10px] text-[var(--text-muted)] font-bold uppercase tracking-widest">
                   <span>Focused</span>
@@ -390,7 +415,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                   <span className="text-sm text-[var(--text-inverse)]/60">Next billing: Feb 5, 2026</span>
                 </div>
               </div>
-              
+
               {/* Aurora background accent */}
               <div className="absolute inset-0 opacity-20 pointer-events-none">
                 <div className="absolute top-0 right-0 w-[80%] h-full bg-[conic-gradient(from_0deg,cyan,blue,violet,rose,cyan)] blur-[80px]" />
@@ -415,6 +440,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
           </div>
         );
 
+      case 'connectors':
+        return <ConnectionsSettings />;
+
       default:
         return null;
     }
@@ -431,7 +459,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
       <div className="h-16 border-b border-[var(--border-primary)] flex items-center justify-between px-8 bg-[var(--bg-secondary)]/50 backdrop-blur-md z-10 shrink-0">
         <div className="flex items-center gap-4">
           {onBack && (
-            <button 
+            <button
               onClick={onBack}
               className="w-8 h-8 rounded-full hover:bg-[var(--bg-tertiary)] flex items-center justify-center transition-colors group"
             >
@@ -441,9 +469,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
           <h1 className="text-lg font-semibold text-[var(--text-primary)]">Settings</h1>
         </div>
         <div className="flex items-center gap-3">
-          <Button 
+          <Button
             onClick={onSignOut}
-            variant="ghost" 
+            variant="ghost"
             className="rounded-xl text-red-500 hover:text-red-600 hover:bg-red-50 gap-2 text-xs font-semibold px-4"
           >
             <LogOut className="w-4 h-4" />
@@ -462,8 +490,8 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                 onClick={() => setActiveSection(section.id as SettingsSection)}
                 className={cn(
                   "w-full flex items-center justify-between px-4 py-3 rounded-[18px] transition-all group",
-                  activeSection === section.id 
-                    ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-xl shadow-[var(--shadow-color)]" 
+                  activeSection === section.id
+                    ? "bg-[var(--accent-primary)] text-[var(--text-inverse)] shadow-xl shadow-[var(--shadow-color)]"
                     : "text-[var(--text-muted)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]"
                 )}
               >

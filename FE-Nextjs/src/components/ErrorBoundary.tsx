@@ -1,7 +1,7 @@
 'use client';
 
 import React, { Component, ReactNode } from 'react';
-import { setAuthToken } from '@/lib/api-client';
+import { api } from '@/lib/api-client';
 
 interface Props {
   children: ReactNode;
@@ -69,17 +69,16 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   handleGoHome = () => {
-    window.location.href = '/workspace';
+    window.location.href = '/chat';
   };
 
   handleLogout = async () => {
     try {
-      // Clear the auth token
-      setAuthToken(null);
-      window.location.href = '/auth';
+      api.logout();
+      window.location.href = '/login';
     } catch (error) {
       console.error('Logout failed:', error);
-      window.location.href = '/auth';
+      window.location.href = '/login';
     }
   };
 

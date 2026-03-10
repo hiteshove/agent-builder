@@ -15,11 +15,8 @@ interface WorkspaceState {
 }
 
 const initialState: WorkspaceState = {
-    workspaces: [
-        { id: 'personal', name: 'Personal', icon: 'folder', color: '#10b981', agentCount: 13 },
-        { id: 'work', name: 'Work', icon: 'folder', color: '#8b5cf6', agentCount: 0 },
-    ],
-    currentWorkspace: { id: 'personal', name: 'Personal', icon: 'folder', color: '#10b981', agentCount: 0 },
+    workspaces: [],
+    currentWorkspace: null,
     loading: false,
 };
 

@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/Toast";
 import { AuthInitializer } from "@/components/auth/AuthInitializer";
 import { NextAuthProvider } from "@/components/NextAuthProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { Toaster } from "@/components/ui/sonner";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -15,10 +16,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "AI Builder",
+  title: "Agent Builder",
   description: "Build and manage AI agents with ease",
-  keywords: ["AI", "Agents", "Automation", "Workspace"],
-  authors: [{ name: "AI Builder Team" }],
+  keywords: ["AI", "Agents", "Automation", "Workspace","Agent Builder"],
+  authors: [{ name: "Agent Builder Team" }],
 };
 
 export const viewport: Viewport = {
@@ -37,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} antialiased`}>
+      <body className={`${inter.variable} antialiased`} suppressHydrationWarning>
         <ErrorBoundary>
           <ToastProvider>
             <NextAuthProvider>
@@ -51,6 +52,7 @@ export default function RootLayout({
             </NextAuthProvider>
           </ToastProvider>
         </ErrorBoundary>
+        <Toaster position="top-center" richColors closeButton />
       </body>
     </html>
   );

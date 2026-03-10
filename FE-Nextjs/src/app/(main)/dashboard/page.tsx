@@ -5,7 +5,7 @@ import { Dashboard } from '@/components/dashboard/Dashboard';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
 import { setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
-import { addAgent } from '@/store/slices/agentSlice';
+import { addAgent, updateAgent, removeAgent } from '@/store/slices/agentSlice';
 import { ManageWorkspacesDialog } from '@/components/workspace/ManageWorkspacesDialog';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -51,10 +51,36 @@ export default function DashboardPage() {
             tasksCompleted: 0,
             avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${agentData.name}`,
             role: agentData.role || 'General',
-            lastActive: 'Never'
+            lastActive: 'Never',
+            type: agentData.type || 'chat',
         };
         dispatch(addAgent(newAgent));
         toast.success("Agent created successfully!");
+    };
+
+    const handleStartStopAgent = (agent: Agent) => {
+        const newStatus = agent.status === 'running' ? 'idle' : 'running';
+        dispatch(updateAgent({
+            ...agent,
+            status: newStatus,
+            lastActive: 'Just now',
+            lastActiveTimestamp: Date.now()
+        }));
+        toast.success(newStatus === 'running' ? `${agent.name} started` : `${agent.name} stopped`);
+    };
+
+    const handleEditAgent = (agent: Agent, data: { name: string; description: string }) => {
+        dispatch(updateAgent({
+            ...agent,
+            name: data.name,
+            description: data.description
+        }));
+        toast.success("Agent updated successfully!");
+    };
+
+    const handleDeleteAgent = (agent: Agent) => {
+        dispatch(removeAgent(agent.id));
+        toast.success(`${agent.name} deleted`);
     };
 
     return (
@@ -73,6 +99,9 @@ export default function DashboardPage() {
                 agents={agents as any[]}
                 onSelectAgent={(agent) => router.push(`/agent/${agent.id}`)}
                 onCreateAgent={handleAgentCreated}
+                onStartStopAgent={handleStartStopAgent}
+                onEditAgent={handleEditAgent}
+                onDeleteAgent={handleDeleteAgent}
                 workspaces={workspaces}
                 currentWorkspace={currentWorkspace || workspaces[0]}
                 onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
@@ -81,3 +110,4 @@ export default function DashboardPage() {
         </>
     );
 }
+

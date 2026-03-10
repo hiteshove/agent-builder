@@ -4,22 +4,25 @@ import {
   ArrowRight,
   User,
   LayoutGrid,
-  Mic,
   FileText,
   Sparkles,
   Command,
   AudioLines,
   FileUp,
-  ImagePlus,
   Brain,
   Lightbulb,
   Ellipsis,
   ChevronRight,
-  Orbit
+  Package,
+  Truck,
+  Bell,
+  Shield,
+  Target,
+  Globe,
+  type LucideIcon,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import type { Agent } from '@/types/api';
 import { UnifiedInput } from './UnifiedInput';
 import { toast } from 'sonner';
@@ -34,18 +37,33 @@ interface MinimalistHomeProps {
   highlightedAgentId?: string | null;
 }
 
+interface ChipItem {
+  id: string;
+  title: string;
+  icon: LucideIcon;
+  bg: string;
+  color: string;
+  agent?: Agent;
+}
+
 export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   onSearch,
   onNewAgent,
   onSelectAgent,
   onMoreClick,
   userName = "Payal",
-  recentAgents = [],
-  highlightedAgentId = null
 }) => {
   const [query, setQuery] = useState('');
   const [isFabHovered, setIsFabHovered] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const getFirstName = (name?: string) => {
+    if (!name) return '';
+    const trimmed = name.trim();
+    if (!trimmed) return '';
+
+    const parts = trimmed.split(/[\s._-]+/).filter(Boolean);
+    return parts[0] ?? '';
+  };
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -54,12 +72,14 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
     return "Good evening";
   };
 
+  const firstName = getFirstName(userName) || userName.trim() || 'there';
+
   const templates = [
-    { title: 'Market Analyzer', icon: LayoutGrid, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
-    { title: 'Content Strategist', icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
-    { title: 'Code Reviewer Pro', icon: Plus, bg: 'bg-violet-500/10', color: 'text-violet-500' },
+    { title: 'Delivery Notification Agent', icon: Bell, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
+    { title: 'Delivery Handling Agent', icon: Truck, bg: 'bg-orange-500/10', color: 'text-orange-500' },
+    { title: 'Crawler', icon: Globe, bg: 'bg-violet-500/10', color: 'text-violet-500' },
     { title: 'Customer Support', icon: User, bg: 'bg-blue-500/10', color: 'text-blue-500' },
-    { title: 'Data Analyst', icon: LayoutGrid, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
+    { title: 'Outbound Cross-sell Agent', icon: Target, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
     { title: 'Content Writer', icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
     { title: 'Sales Agent', icon: Plus, bg: 'bg-violet-500/10', color: 'text-violet-500' },
     { title: 'Code Reviewer', icon: Command, bg: 'bg-zinc-500/10', color: 'text-zinc-500' },
@@ -70,45 +90,10 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
     { title: 'Legal Assistant', icon: FileUp, bg: 'bg-slate-500/10', color: 'text-slate-500' },
   ];
 
-  // Helper to map agent to template-like style
-  const getAgentStyle = (index: number, agentId?: string) => {
-    const isHighlighted = agentId === highlightedAgentId;
-
-    if (isHighlighted) {
-      return { icon: User, bg: 'bg-[#EBF3FF]', color: 'text-[#2563EB]' };
-    }
-
-    const styles = [
-      { icon: LayoutGrid, bg: 'bg-[#ECFDF5]', color: 'text-[#059669]' },
-      { icon: FileText, bg: 'bg-[#FFF7ED]', color: 'text-[#EA580C]' },
-      { icon: Plus, bg: 'bg-[#F5F3FF]', color: 'text-[#7C3AED]' },
-      { icon: Command, bg: 'bg-[#F4F4F5]', color: 'text-[#52525B]' },
-      { icon: Brain, bg: 'bg-[#EEF2FF]', color: 'text-[#4F46E5]' },
-      { icon: Sparkles, bg: 'bg-[#FFFBEB]', color: 'text-[#D97706]' },
-      { icon: Lightbulb, bg: 'bg-[#FFF1F2]', color: 'text-[#E11D48]' },
-      { icon: AudioLines, bg: 'bg-[#F0F9FF]', color: 'text-[#0284C7]' },
-      { icon: FileUp, bg: 'bg-[#F8FAFC]', color: 'text-[#475569]' },
-    ];
-    return styles[index % styles.length];
-  };
-
   // Combine recent agents with templates for a richer cloud
   const cloudItems = [
-    ...recentAgents.map((agent, i) => ({
-      title: agent.name,
-      id: agent.id,
-      agent: agent,
-      ...getAgentStyle(i, agent.id),
-    })),
     ...templates.map((t, i) => ({ ...t, id: `template-${i}` }))
   ].slice(0, 11); // 11 items + 1 "More" chip = 12 items
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (query.trim()) {
-      onSearch(query);
-    }
-  };
 
   return (
     <div className="flex-1 flex flex-col bg-[var(--bg-primary)] items-center justify-center p-8 relative overflow-hidden">
@@ -146,8 +131,8 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
       >
         {/* Greeting */}
         <div className="text-center mb-12 max-w-4xl w-full">
-          <h1 className="text-5xl font-bold tracking-tight text-[var(--text-primary)] mb-4">
-            {getGreeting()}, {userName}.
+          <h1 className="text-5xl font-bold tracking-tight text-[var(--text-primary)] mb-4 capitalize">
+            {getGreeting()}, {firstName}.
           </h1>
           <p className="text-[var(--text-muted)] text-xl font-medium">
             How can I help you today?
@@ -166,7 +151,7 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
                 toast.error("Please enter a prompt");
               }
             }}
-            placeholder="Search or ask anything..."
+            placeholder="What should we build today?"
             leftIconType="plus"
             rightButtonType="wave"
             autoFocus
@@ -226,14 +211,41 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   );
 };
 
+// Predefined message for delivery handling agent template
+const DELIVERY_HANDLING_PREDEFINED_MESSAGE = "I'm looking to create a delivery handling agent that can connect to my CRM and find out all the products that have been recently ordered by my customers and then check the estimated delivery date. If there is any delay for the delivery date, they need to be notified via email, which is also provided by my customers in their user profile section. This agent should work proactively.";
+
+// Predefined message for outbound cross-sell agent template
+const OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE = "I want to create an outbound cross-selling agent based on my customer's purchase history for the last six months and then tries to create an cross-sell more products to them based on what they have purchased before. This agent should be able to call them proactively on their phone (their contact number will be available in their user profile) and ask them if they are interested in buying another product, because that product is similar to what they have purchased back in the days. Please stick to a recommendation engine that we already have on the website to figure out the right cross-selling product matching their purchase history.";
+
+// Predefined message for crawler agent template
+const CRAWLER_PREDEFINED_MESSAGE = "Hey there, I am trying to create a website crawler that can turn all the information on a given URL into structured information that can then be used to power FAQ on a website. These websites can be multi-pages, different sections, etc. This agent should be smart enough to go through entire pages and collect all the information available and then turn them into usable knowledge.";
+
 // Helper components to keep the code clean
-const Chip = ({ item, onSelectAgent, onSearch }: { item: any, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => (
+const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent?: (agent: Agent) => void, onSearch: (q: string) => void }) => {
+  const handleClick = () => {
+    if (item.agent) {
+      onSelectAgent?.(item.agent);
+    } else if (item.title === 'Delivery Handling Agent') {
+      // Send predefined message for Delivery Handling Agent
+      onSearch(DELIVERY_HANDLING_PREDEFINED_MESSAGE);
+    } else if (item.title === 'Outbound Cross-sell Agent') {
+      // Send predefined message for Outbound Cross-sell Agent
+      onSearch(OUTBOUND_CROSS_SELL_PREDEFINED_MESSAGE);
+    } else if (item.title === 'Crawler') {
+      // Send predefined message for Crawler Agent
+      onSearch(CRAWLER_PREDEFINED_MESSAGE);
+    } else {
+      onSearch(`Hey, I want to build the "${item.title}" AI agent`);
+    }
+  };
+
+  return (
   <motion.button
     initial={{ opacity: 0, scale: 0.9 }}
     animate={{ opacity: 1, scale: 1 }}
     whileHover={{ y: -3, scale: 1.02 }}
     whileTap={{ scale: 0.98 }}
-    onClick={() => item.agent ? onSelectAgent?.(item.agent) : onSearch(item.title)}
+    onClick={handleClick}
     className="flex items-center gap-3 p-1.5 pr-6 rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-secondary)] transition-all duration-300 group shadow-sm"
   >
     <div className={cn("w-9 h-9 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.bg)}>
@@ -244,7 +256,8 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: any, onSelectAgent?: (a
     </span>
     <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors shrink-0" />
   </motion.button>
-);
+  );
+};
 
 const MoreChip = ({ onClick }: { onClick?: () => void }) => (
   <motion.button

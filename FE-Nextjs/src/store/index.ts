@@ -4,6 +4,9 @@ import workspaceReducer from './slices/workspaceSlice';
 import agentReducer from './slices/agentSlice';
 import userProfileReducer from './slices/userProfileSlice';
 import themeReducer from './slices/themeSlice';
+import connectorReducer from './slices/connectorSlice';
+import aiReducer from './slices/aiSlice';
+import workflowReducer from './slices/workflowSlice';
 
 export const store = configureStore({
   reducer: {
@@ -12,6 +15,9 @@ export const store = configureStore({
     agent: agentReducer,
     userProfile: userProfileReducer,
     theme: themeReducer,
+    connector: connectorReducer,
+    ai: aiReducer,
+    workflow: workflowReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

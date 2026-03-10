@@ -4,7 +4,7 @@
  */
 
 import { get, post, patch, del } from "./api-request";
-import { setAuthToken } from "./cookie-utils";
+import { getAuthToken, setAuthToken } from "./cookie-utils";
 import {
   clearCache as clearApiCache,
   clearPendingRequests as clearPendingApiRequests,
@@ -55,14 +55,9 @@ export const api = {
   register: async (
     userData: RegisterRequest
   ): Promise<ApiResponse<AuthResponse>> => {
-    const nameParts = userData.name.split(' ');
-    const firstName = nameParts[0];
-    const lastName = nameParts.slice(1).join(' ') || firstName; // Fallback if no last name
-
-    const response = await post<AuthResponse>("/auth/signup", {
+    const response = await post<AuthResponse>("/auth/register", {
       ...userData,
-      firstName,
-      lastName,
+      provider: "LOCAL"
     });
 
     if (response.data?.access_token) {
@@ -158,8 +153,11 @@ export const api = {
    * Fetch all knowledge base files for a workspace
    */
   getKnowledgeBaseFiles: async (
-    workspaceId: string
+    workspaceId?: string
   ): Promise<ApiResponse<KnowledgeBaseFile[]>> => {
+    if (!workspaceId) {
+      return Promise.reject(new Error("Workspace ID is required"));
+    }
     return get<KnowledgeBaseFile[]>(`/knowledge-base/files/${workspaceId}`, {
       skipCache: true,
     });
@@ -170,10 +168,14 @@ export const api = {
    */
   uploadKnowledgeBaseFiles: async (
     workspaceId: string,
-    files: File[]
+    files: File[],
+    parentId?: string
   ): Promise<ApiResponse<KnowledgeBaseUploadResponse>> => {
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file));
+    if (parentId) {
+      formData.append("parentId", parentId);
+    }
 
     return post<KnowledgeBaseUploadResponse>(
       `/knowledge-base/upload/${workspaceId}`,
@@ -185,6 +187,32 @@ export const api = {
         },
       }
     );
+  },
+
+  /**
+   * Create a new folder
+   */
+  createFolder: async (
+    workspaceId: string,
+    name: string,
+    parentId?: string
+  ): Promise<ApiResponse<KnowledgeBaseFile>> => {
+    return post<KnowledgeBaseFile>(`/knowledge-base/folder/${workspaceId}`, {
+      name,
+      parentId,
+    });
+  },
+
+  /**
+   * Rename or Move a knowledge base file/folder
+   */
+  renameKnowledgeBaseFile: async (
+    fileId: string,
+    newName: string
+  ): Promise<ApiResponse<KnowledgeBaseFile>> => {
+    return patch<KnowledgeBaseFile>(`/knowledge-base/item/${fileId}`, {
+      name: newName,
+    });
   },
 
   /**
@@ -236,6 +264,35 @@ export const api = {
    */
   deleteAgent: async (agentId: string): Promise<ApiResponse<void>> => {
     return del<void>(`/agents/${agentId}`);
+  },
+
+  /**
+   * Send email from agent
+   */
+  sendEmail: async (
+    email: string,
+    message: string,
+    agentName?: string,
+    subject?: string
+  ): Promise<ApiResponse<{ success: boolean }>> => {
+    return fetch("/api/send-email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${getAuthToken() || ""}`,
+      },
+      body: JSON.stringify({ email, message, agentName, subject }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) {
+          return Promise.reject(data);
+        }
+        return { data, status: res.status } as ApiResponse<{ success: boolean }>;
+      })
+      .catch((error) => {
+        return Promise.reject(error);
+      });
   },
 
   // ==========================================================================

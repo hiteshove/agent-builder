@@ -41,7 +41,7 @@ if (process.env.GITHUB_ID && process.env.GITHUB_SECRET) {
   );
 }
 
-// Always add credentials provider for demo/development
+// Always add credentials provider - validates against backend API
 providers.push(
   CredentialsProvider({
     name: "credentials",
@@ -50,17 +50,47 @@ providers.push(
       password: { label: "Password", type: "password" },
     },
     async authorize(credentials) {
-      // This is where you would validate credentials against your database
-      // For demo purposes, we'll accept any email/password combination
-      if (credentials?.email && credentials?.password) {
-        return {
-          id: "1",
-          name: credentials.email.split("@")[0],
-          email: credentials.email,
-          image: null,
-        };
+      if (!credentials?.email || !credentials?.password) {
+        return null;
       }
-      return null;
+
+      try {
+        // Call the actual backend API to validate credentials
+        const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+        const response = await fetch(`${apiBaseUrl}/auth/login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: credentials.email,
+            password: credentials.password,
+          }),
+        });
+
+        if (!response.ok) {
+          console.error("Login failed with status:", response.status);
+          return null;
+        }
+
+        const data = await response.json();
+
+        if (data.access_token) {
+          // Return user object with token for session
+          return {
+            id: data.user?.id || credentials.email,
+            name: data.user?.name || credentials.email.split("@")[0],
+            email: data.user?.email || credentials.email,
+            image: data.user?.avatar || null,
+            accessToken: data.access_token,
+          };
+        }
+
+        return null;
+      } catch (error) {
+        console.error("Login error:", error);
+        return null;
+      }
     },
   })
 );

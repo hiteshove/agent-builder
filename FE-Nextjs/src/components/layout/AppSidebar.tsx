@@ -4,29 +4,26 @@ import {
   Compass,
   Database,
   Plus,
-  History,
   Orbit,
   MoreVertical,
-  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
   UserPlus,
   Settings,
-  LayoutGrid,
   FolderOpen,
   Briefcase,
   Code,
   Users as UsersIcon,
   ChevronDown,
   Check,
-  BookOpen
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { api } from '@/lib/api-client';
 import { useRouter, usePathname } from 'next/navigation';
 import type { Workspace } from '@/components/workspace/WorkspaceSelector';
+import Image from 'next/image';
 
 interface AppSidebarProps {
   user: any;
@@ -59,8 +56,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   const handleLogout = async () => {
     try {
-      await api.logout();
-      router.push('/login');
+      api.logout();
+      router.replace('/login');
+      router.refresh();
     } catch (error) {
       console.error("Logout failed", error);
     }
@@ -69,8 +67,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const navItems = [
     { id: 'chat', path: '/chat', icon: Home, label: 'Home' },
     { id: 'dashboard', path: '/dashboard', icon: Compass, label: 'Dashboard' },
-    { id: 'layers', path: '/knowledge', icon: Database, label: 'Knowledge' },
-    { id: 'workflows', path: '/workflows', icon: Orbit, label: 'Workflows' },
+    { id: 'layers', path: '/knowledge', icon: Database, label: 'Knowledge Base' },
+    { id: 'workflows', path: '/workflows', label: 'Workflows', customIcon: <Image src="/workflow-gray.svg" alt="workflow" className='w-5 h-5' width={24} height={24} />, activeCustomIcon: <Image src="/workflow.svg" alt="workflow-active" className='w-5 h-5' width={24} height={24} /> },
   ];
 
   const getActiveTab = (path: string) => {
@@ -118,7 +116,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 className="flex items-center"
               >
                 <div className="w-10 h-10 flex items-center justify-center text-white bg-white/5 rounded-xl shrink-0 border border-white/5 shadow-inner transition-colors">
-                  <Orbit className="w-5 h-5" />
+                  <Image src="/logo.svg" alt="logo" className='w-5 h-5' width={24} height={24} />
                 </div>
                 {isExpanded && (
                   <motion.span
@@ -126,7 +124,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     animate={{ opacity: 1, x: 0 }}
                     className="text-white font-semibold text-lg ml-3 flex-1 whitespace-nowrap"
                   >
-                    Intelegencia
+                    Agent Builder
                   </motion.span>
                 )}
               </motion.div>
@@ -168,7 +166,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 />
               )}
               <div className="flex items-center justify-center w-5 h-5 shrink-0">
-                <item.icon className="w-5 h-5" />
+                {!item.icon ? (isActive ? item.activeCustomIcon : item.customIcon) : <item.icon className="w-5 h-5" />}
               </div>
               <AnimatePresence initial={false}>
                 {isExpanded && (
@@ -324,7 +322,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             )}
           >
             {(() => {
-              const WorkspaceIcon = iconMap[currentWorkspace.icon];
+              const WorkspaceIcon = iconMap[currentWorkspace?.icon ?? 'folder'];
               return (
                 <>
                   <div
@@ -332,11 +330,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       "rounded-full flex items-center justify-center shrink-0",
                       isExpanded ? "w-10 h-10" : "w-6 h-6"
                     )}
-                    style={{ backgroundColor: `${currentWorkspace.color}30` }}
+                    style={{ backgroundColor: `${currentWorkspace?.color}30` }}
                   >
                     <WorkspaceIcon
                       className={isExpanded ? "w-5 h-5" : "w-3.5 h-3.5"}
-                      style={{ color: currentWorkspace.color }}
+                      style={{ color: currentWorkspace?.color }}
                     />
                   </div>
                   {isExpanded && (
@@ -346,10 +344,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       className="ml-3 overflow-hidden flex-1"
                     >
                       <p className="text-xs font-semibold text-white truncate leading-none mb-1">
-                        {currentWorkspace.name}
+                        {currentWorkspace?.name}
                       </p>
                       <p className="text-[10px] text-zinc-500 font-medium leading-none">
-                        {currentWorkspace.agentCount} {currentWorkspace.agentCount === 1 ? 'agent' : 'agents'}
+                        {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
                       </p>
                     </motion.div>
                   )}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,22 +11,26 @@ import {
   Sparkles,
   Database,
   Loader2,
+  FolderOpen,
+  X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import type { Agent } from '@/types/api';
+import type { Agent, KnowledgeBaseFile } from '@/types/api';
 import { toast } from 'sonner';
+import { MockApi } from '@/app/api/mock';
+import { FileIcon } from '@/components/knowledge/FileIcon';
 
 // Import extracted components and constants
 import { PremiumFieldInput, PremiumDropdown, PremiumMultiSelect } from './FormInputs';
 import { DataSourceSelector } from './DataSourceSelector';
+import { KnowledgeBasePickerModal } from './KnowledgeBasePickerModal';
 import {
   toneOfVoiceOptions,
   syncFrequencyOptions,
   decisionTreeOptions,
   outputFormatOptions,
-  localKnowledgeBaseFiles,
   workflowSteps,
 } from './constants';
 
@@ -59,6 +63,20 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
     'Webhook config': ''
   });
 
+  // Knowledge Base picker state
+  const [selectedKBFiles, setSelectedKBFiles] = useState<KnowledgeBaseFile[]>([]);
+  const [isKBPickerOpen, setIsKBPickerOpen] = useState(false);
+  const [kbFiles, setKBFiles] = useState<KnowledgeBaseFile[]>([]);
+
+  // Load KB files
+  useEffect(() => {
+    const loadKBFiles = async () => {
+      const files = await MockApi.getKnowledgeBaseFiles('default-workspace');
+      setKBFiles(files);
+    };
+    loadKBFiles();
+  }, []);
+
   const handleConnectSource = (sourceId: string) => {
     toast.info(`Connecting to data source...`);
     setTimeout(() => toast.success(`Connected successfully!`), 1500);
@@ -80,7 +98,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
     if (stepId === 2) {
       if (!formData['Data source']) return false;
       if (formData['Data source'] === 'local') {
-        return formData['Local files']?.trim().length > 0;
+        return selectedKBFiles.length > 0;
       }
       return formData['Sync frequency']?.trim().length > 0;
     }
@@ -103,11 +121,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
     try {
       await new Promise(resolve => setTimeout(resolve, 1500));
       toast.success('Agent created successfully!');
+      const reverse = Object.fromEntries(
+        Object.entries(outputFormatOptions).map(([k, v]) => [v, k])
+      );
       onComplete({
         id: draftData?.id,
         name: formData['Agent name'],
         description: formData['Role description'],
         status: 'idle',
+        type: reverse[formData['Output format']] as keyof typeof outputFormatOptions,
         stepsCompleted: 4
       });
     } catch {
@@ -179,15 +201,49 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                   className="space-y-4"
                 >
                   {formData['Data source'] === 'local' ? (
-                    <FieldWrapper label="Select knowledge base files">
-                      <PremiumMultiSelect
-                        field="Local files"
-                        value={formData['Local files'] || ''}
-                        onChange={(v) => handleInputChange('Local files', v)}
-                        options={localKnowledgeBaseFiles.map(f => f.name)}
-                        placeholder="Select files from your knowledge base"
-                      />
-                    </FieldWrapper>
+                    <>
+                      <FieldWrapper label="Select files from Knowledge Base">
+                        <button
+                          type="button"
+                          onClick={() => setIsKBPickerOpen(true)}
+                          className="w-full h-[48px] px-6 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-xl flex items-center justify-between hover:bg-[var(--bg-card)] hover:border-[var(--border-secondary)] transition-all"
+                        >
+                          <div className="flex items-center gap-3">
+                            <FolderOpen className="w-5 h-5 text-[var(--text-muted)]" />
+                            <span className="text-[var(--text-muted)] text-sm">
+                              {selectedKBFiles.length > 0
+                                ? `${selectedKBFiles.length} file${selectedKBFiles.length > 1 ? 's' : ''} selected`
+                                : 'Browse Knowledge Base files...'}
+                            </span>
+                          </div>
+                          <span className="text-[var(--accent-primary)] text-sm font-medium">Browse</span>
+                        </button>
+                      </FieldWrapper>
+
+                      {/* Selected files chips */}
+                      {selectedKBFiles.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {selectedKBFiles.map(file => (
+                            <div
+                              key={file.id}
+                              className="flex items-center gap-2 px-3 py-1.5 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] rounded-full text-sm"
+                            >
+                              <FileIcon type={file.type === 'folder' ? 'folder' : file.type} size="sm" />
+                              <span className="text-[var(--text-primary)] truncate max-w-[120px]">
+                                {file.name || 'Untitled'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedKBFiles(prev => prev.filter(f => f.id !== file.id))}
+                                className="p-0.5 hover:bg-[var(--bg-card)] rounded-full transition-colors"
+                              >
+                                <X className="w-3 h-3 text-[var(--text-muted)]" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <>
                       <FieldWrapper label="Source URL / Path">
@@ -254,7 +310,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                 field="Output format"
                 value={formData['Output format']}
                 onChange={(v) => handleInputChange('Output format', v)}
-                options={outputFormatOptions}
+                options={Object.values(outputFormatOptions)}
                 placeholder="Select output type"
               />
             </FieldWrapper>
@@ -340,7 +396,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                         <Plus className="w-2.5 h-2.5 text-[var(--text-muted)]" />
                       </div>
                     </div>
-                  )}  
+                  )}
                 </div>
               );
             })}
@@ -377,6 +433,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
           />
         )}
       </AnimatePresence>
+
+      {/* Knowledge Base Picker Modal */}
+      <KnowledgeBasePickerModal
+        isOpen={isKBPickerOpen}
+        onClose={() => setIsKBPickerOpen(false)}
+        onSelect={(files) => setSelectedKBFiles(files)}
+        files={kbFiles}
+        initialSelected={selectedKBFiles}
+      />
     </div>
   );
 };
