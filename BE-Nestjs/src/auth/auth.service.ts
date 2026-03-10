@@ -75,7 +75,6 @@ export class AuthService {
         defaultWorkspace: {
           id: defaultWorkspace.id,
           name: defaultWorkspace.name,
-          description: defaultWorkspace.description,
         },
       };
     } catch (error) {

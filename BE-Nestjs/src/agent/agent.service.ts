@@ -196,7 +196,6 @@ export class AgentService {
           select: {
             id: true,
             name: true,
-            description: true,
           },
         },
         executions: {
