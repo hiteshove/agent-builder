@@ -111,47 +111,76 @@ To connect pgAdmin to your local PostgreSQL, use the following details:
 
 ### Step 4: Configure Environment Variables
 
-Create a `.env` file in the `nest-app` directory:
+Create a `.env` file in the `BE-Nestjs` directory (or copy from the example at the repo root).
 
-```bash
-# Create .env file (Linux/Mac)
-touch .env
-
-# Or create it manually in your editor
-```
-
-Add the following environment variables to your `.env` file:
+#### Core backend configuration
 
 ```env
-# Database Configuration
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/agent_builder?schema=public"
-
-# Server Configuration
-PORT=3000
 NODE_ENV=development
-FRONTEND_URL="http://localhost:3000"
+PORT=8000
+
+# Database Configuration
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/agent_builder?schema=public
 
 # JWT Configuration
-JWT_SECRET="your-super-secret-jwt-key-change-this-in-production-min-32-chars"
-
-# Azure AD Configuration (Optional - for OAuth)
-# Leave these empty if you don't need OAuth
-AZURE_AD_TENANT_ID=""
-AZURE_AD_CLIENT_ID=""
-AZURE_AD_CLIENT_SECRET=""
-AZURE_AD_REDIRECT_URI="http://localhost:3000/api/auth/azure-ad/custom-callback"
+JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
 
 # File Upload Configuration
-UPLOAD_PATH="./uploads"
-MAX_FILE_SIZE=10485760
-ALLOWED_FILE_TYPES="pdf,doc,docx,txt,jpg,jpeg,png,gif,mp4,mp3,wav"
+UPLOAD_PATH=./uploads
+MAX_FILE_UPLOAD=10485760
+MAX_FILE_COUNT=5
+ALLOWED_FILE_TYPES=pdf,doc,docx,txt,jpg,jpeg,png,gif,mp4,mp3,wav
+
+# Frontend URL (for CORS)
+FRONTEND_URL=http://localhost:3000
 ```
 
+#### Azure AD OAuth (optional)
+
+```env
+AZURE_AD_TENANT_ID=
+AZURE_AD_CLIENT_ID=
+AZURE_AD_CLIENT_SECRET=
+AZURE_AD_REDIRECT_URI=http://localhost:3000/api/auth/azure-ad/custom-callback
+```
+
+Leave these empty if you don’t need Azure AD login.
+
+#### Super Admin seeder
+
+On app startup, the backend can auto-create or upgrade a Super Admin user:
+
+```env
+SUPER_ADMIN_EMAIL=superadmin@example.com
+SUPER_ADMIN_PASSWORD=StrongPass123!
+SUPER_ADMIN_NAME=Super Admin
+```
+
+If `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` are set, a user with that email will be created (or updated) with `globalRole=SUPER_ADMIN`.
+
+#### Mail / SMTP configuration (for invite emails)
+
+These are used by the company invite flow to send owner/member invitation emails and temporary passwords:
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your@gmail.com
+MAIL_PASSWORD=your-app-password
+MAIL_ENCRYPTION=tls        # "ssl" => secure SMTP, anything else => STARTTLS/plain
+MAIL_FROM_ADDRESS=your@gmail.com
+MAIL_FROM_NAME=Agent Builder
+MAIL_MISSING_INFO=log-only # or "silent" to suppress logs when misconfigured
+```
+
+If any of `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, or `MAIL_FROM_ADDRESS` are missing, email sending is disabled but the API still works.
+
 **Important Notes:**
-- Replace `postgres:postgres` in `DATABASE_URL` with your actual PostgreSQL username and password
-- Generate a strong random string for `JWT_SECRET` (minimum 32 characters)
-- Update `FRONTEND_URL` if your frontend runs on a different port
-- The `UPLOAD_PATH` directory will be created automatically if it doesn't exist
+- Replace `postgres:postgres` in `DATABASE_URL` with your actual PostgreSQL username and password.
+- Generate a strong random string for `JWT_SECRET` (minimum 32 characters).
+- Update `FRONTEND_URL` to match your frontend.
+- Use an **app password** (not your main password) for `MAIL_PASSWORD` when using Gmail.
 
 ### Step 5: Set Up Database Schema
 
