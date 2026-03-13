@@ -1,4 +1,4 @@
-import { IsString, IsOptional, MinLength, MaxLength } from 'class-validator';
+import { IsString, IsOptional, MinLength, MaxLength, IsUUID } from 'class-validator';
 
 export class CreateWorkspaceDto {
   @IsString()
@@ -10,4 +10,8 @@ export class CreateWorkspaceDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+
+  @IsString()
+  @IsUUID()
+  companyId: string;
 }

@@ -10,10 +10,28 @@ export class WorkspaceService {
   constructor(private prisma: PrismaService) {}
 
   async create(createWorkspaceDto: CreateWorkspaceDto, userId: string) {
-    // Create workspace and add creator as owner
-    const workspace = await this.prisma.workspace.create({
+    const { companyId, ...rest } = createWorkspaceDto;
+
+    // Ensure user is an owner or admin of the company
+    const userCompany = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        companyId,
+        userId,
+        role: {
+          in: ['owner', 'admin'],
+        },
+      },
+    });
+
+    if (!userCompany) {
+      throw new ForbiddenException('You are not allowed to create workspaces for this company');
+    }
+
+    // Create workspace under the company and add creator as owner
+    const workspace = await (this.prisma as any).workspace.create({
       data: {
-        ...createWorkspaceDto,
+        ...rest,
+        companyId,
         users: {
           create: {
             userId,
@@ -197,6 +215,27 @@ export class WorkspaceService {
 
     if (!userToAdd) {
       throw new NotFoundException('User not found');
+    }
+
+    // Ensure the user belongs to the same company as the workspace
+    const workspace = await (this.prisma as any).workspace.findUnique({
+      where: { id: workspaceId },
+      select: { companyId: true },
+    });
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    const userCompany = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        userId: userToAdd.id,
+        companyId: workspace.companyId,
+      },
+    });
+
+    if (!userCompany) {
+      throw new BadRequestException('User is not a member of the company for this workspace');
     }
 
     // Check if user is already a member

@@ -8,6 +8,8 @@ import { UserModule } from './user/user.module';
 import { WorkspaceModule } from './workspace/workspace.module';
 import { KnowledgeBaseModule } from './knowledge-base/knowledge-base.module';
 import { AgentModule } from './agent/agent.module';
+import { CompanyModule } from './company/company.module';
+import { MailModule } from './mail/mail.module';
 
 @Module({
   imports: [
@@ -18,6 +20,8 @@ import { AgentModule } from './agent/agent.module';
     AuthModule, 
     UserModule, 
     WorkspaceModule, 
+    CompanyModule,
+    MailModule,
     KnowledgeBaseModule,
     AgentModule
   ],

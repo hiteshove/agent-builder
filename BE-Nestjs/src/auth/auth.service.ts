@@ -1,7 +1,6 @@
 import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from '../user/user.service';
-import { WorkspaceService } from '../workspace/workspace.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
@@ -10,7 +9,6 @@ export class AuthService {
   constructor(
     private userService: UserService,
     private jwtService: JwtService,
-    private workspaceService: WorkspaceService,
   ) {}
 
   async validateUser(email: string, password: string): Promise<any> {
@@ -37,7 +35,8 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payload = { email: user.email, sub: user.id };
+    const anyUser = user as any;
+    const payload = { email: user.email, sub: user.id, globalRole: anyUser.globalRole };
     
     return {
       access_token: this.jwtService.sign(payload),
@@ -45,6 +44,7 @@ export class AuthService {
         id: user.id,
         email: user.email,
         provider: user.provider,
+        globalRole: anyUser.globalRole,
       },
     };
   }
@@ -52,18 +52,10 @@ export class AuthService {
   async register(registerDto: RegisterDto) {
     try {
       const user = await this.userService.create(registerDto);
-      
-      // Create default workspace for the new user
-      const defaultWorkspace = await this.workspaceService.create(
-        {
-          name: `${user.name}'s Workspace`,
-          description: 'Your personal workspace',
-        },
-        user.id,
-      );
-      
-      const payload = { email: user.email, sub: user.id };
-      
+
+      const anyUser = user as any;
+      const payload = { email: user.email, sub: user.id, globalRole: anyUser.globalRole };
+
       return {
         access_token: this.jwtService.sign(payload),
         user: {
@@ -71,10 +63,7 @@ export class AuthService {
           email: user.email,
           name: user.name,
           provider: user.provider,
-        },
-        defaultWorkspace: {
-          id: defaultWorkspace.id,
-          name: defaultWorkspace.name,
+          globalRole: anyUser.globalRole,
         },
       };
     } catch (error) {
@@ -139,17 +128,6 @@ export class AuthService {
             user.providerId = user.providerId || profile.id;
           }
         }
-      }
-
-      // Create default workspace for new Azure AD users
-      if (user && !user.workspaces?.length) {
-        await this.workspaceService.create(
-          {
-            name: `${user.name}'s Workspace`,
-            description: 'Your personal workspace',
-          },
-          user.id,
-        );
       }
 
       return user;

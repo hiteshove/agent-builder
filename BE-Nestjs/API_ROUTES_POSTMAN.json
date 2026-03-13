@@ -6,12 +6,12 @@
 	},
 	"variable": [
 		{
-			"key": "baseUrl",
+			"key": "backend_local_url",
 			"value": "http://localhost:3000",
 			"type": "string"
 		},
 		{
-			"key": "token",
+			"key": "access_token",
 			"value": "",
 			"type": "string"
 		}
@@ -21,13 +21,17 @@
 			"name": "Authentication",
 			"item": [
 				{
-					"name": "Register",
+					"name": "Register (Super Admin only)",
 					"request": {
 						"method": "POST",
 						"header": [
 							{
 								"key": "Content-Type",
 								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -35,10 +39,11 @@
 							"raw": "{\n  \"email\": \"user@example.com\",\n  \"name\": \"John Doe\",\n  \"password\": \"StrongPass123!\",\n  \"provider\": \"LOCAL\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/auth/register",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/register",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "register"]
-						}
+						},
+						"description": "Create a new user account. Requires a logged-in Super Admin; direct public signup is not allowed."
 					}
 				},
 				{
@@ -56,8 +61,8 @@
 							"raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"StrongPass123!\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/auth/login",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/login",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "login"]
 						}
 					}
@@ -69,12 +74,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/auth/profile",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/profile",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "profile"]
 						}
 					}
@@ -86,12 +91,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/auth/me",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/me",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "me"]
 						}
 					}
@@ -102,8 +107,8 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "{{baseUrl}}/auth/oauth/azure-ad-url",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/oauth/azure-ad-url",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "oauth", "azure-ad-url"]
 						}
 					}
@@ -123,14 +128,14 @@
 							"raw": "{\n  \"code\": \"oauth_authorization_code_here\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/auth/oauth/verify",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/oauth/verify",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "oauth", "verify"]
 						}
 					}
 				},
 				{
-					"name": "Refresh Token",
+					"name": "Refresh access_token",
 					"request": {
 						"method": "POST",
 						"header": [
@@ -141,13 +146,220 @@
 						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n  \"refresh_token\": \"your_refresh_token_here\"\n}"
+							"raw": "{\n  \"refresh_access_token\": \"your_refresh_access_token_here\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/auth/oauth/refresh",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/auth/oauth/refresh",
+							"host": ["{{backend_local_url}}"],
 							"path": ["auth", "oauth", "refresh"]
 						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Companies",
+			"item": [
+				{
+					"name": "Create Company (Super Admin)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Acme Corp\",\n  \"ownerEmail\": \"owner@example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{backend_local_url}}/companies",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies"]
+						},
+						"description": "Create a new company and optionally assign an owner by email. Only Super Admins can call this."
+					}
+				},
+				{
+					"name": "Get All Companies (Super Admin)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{backend_local_url}}/companies",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies"]
+						}
+					}
+				},
+				{
+					"name": "Get Company by ID (Super Admin)",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{backend_local_url}}/companies/:id",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies", ":id"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "company-id-here"
+								}
+							]
+						}
+					}
+				},
+				{
+					"name": "Assign/Invite Company Owner (Super Admin)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"owner@example.com\"\n}"
+						},
+						"url": {
+							"raw": "{{backend_local_url}}/companies/:id/owners",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies", ":id", "owners"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "company-id-here"
+								}
+							]
+						},
+						"description": "Assign or invite a company owner by email. Only Super Admins can call this."
+					}
+				},
+				{
+					"name": "Invite Company Member (Owner/Admin)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"member@example.com\",\n  \"role\": \"member\"\n}"
+						},
+						"url": {
+							"raw": "{{backend_local_url}}/companies/:id/members",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies", ":id", "members"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "company-id-here"
+								}
+							]
+						},
+						"description": "Invite a user to join the company by email as admin or member. Caller must be company owner or admin."
+					}
+				},
+				{
+					"name": "List Company Members",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{backend_local_url}}/companies/:id/members",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies", ":id", "members"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "company-id-here"
+								}
+							]
+						},
+						"description": "List all members of a company. Caller must belong to this company."
+					}
+				},
+				{
+					"name": "Suspend Company (Super Admin)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{backend_local_url}}/companies/:id/suspend",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies", ":id", "suspend"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "company-id-here"
+								}
+							]
+						},
+						"description": "Mark a company as SUSPENDED. Only Super Admins can call this."
+					}
+				},
+				{
+					"name": "Activate Company (Super Admin)",
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"url": {
+							"raw": "{{backend_local_url}}/companies/:id/activate",
+							"host": ["{{backend_local_url}}"],
+							"path": ["companies", ":id", "activate"],
+							"variable": [
+								{
+									"key": "id",
+									"value": "company-id-here"
+								}
+							]
+						},
+						"description": "Mark a company as ACTIVE again. Only Super Admins can call this."
 					}
 				}
 			]
@@ -166,7 +378,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -174,8 +386,8 @@
 							"raw": "{\n  \"email\": \"newuser@example.com\",\n  \"name\": \"New User\",\n  \"password\": \"StrongPass123!\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/users",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/users",
+							"host": ["{{backend_local_url}}"],
 							"path": ["users"]
 						}
 					}
@@ -187,12 +399,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/users",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/users",
+							"host": ["{{backend_local_url}}"],
 							"path": ["users"]
 						}
 					}
@@ -204,12 +416,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/users/me",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/users/me",
+							"host": ["{{backend_local_url}}"],
 							"path": ["users", "me"]
 						}
 					}
@@ -221,12 +433,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/users/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/users/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["users", ":id"],
 							"variable": [
 								{
@@ -248,7 +460,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -256,8 +468,8 @@
 							"raw": "{\n  \"name\": \"Updated Name\",\n  \"email\": \"updated@example.com\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/users/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/users/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["users", ":id"],
 							"variable": [
 								{
@@ -275,12 +487,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/users/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/users/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["users", ":id"],
 							"variable": [
 								{
@@ -307,7 +519,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -315,8 +527,8 @@
 							"raw": "{\n  \"name\": \"My Workspace\",\n  \"description\": \"Workspace description\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/workspaces",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces"]
 						}
 					}
@@ -328,12 +540,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/workspaces",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces"]
 						}
 					}
@@ -345,12 +557,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id"],
 							"variable": [
 								{
@@ -372,7 +584,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -380,8 +592,8 @@
 							"raw": "{\n  \"name\": \"Updated Workspace Name\",\n  \"description\": \"Updated description\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id"],
 							"variable": [
 								{
@@ -399,12 +611,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id"],
 							"variable": [
 								{
@@ -426,7 +638,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -434,8 +646,8 @@
 							"raw": "{\n  \"userId\": \"user-id-to-add\",\n  \"role\": \"MEMBER\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id/members",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id/members",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id", "members"],
 							"variable": [
 								{
@@ -453,12 +665,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id/members",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id/members",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id", "members"],
 							"variable": [
 								{
@@ -480,7 +692,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -488,8 +700,8 @@
 							"raw": "{\n  \"role\": \"ADMIN\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id/members/:userId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id/members/:userId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id", "members", ":userId"],
 							"variable": [
 								{
@@ -511,12 +723,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/workspaces/:id/members/:userId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/workspaces/:id/members/:userId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["workspaces", ":id", "members", ":userId"],
 							"variable": [
 								{
@@ -547,7 +759,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -555,8 +767,8 @@
 							"raw": "{\n  \"name\": \"My Agent\",\n  \"description\": \"Agent description\",\n  \"workspaceId\": \"workspace-id-here\",\n  \"prompt\": \"You are a helpful assistant that answers questions about the knowledge base.\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/agents",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents"]
 						}
 					}
@@ -568,12 +780,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/agents?workspaceId=workspace-id&isActive=true",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents?workspaceId=workspace-id&isActive=true",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents"],
 							"query": [
 								{
@@ -597,12 +809,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/agents/workspace/:workspaceId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents/workspace/:workspaceId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents", "workspace", ":workspaceId"],
 							"variable": [
 								{
@@ -620,12 +832,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/agents/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents", ":id"],
 							"variable": [
 								{
@@ -647,7 +859,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -655,8 +867,8 @@
 							"raw": "{\n  \"name\": \"Updated Agent Name\",\n  \"description\": \"Updated description\",\n  \"prompt\": \"Updated prompt\",\n  \"isActive\": true\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/agents/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents", ":id"],
 							"variable": [
 								{
@@ -674,12 +886,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/agents/:id",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents/:id",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents", ":id"],
 							"variable": [
 								{
@@ -701,7 +913,7 @@
 							},
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -709,8 +921,8 @@
 							"raw": "{\n  \"input\": \"What is the main topic of the knowledge base?\"\n}"
 						},
 						"url": {
-							"raw": "{{baseUrl}}/agents/:id/execute",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents/:id/execute",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents", ":id", "execute"],
 							"variable": [
 								{
@@ -728,12 +940,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/agents/:id/executions?status=completed",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/agents/:id/executions?status=completed",
+							"host": ["{{backend_local_url}}"],
 							"path": ["agents", ":id", "executions"],
 							"query": [
 								{
@@ -763,7 +975,7 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"body": {
@@ -777,8 +989,8 @@
 							]
 						},
 						"url": {
-							"raw": "{{baseUrl}}/knowledge-base/upload/:workspaceId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/knowledge-base/upload/:workspaceId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["knowledge-base", "upload", ":workspaceId"],
 							"variable": [
 								{
@@ -797,12 +1009,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/knowledge-base/file/:fileId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/knowledge-base/file/:fileId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["knowledge-base", "file", ":fileId"],
 							"variable": [
 								{
@@ -820,12 +1032,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/knowledge-base/files/:workspaceId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/knowledge-base/files/:workspaceId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["knowledge-base", "files", ":workspaceId"],
 							"variable": [
 								{
@@ -843,12 +1055,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/knowledge-base/file/:fileId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/knowledge-base/file/:fileId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["knowledge-base", "file", ":fileId"],
 							"variable": [
 								{
@@ -866,12 +1078,12 @@
 						"header": [
 							{
 								"key": "Authorization",
-								"value": "Bearer {{token}}"
+								"value": "Bearer {{access_token}}"
 							}
 						],
 						"url": {
-							"raw": "{{baseUrl}}/knowledge-base/count/:workspaceId",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/knowledge-base/count/:workspaceId",
+							"host": ["{{backend_local_url}}"],
 							"path": ["knowledge-base", "count", ":workspaceId"],
 							"variable": [
 								{
@@ -893,8 +1105,8 @@
 						"method": "GET",
 						"header": [],
 						"url": {
-							"raw": "{{baseUrl}}/",
-							"host": ["{{baseUrl}}"],
+							"raw": "{{backend_local_url}}/",
+							"host": ["{{backend_local_url}}"],
 							"path": [""]
 						}
 					}

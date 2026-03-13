@@ -178,17 +178,6 @@ export class OAuthService {
         }
       }
 
-      // Create default workspace for new Azure AD users
-      if (user && !user.workspaces?.length) {
-        await this.workspaceService.create(
-          {
-            name: `${user.name}'s Workspace`,
-            description: 'Your personal workspace',
-          },
-          user.id,
-        );
-      }
-
       return user;
     } catch (error) {
       console.error('Error in findOrCreateAzureUser:', error);

@@ -6,6 +6,7 @@ import { RegisterDto } from './dto/register.dto';
 import { OAuthVerifyDto, RefreshTokenDto } from './dto/oauth.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { SuperAdminGuard } from './guards/super-admin.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -21,7 +22,8 @@ export class AuthController {
      * @returns The registered user's information.
      */
     @Post('register')
-    async register(@Body() registerDto: RegisterDto) {
+    @UseGuards(JwtAuthGuard, SuperAdminGuard)
+    async register(@Body() registerDto: RegisterDto, @CurrentUser() _user: any) {
         return this.authService.register(registerDto);
     }
 

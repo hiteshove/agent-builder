@@ -1,0 +1,131 @@
+import { Controller, Get, Post, Body, Param, UseGuards, Patch } from '@nestjs/common';
+import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import { CompanyService } from './company.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { SuperAdminGuard } from '../auth/guards/super-admin.guard';
+
+/**
+ * DTO for creating a company
+ */
+class CreateCompanyDto {
+  @IsString()
+  @MinLength(1)
+  name: string;
+
+  @IsOptional()
+  @IsEmail()
+  ownerEmail?: string;
+}
+
+/**
+ * DTO for inviting a company owner
+ */
+class InviteOwnerDto {
+  @IsEmail()
+  email: string;
+}
+
+/**
+ * Controller for managing companies.
+ * All endpoints require authentication.
+ * Some endpoints require Super Admin privileges.
+ */
+@Controller('companies')
+@UseGuards(JwtAuthGuard)
+export class CompanyController {
+  constructor(private readonly companyService: CompanyService) {}
+
+  /**
+   * Create a new company.
+   * Only accessible by Super Admin.
+   * @param createCompanyDto - Company details
+   * @param user - Current user
+   */
+  @Post()
+  @UseGuards(SuperAdminGuard)
+  create(@Body() createCompanyDto: CreateCompanyDto, @CurrentUser() user: any) {
+    return this.companyService.create(createCompanyDto, user.id);
+  }
+
+  /**
+   * Invite or assign an owner to a company by email.
+   * Only accessible by Super Admin.
+   * @param companyId - Company ID
+   * @param inviteOwnerDto - Owner's email
+   */
+  @Post(':id/owners')
+  @UseGuards(SuperAdminGuard)
+  inviteOwner(
+    @Param('id') companyId: string,
+    @Body() inviteOwnerDto: InviteOwnerDto,
+  ) {
+    return this.companyService.inviteOwner(companyId, inviteOwnerDto);
+  }
+
+  /**
+   * Get all companies.
+   * Only accessible by Super Admin.
+   */
+  @Get()
+  @UseGuards(SuperAdminGuard)
+  findAll() {
+    return this.companyService.findAll();
+  }
+
+  /**
+   * Get details of a company by ID (including workspaces).
+   * Only accessible by Super Admin.
+   * @param id - Company ID
+   */
+  @Get(':id')
+  @UseGuards(SuperAdminGuard)
+  findOne(@Param('id') id: string) {
+    return this.companyService.findOne(id);
+  }
+
+  /**
+   * Invite a member to a company.
+   * @param companyId - Company ID
+   * @param body - Member's email and optional role
+   * @param user - Current user
+   */
+  @Post(':id/members')
+  inviteMember(
+    @Param('id') companyId: string,
+    @Body() body: { email: string; role?: 'admin' | 'member' },
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.inviteMember(companyId, user.id, body);
+  }
+
+  /**
+   * List members of a company.
+   * @param companyId - Company ID
+   * @param user - Current user
+   */
+  @Get(':id/members')
+  listMembers(@Param('id') companyId: string, @CurrentUser() user: any) {
+    return this.companyService.listMembers(companyId, user.id);
+  }
+
+  /**
+   * Suspend a company (Super Admin only).
+   * @param companyId - Company ID
+   */
+  @Patch(':id/suspend')
+  @UseGuards(SuperAdminGuard)
+  suspend(@Param('id') companyId: string) {
+    return this.companyService.suspendCompany(companyId);
+  }
+
+  /**
+   * Activate a suspended company (Super Admin only).
+   * @param companyId - Company ID
+   */
+  @Patch(':id/activate')
+  @UseGuards(SuperAdminGuard)
+  activate(@Param('id') companyId: string) {
+    return this.companyService.activateCompany(companyId);
+  }
+}

@@ -1,0 +1,299 @@
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
+import * as bcrypt from 'bcryptjs';
+
+interface CreateCompanyDto {
+  name: string;
+  ownerEmail?: string;
+}
+
+interface InviteOwnerDto {
+  email: string;
+}
+
+@Injectable()
+export class CompanyService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
+
+  async create(createCompanyDto: CreateCompanyDto, userId: string) {
+    const name = createCompanyDto.name.trim();
+    if (!name) {
+      throw new BadRequestException('Company name is required');
+    }
+
+    const company = await (this.prisma as any).company.create({
+      data: {
+        name,
+        createdBy: userId,
+        members: {
+          create: {
+            userId,
+            role: 'owner',
+          },
+        },
+      },
+    });
+
+    // Optionally assign an initial owner by email (different from creator)
+    if (createCompanyDto.ownerEmail) {
+      await this.inviteOwner(company.id, { email: createCompanyDto.ownerEmail });
+    }
+
+    return company;
+  }
+
+  async findAll() {
+    return (this.prisma as any).company.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async findOne(id: string) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id },
+      include: {
+        workspaces: true,
+      },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    return company;
+  }
+
+  async inviteOwner(companyId: string, inviteOwnerDto: InviteOwnerDto) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const email = inviteOwnerDto.email.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Owner email is required');
+    }
+
+    let user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    let tempPassword: string | null = null;
+
+    if (!user) {
+      tempPassword = Math.random().toString(36).slice(-10);
+      const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          name: email.split('@')[0],
+          provider: 'LOCAL',
+          passwordHash,
+        },
+      });
+    }
+
+    const membership = await (this.prisma as any).userCompany.upsert({
+      where: {
+        userId_companyId: {
+          userId: user.id,
+          companyId,
+        },
+      },
+      update: {
+        role: 'owner',
+      },
+      create: {
+        userId: user.id,
+        companyId,
+        role: 'owner',
+      },
+    });
+
+    if (tempPassword) {
+      await this.mailService.sendMail({
+        to: user.email,
+        subject: `You have been made owner of company "${company.name}"`,
+        text: `Hello ${user.name},\n\nYou have been invited as an owner of the company "${company.name}".\n\nYour temporary password is: ${tempPassword}\n\nPlease log in with this password and change it immediately after first login.\n`,
+      });
+    } else {
+      await this.mailService.sendMail({
+        to: user.email,
+        subject: `You have been made owner of company "${company.name}"`,
+        text: `Hello ${user.name},\n\nYou have been invited as an owner of the company "${company.name}". Please log in with your existing credentials to access the company in Agent Builder.\n`,
+      });
+    }
+
+    return {
+      message: 'Company owner invited/assigned successfully',
+      companyId,
+      userId: user.id,
+      membership,
+    };
+  }
+
+  async inviteMember(
+    companyId: string,
+    currentUserId: string,
+    payload: { email: string; role?: 'admin' | 'member' },
+  ) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const currentMembership = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        companyId,
+        userId: currentUserId,
+        role: {
+          in: ['owner', 'admin'],
+        },
+      },
+    });
+
+    if (!currentMembership) {
+      throw new BadRequestException('Only company owners or admins can invite members');
+    }
+
+    const email = payload.email.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('Member email is required');
+    }
+
+    let user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    let tempPassword: string | null = null;
+
+    if (!user) {
+      tempPassword = Math.random().toString(36).slice(-10);
+      const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          name: email.split('@')[0],
+          provider: 'LOCAL',
+          passwordHash,
+        },
+      });
+    }
+
+    const role = payload.role ?? 'member';
+
+    const membership = await (this.prisma as any).userCompany.upsert({
+      where: {
+        userId_companyId: {
+          userId: user.id,
+          companyId,
+        },
+      },
+      update: {
+        role,
+      },
+      create: {
+        userId: user.id,
+        companyId,
+        role,
+      },
+    });
+
+    if (tempPassword) {
+      await this.mailService.sendMail({
+        to: user.email,
+        subject: `You have been invited to company "${company.name}"`,
+        text: `Hello ${user.name},\n\nYou have been invited to join the company "${company.name}" as ${role}.\n\nYour temporary password is: ${tempPassword}\n\nPlease log in with this password and change it immediately after first login.\n`,
+      });
+    } else {
+      await this.mailService.sendMail({
+        to: user.email,
+        subject: `You have been invited to company "${company.name}"`,
+        text: `Hello ${user.name},\n\nYou have been invited to join the company "${company.name}" as ${role}.\n\nPlease log in with your existing credentials to access the company in Agent Builder.\n`,
+      });
+    }
+
+    return {
+      message: 'Company member invited/assigned successfully',
+      companyId,
+      userId: user.id,
+      membership,
+    };
+  }
+
+  async listMembers(companyId: string, currentUserId: string) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const membership = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        companyId,
+        userId: currentUserId,
+      },
+    });
+
+    if (!membership) {
+      throw new BadRequestException('You are not a member of this company');
+    }
+
+    return (this.prisma as any).userCompany.findMany({
+      where: { companyId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+  }
+
+  async suspendCompany(companyId: string) {
+    const company = await (this.prisma as any).company.update({
+      where: { id: companyId },
+      data: {
+        status: 'SUSPENDED',
+      },
+    });
+
+    return {
+      message: 'Company suspended successfully',
+      company,
+    };
+  }
+
+  async activateCompany(companyId: string) {
+    const company = await (this.prisma as any).company.update({
+      where: { id: companyId },
+      data: {
+        status: 'ACTIVE',
+      },
+    });
+
+    return {
+      message: 'Company re-activated successfully',
+      company,
+    };
+  }
+}
+

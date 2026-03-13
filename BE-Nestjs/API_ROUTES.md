@@ -155,6 +155,18 @@ Authorization: Bearer <token>
 
 ---
 
+## Companies
+
+All company endpoints are under `/companies` prefix and require authentication.
+
+| Method | Endpoint | Description | Permissions |
+|--------|----------|-------------|-------------|
+| POST | `/companies` | Create a new company | Super Admin |
+| GET | `/companies` | Get all companies | Super Admin |
+| GET | `/companies/:id` | Get company details (with workspaces) | Super Admin |
+| POST | `/companies/:id/owners` | Invite or assign a company owner by email | Super Admin |
+
+
 ## Agents
 
 All agent endpoints are under `/agents` prefix and require authentication.

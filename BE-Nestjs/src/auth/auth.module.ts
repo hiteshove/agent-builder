@@ -9,6 +9,7 @@ import { UserModule } from '../user/user.module';
 import { WorkspaceModule } from '../workspace/workspace.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
+import { SuperAdminSeeder } from './super-admin.seeder';
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { LocalStrategy } from './strategies/local.strategy';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, OAuthService, JwtStrategy, LocalStrategy],
+  providers: [AuthService, OAuthService, JwtStrategy, LocalStrategy, SuperAdminSeeder],
   exports: [AuthService],
 })
 export class AuthModule {}

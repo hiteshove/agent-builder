@@ -21,6 +21,29 @@ enum Provider {
   MICROSOFT
 }
 
+enum GlobalRole {
+  SUPER_ADMIN
+  USER
+}
+
+enum CompanyRole {
+  owner
+  admin
+  member
+}
+
+enum WorkspaceRole {
+  owner
+  admin
+  member
+  viewer
+}
+
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
 model User {
   id           String      @id @default(uuid())
   email        String      @unique
@@ -32,8 +55,26 @@ model User {
   updatedAt    DateTime    @updatedAt
   workspaces   UserWorkspace[]
   uploadedFiles KnowledgeBaseFile[]
+  userCompanies UserCompany[]
+  createdCompanies Company[] @relation("UserCreatedCompanies")
+  globalRole   GlobalRole  @default(USER)
 
   @@map("users")
+}
+
+model Company {
+  id        String    @id @default(uuid())
+  name      String
+  createdBy String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  status    CompanyStatus @default(ACTIVE)
+
+  workspaces Workspace[]
+  creator    User      @relation("UserCreatedCompanies", fields: [createdBy], references: [id], onDelete: Cascade)
+  members    UserCompany[]
+
+  @@map("companies")
 }
 
 model Workspace {
@@ -42,9 +83,14 @@ model Workspace {
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
   users       UserWorkspace[]
   agents      Agent[]
   files       KnowledgeBaseFile[]
+  knowledgeBases KnowledgeBase[]
 
   @@map("workspaces")
 }
@@ -53,13 +99,27 @@ model UserWorkspace {
   id          String    @id @default(uuid())
   userId      String
   workspaceId String
-  role        String    @default("member") // member, admin, owner
+  role        WorkspaceRole    @default(member) // member, admin, owner, viewer
   joinedAt    DateTime  @default(now())
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([userId, workspaceId])
   @@map("user_workspaces")
+}
+
+model UserCompany {
+  id        String   @id @default(uuid())
+  userId    String
+  companyId String
+  role      CompanyRole   @default(member) // owner, admin, member
+  joinedAt  DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@map("user_companies")
 }
 
 model Agent {
@@ -80,7 +140,6 @@ model Agent {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  knowledgeBase KnowledgeBase[]
   nodes         WorkflowNode[]
   connectors    AgentConnector[]
   executions    WorkflowExecution[]
@@ -90,15 +149,47 @@ model Agent {
 }
 
 model KnowledgeBase {
-  id           String   @id @default(uuid())
-  agentId      String
-  originalName String
-  storedName   String
-  fileType     String
-  uploadedAt   DateTime @default(now())
-  agent        Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  id          String        @id @default(uuid())
+  name        String
+  description String?
+  workspaceId String
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
 
-  @@map("knowledge-base")
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  dataSources DataSource[]
+
+  @@map("knowledge_bases")
+}
+
+model DataSource {
+  id              String   @id @default(uuid())
+  name            String
+  type            String   // e.g. 'FILE_UPLOAD', 'S3', 'WEB_PAGE', etc.
+  config          Json?    // connector configuration / metadata
+  knowledgeBaseId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  files           DataSourceFile[]
+
+  @@map("data_sources")
+}
+
+model DataSourceFile {
+  id           String   @id @default(uuid())
+  dataSourceId String
+  filename     String
+  storedName   String
+  mimeType     String
+  size         Int
+  path         String
+  createdAt    DateTime @default(now())
+
+  dataSource   DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
+
+  @@map("files")
 }
 
 model KnowledgeBaseFile {
