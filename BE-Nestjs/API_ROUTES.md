@@ -234,6 +234,8 @@ All knowledge base endpoints are under `/knowledge-base` prefix and require auth
 | GET | `/knowledge-base/files/:workspaceId` | Get files by workspace |
 | GET | `/knowledge-base/file/:fileId` | Get file by ID |
 | GET | `/knowledge-base/count/:workspaceId` | Get file count for workspace |
+| POST | `/knowledge-base/folder/:workspaceId` | Create folder in workspace (optionally under parent) |
+| PATCH | `/knowledge-base/item/:fileId` | Rename/move a knowledge base file or folder |
 
 ### Request Examples
 

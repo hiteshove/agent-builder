@@ -46,16 +46,13 @@ export class KnowledgeBaseService {
         mimeType: file.mimetype,
         workspaceId: workspaceId,
         uploadedBy: userId,
-      },
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-ignore - new field added in Prisma schema
+        name: file.originalname,
+      } as any,
     });
 
-    return {
-      id: fileRecord.id,
-      filename: fileRecord.filename,
-      fileSize: fileRecord.fileSize,
-      mimeType: fileRecord.mimeType,
-      uploadedAt: fileRecord.uploadedAt,
-    };
+    return this.mapFileRecord(fileRecord);
   }
 
   private validateFile(file: Express.Multer.File): void {
@@ -102,18 +99,23 @@ export class KnowledgeBaseService {
   }
 
   async getFiles(workspaceId: string) {
-    return this.prisma.knowledgeBaseFile.findMany({
+    const files = await this.prisma.knowledgeBaseFile.findMany({
       where: { workspaceId },
+      // @ts-ignore - 'name' and 'parentId' exist in updated Prisma schema
       select: {
         id: true,
         filename: true,
+        name: true,
         fileSize: true,
         mimeType: true,
+        parentId: true,
         uploadedAt: true,
         uploadedBy: true,
       },
       orderBy: { uploadedAt: 'desc' },
-    });
+    } as any);
+
+    return files.map((file) => this.mapFileRecord(file));
   }
 
   async getFileById(fileId: string) {
@@ -125,7 +127,7 @@ export class KnowledgeBaseService {
       throw new NotFoundException('File not found');
     }
 
-    return file;
+    return this.mapFileRecord(file);
   }
 
   async getFileCount(workspaceId: string) {
@@ -170,16 +172,13 @@ export class KnowledgeBaseService {
             mimeType: file.mimetype,
             workspaceId: workspaceId,
             uploadedBy: userId,
-          },
+            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+            // @ts-ignore - new field added in Prisma schema
+            name: file.originalname,
+          } as any,
         });
 
-        uploadResults.push({
-          id: fileRecord.id,
-          filename: fileRecord.filename,
-          fileSize: fileRecord.fileSize,
-          mimeType: fileRecord.mimeType,
-          uploadedAt: fileRecord.uploadedAt,
-        });
+        uploadResults.push(this.mapFileRecord(fileRecord));
       } catch (error) {
         errors.push(`File ${i + 1} (${files[i].originalname}): ${error.message}`);
       }
@@ -193,6 +192,137 @@ export class KnowledgeBaseService {
       errors: errors,
       message: `Successfully uploaded ${uploadResults.length}/${files.length} files`
     };
+  }
+
+  private mapFileRecord(record: any) {
+    const isFolder = record.mimeType === 'application/x-directory';
+
+    return {
+      id: record.id,
+      filename: record.filename ?? '',
+      name: record.name || record.filename || '',
+      fileSize: record.fileSize ?? 0,
+      size: record.fileSize ?? 0,
+      mimeType: record.mimeType,
+      type: isFolder ? 'folder' : this.detectTypeFromMime(record.mimeType),
+      parentId: record.parentId ?? null,
+      uploadedAt: record.uploadedAt,
+      uploadedBy: record.uploadedBy,
+    };
+  }
+
+  private detectTypeFromMime(mime: string): string {
+    if (mime === 'application/x-directory') return 'folder';
+    if (mime === 'application/pdf') return 'pdf';
+    if (mime.startsWith('image/')) return 'image';
+    if (mime.startsWith('text/')) return 'text';
+    return 'file';
+  }
+
+  async createFolder(
+    workspaceId: string,
+    dto: { name: string; parentId?: string | null },
+    userId: string,
+  ) {
+    const name = dto.name.trim();
+    if (!name) {
+      throw new BadRequestException('Folder name is required');
+    }
+
+    if (dto.parentId) {
+      const parent = await this.prisma.knowledgeBaseFile.findUnique({
+        where: { id: dto.parentId },
+      });
+
+      if (!parent) {
+        throw new BadRequestException('Parent folder not found');
+      }
+
+      if (parent.workspaceId !== workspaceId) {
+        throw new BadRequestException('Parent folder is in different workspace');
+      }
+
+      if (parent.mimeType !== 'application/x-directory') {
+        throw new BadRequestException('Parent must be a folder');
+      }
+    }
+
+    const folder = await this.prisma.knowledgeBaseFile.create({
+      data: {
+        filename: '',
+        storedFilename: '',
+        filePath: '',
+        fileSize: 0,
+        mimeType: 'application/x-directory',
+        workspaceId,
+        uploadedBy: userId,
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-ignore - new field added in Prisma schema
+        name,
+        parentId: dto.parentId ?? null,
+      } as any,
+    });
+
+    return this.mapFileRecord(folder);
+  }
+
+  async updateKnowledgeBaseItem(
+    fileId: string,
+    dto: { name?: string; parentId?: string | null },
+    userId: string,
+  ) {
+    if (dto.name === undefined && dto.parentId === undefined) {
+      throw new BadRequestException('At least one field (name or parentId) is required');
+    }
+
+    const item = await this.prisma.knowledgeBaseFile.findUnique({
+      where: { id: fileId },
+    });
+
+    if (!item) {
+      throw new NotFoundException('Item not found');
+    }
+
+    const data: any = {};
+
+    if (dto.name !== undefined) {
+      const trimmed = dto.name.trim();
+      if (!trimmed) {
+        throw new BadRequestException('Name cannot be empty');
+      }
+      data.name = trimmed;
+    }
+
+    if (dto.parentId !== undefined) {
+      if (dto.parentId === null) {
+        data.parentId = null;
+      } else {
+        const parent = await this.prisma.knowledgeBaseFile.findUnique({
+          where: { id: dto.parentId },
+        });
+
+        if (!parent) {
+          throw new BadRequestException('Target folder not found');
+        }
+
+        if (parent.workspaceId !== item.workspaceId) {
+          throw new BadRequestException('Target folder is in different workspace');
+        }
+
+        if (parent.mimeType !== 'application/x-directory') {
+          throw new BadRequestException('Target must be a folder');
+        }
+
+        data.parentId = dto.parentId;
+      }
+    }
+
+    const updated = await this.prisma.knowledgeBaseFile.update({
+      where: { id: fileId },
+      data,
+    });
+
+    return this.mapFileRecord(updated);
   }
 
 }

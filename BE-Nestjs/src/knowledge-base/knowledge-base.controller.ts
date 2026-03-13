@@ -3,13 +3,12 @@ import {
   Post,
   Delete,
   Get,
+  Patch,
   Param,
   UseInterceptors,
-  UploadedFile,
   UploadedFiles,
   BadRequestException,
   UseGuards,
-  Request,
   Body,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -17,7 +16,15 @@ import { KnowledgeBaseService } from './knowledge-base.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { MultipleFileUploadInterceptor } from './interceptors/multiple-file-upload.interceptor';
-import { UploadFileDto, DeleteFileDto, GetFilesDto, GetFileDto, FileCountDto } from './dto';
+import {
+  UploadFileDto,
+  DeleteFileDto,
+  GetFilesDto,
+  GetFileDto,
+  FileCountDto,
+  CreateFolderDto,
+  UpdateKnowledgeBaseItemDto,
+} from './dto';
 
 @Controller('knowledge-base')
 @UseGuards(JwtAuthGuard)
@@ -72,6 +79,32 @@ export class KnowledgeBaseController {
   @Get('count/:workspaceId')
   async getFileCount(@Param() fileCountDto: FileCountDto) {
     return this.knowledgeBaseService.getFileCount(fileCountDto.workspaceId);
+  }
+
+  @Post('folder/:workspaceId')
+  async createFolder(
+    @Param() uploadFileDto: UploadFileDto,
+    @Body() body: CreateFolderDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.knowledgeBaseService.createFolder(
+      uploadFileDto.workspaceId,
+      body,
+      user.id,
+    );
+  }
+
+  @Patch('item/:fileId')
+  async updateKnowledgeBaseItem(
+    @Param() getFileDto: GetFileDto,
+    @Body() body: UpdateKnowledgeBaseItemDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.knowledgeBaseService.updateKnowledgeBaseItem(
+      getFileDto.fileId,
+      body,
+      user.id,
+    );
   }
 
 }

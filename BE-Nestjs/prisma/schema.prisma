@@ -102,17 +102,26 @@ model KnowledgeBase {
 }
 
 model KnowledgeBaseFile {
-  id            String   @id @default(uuid())
-  filename      String
+  id             String   @id @default(uuid())
+  filename       String
   storedFilename String
-  filePath      String
-  fileSize      Int
-  mimeType      String
-  workspaceId   String
-  uploadedBy    String
-  uploadedAt    DateTime @default(now())
-  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  user          User     @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  filePath       String
+  fileSize       Int
+  mimeType       String
+  workspaceId    String
+  uploadedBy     String
+  uploadedAt     DateTime @default(now())
+
+  // Display name used by UI (for both files and folders)
+  name           String   @default("")
+
+  // Self-relation for folder hierarchy
+  parentId       String?
+  parent         KnowledgeBaseFile? @relation("KnowledgeBaseParent", fields: [parentId], references: [id])
+  children       KnowledgeBaseFile[] @relation("KnowledgeBaseParent")
+
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
 
   @@map("knowledge_base_files")
 }

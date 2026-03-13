@@ -49,3 +49,26 @@ export class FileCountDto {
   workspaceId: string;
 }
 
+export class CreateFolderDto {
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @IsUUID()
+  parentId?: string | null;
+}
+
+export class UpdateKnowledgeBaseItemDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsUUID()
+  parentId?: string | null;
+}
+
