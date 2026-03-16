@@ -6,7 +6,6 @@ export class LoginDto {
 
   @IsString()
   @MinLength(8)
-  @IsStrongPassword()
   password: string;
 }
 
