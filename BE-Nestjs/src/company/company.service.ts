@@ -29,12 +29,6 @@ export class CompanyService {
       data: {
         name,
         createdBy: userId,
-        members: {
-          create: {
-            userId,
-            role: 'owner',
-          },
-        },
       },
     });
 
@@ -55,8 +49,19 @@ export class CompanyService {
   async findOne(id: string) {
     const company = await (this.prisma as any).company.findUnique({
       where: { id },
-      include: {
-        workspaces: true,
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        createdBy: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            workspaces: true,
+            members: true,
+          },
+        },
       },
     });
 

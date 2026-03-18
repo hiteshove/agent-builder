@@ -19,9 +19,10 @@ import {
 } from './dto/agent.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 
 @Controller('agents')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, NotSuperAdminGuard)
 export class AgentController {
   constructor(private readonly agentService: AgentService) {}
 

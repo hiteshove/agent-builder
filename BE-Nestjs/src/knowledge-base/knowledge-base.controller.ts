@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import { KnowledgeBaseService } from './knowledge-base.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 import { MultipleFileUploadInterceptor } from './interceptors/multiple-file-upload.interceptor';
 import {
   UploadFileDto,
@@ -27,7 +28,7 @@ import {
 } from './dto';
 
 @Controller('knowledge-base')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, NotSuperAdminGuard)
 export class KnowledgeBaseController {
   constructor(
     private readonly knowledgeBaseService: KnowledgeBaseService,
