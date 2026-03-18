@@ -55,7 +55,6 @@ export class UserService {
         name: true,
         email: true,
         provider: true,
-        passwordHash: true,
         providerId: true,
         createdAt: true,
         updatedAt: true,

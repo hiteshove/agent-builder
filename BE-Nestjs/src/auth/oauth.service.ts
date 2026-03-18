@@ -134,11 +134,10 @@ export class OAuthService {
   private async findOrCreateAzureUser(profile: any) {
     try {
       // First, try to find user by provider ID
-      let user = await this.userService.findByProviderId(profile.id, 'MICROSOFT');
+      let user: any = await this.userService.findByProviderId(profile.id, 'MICROSOFT');
       
-      // Ensure user has all required properties
+      // Ensure user has providerId populated
       if (user) {
-        user.passwordHash = user.passwordHash || null;
         user.providerId = user.providerId || profile.id;
       }
       
@@ -153,9 +152,8 @@ export class OAuthService {
             providerId: profile.id,
           });
           
-          // Ensure user has all required properties
+          // Ensure user has providerId populated
           if (user) {
-            user.passwordHash = user.passwordHash || null;
             user.providerId = user.providerId || profile.id;
           }
         } else {
@@ -170,9 +168,8 @@ export class OAuthService {
           // Fetch the created user with workspaces
           user = await this.userService.findOne(newUser.id);
           
-          // Ensure user has all required properties
+          // Ensure user has providerId populated
           if (user) {
-            user.passwordHash = user.passwordHash || null;
             user.providerId = user.providerId || profile.id;
           }
         }
