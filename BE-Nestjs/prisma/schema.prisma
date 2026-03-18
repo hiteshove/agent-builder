@@ -62,10 +62,12 @@ model User {
   providerId   String?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  termsAcceptedAt DateTime?
   workspaces   UserWorkspace[]
   uploadedFiles KnowledgeBaseFile[]
   userCompanies UserCompany[]
   createdCompanies Company[] @relation("UserCreatedCompanies")
+  permissionOverrides UserPermissionOverride[]
   globalRole   GlobalRole  @default(USER)
 
   @@map("users")
@@ -82,6 +84,7 @@ model Company {
   workspaces Workspace[]
   creator    User      @relation("UserCreatedCompanies", fields: [createdBy], references: [id], onDelete: Cascade)
   members    UserCompany[]
+  permissionOverrides UserPermissionOverride[]
 
   @@map("companies")
 }
@@ -100,6 +103,7 @@ model Workspace {
   agents      Agent[]
   files       KnowledgeBaseFile[]
   knowledgeBases KnowledgeBase[]
+  permissionOverrides UserPermissionOverride[]
 
   @@map("workspaces")
 }

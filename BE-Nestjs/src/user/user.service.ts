@@ -59,6 +59,7 @@ export class UserService {
         providerId: true,
         createdAt: true,
         updatedAt: true,
+        termsAcceptedAt: true,
         globalRole: true,
         workspaces: {
           include: {

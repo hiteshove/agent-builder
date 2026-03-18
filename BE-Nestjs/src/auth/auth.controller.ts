@@ -3,6 +3,7 @@ import { AuthService } from './auth.service';
 import { OAuthService } from './oauth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { SignupCompanyDto } from './dto/signup-company.dto';
 import { OAuthVerifyDto, RefreshTokenDto } from './dto/oauth.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -36,6 +37,15 @@ export class AuthController {
     @Post('login')
     async login(@Body() loginDto: LoginDto) {
         return this.authService.login(loginDto);
+    }
+
+    /**
+     * Public signup: creates user + company + owner membership.
+     * Intended for self-serve signups from a form.
+     */
+    @Post('signup')
+    async signup(@Body() dto: SignupCompanyDto) {
+        return this.authService.signupWithCompany(dto);
     }
 
     /**

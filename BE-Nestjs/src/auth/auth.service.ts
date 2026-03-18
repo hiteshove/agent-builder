@@ -1,14 +1,18 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from '../user/user.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { SignupCompanyDto } from './dto/signup-company.dto';
+import { PrismaService } from '../prisma/prisma.service';
+import * as bcrypt from 'bcryptjs';
 
 @Injectable()
 export class AuthService {
   constructor(
     private userService: UserService,
     private jwtService: JwtService,
+    private prisma: PrismaService,
   ) {}
 
   async validateUser(email: string, password: string): Promise<any> {
@@ -74,6 +78,103 @@ export class AuthService {
     }
   }
 
+  async signupWithCompany(dto: SignupCompanyDto) {
+    if (!dto.agreeToTerms) {
+      throw new BadRequestException('You must agree to the terms');
+    }
+
+    const email = dto.workEmail.trim().toLowerCase();
+    const name = dto.fullName.trim();
+    const companyName = dto.companyName.trim();
+
+    if (!email || !name || !companyName) {
+      throw new BadRequestException('Missing required fields');
+    }
+
+    this.assertWorkEmail(email);
+
+    const existing = await this.userService.findByEmail(email);
+    if (existing) {
+      throw new ConflictException('User with this email already exists');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+
+    const { user, company } = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          name,
+          provider: 'LOCAL' as any,
+          passwordHash,
+          termsAcceptedAt: new Date(),
+        } as any,
+      });
+
+      const company = await (tx as any).company.create({
+        data: {
+          name: companyName,
+          createdBy: user.id,
+          members: {
+            create: {
+              userId: user.id,
+              role: 'owner',
+            },
+          },
+        },
+      });
+
+      return { user, company };
+    });
+
+    const anyUser = user as any;
+    const payload = { email: user.email, sub: user.id, globalRole: anyUser.globalRole };
+
+    return {
+      access_token: this.jwtService.sign(payload),
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        provider: user.provider,
+        globalRole: anyUser.globalRole,
+      },
+      company: {
+        id: company.id,
+        name: company.name,
+        status: company.status,
+        createdAt: company.createdAt,
+      },
+    };
+  }
+
+  private assertWorkEmail(email: string) {
+    const at = email.lastIndexOf('@');
+    if (at <= 0 || at === email.length - 1) {
+      throw new BadRequestException('Invalid work email');
+    }
+    const domain = email.slice(at + 1).toLowerCase();
+
+    const blocked = new Set([
+      'gmail.com',
+      'yahoo.com',
+      'outlook.com',
+      'hotmail.com',
+      'live.com',
+      'icloud.com',
+      'aol.com',
+      'proton.me',
+      'protonmail.com',
+      'gmx.com',
+      'zoho.com',
+      'mail.com',
+    ]);
+
+    if (blocked.has(domain)) {
+      throw new BadRequestException('Please use a work email address');
+    }
+  }
+
   async validateToken(payload: any) {
     const user = await this.userService.findOne(payload.sub);
     return user;
@@ -86,7 +187,7 @@ export class AuthService {
   async findOrCreateAzureUser(profile: any) {
     try {
       // First, try to find user by provider ID
-      let user = await this.userService.findByProviderId(profile.id, 'MICROSOFT');
+      let user: any = await this.userService.findByProviderId(profile.id, 'MICROSOFT');
       
       // Ensure user has all required properties
       if (user) {
