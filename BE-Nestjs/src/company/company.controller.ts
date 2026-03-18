@@ -45,6 +45,16 @@ export class CompanyController {
   constructor(private readonly companyService: CompanyService) {}
 
   /**
+   * Get the current user's companies.
+   * Returns all companies the user is a member of.
+   * Note: This must be defined before @Get(':id') to avoid route collision.
+   */
+  @Get('me')
+  getMyCompanies(@CurrentUser() user: any) {
+    return this.companyService.findByUserId(user.id);
+  }
+
+  /**
    * Create a new company.
    * Only accessible by Super Admin.
    * @param createCompanyDto - Company details
@@ -87,8 +97,8 @@ export class CompanyController {
   ) {
     return this.companyService.transferOwnership(companyId, user.id, body.email);
   }
-
-  /**
+  
+    /**
    * Get all companies.
    * Only accessible by Super Admin.
    */

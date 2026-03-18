@@ -46,6 +46,36 @@ export class CompanyService {
     });
   }
 
+  async findByUserId(userId: string) {
+    const userCompanies = await (this.prisma as any).userCompany.findMany({
+      where: { userId },
+      include: {
+        company: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+            _count: {
+              select: {
+                workspaces: true,
+                members: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+
+    return userCompanies.map((uc: any) => ({
+      ...uc.company,
+      role: uc.role,
+      joinedAt: uc.joinedAt,
+    }));
+  }
+
   async findOne(id: string) {
     const company = await (this.prisma as any).company.findUnique({
       where: { id },

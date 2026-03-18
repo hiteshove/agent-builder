@@ -14,11 +14,14 @@ import type {
   ApiResponse,
   LoginRequest,
   RegisterRequest,
+  SignupRequest,
+  SignupResponse,
   AuthResponse,
   OAuthResponse,
   User,
   Workspace,
   CreateWorkspaceRequest,
+  Company,
   KnowledgeBaseFile,
   KnowledgeBaseUploadResponse,
   KnowledgeBaseDeleteResponse,
@@ -59,6 +62,22 @@ export const api = {
       ...userData,
       provider: "LOCAL"
     });
+
+    if (response.data?.access_token) {
+      setAuthToken(response.data.access_token);
+    }
+
+    return response;
+  },
+
+  /**
+   * Signup with company creation
+   * Creates user + company + owner membership in one transaction
+   */
+  signup: async (
+    signupData: SignupRequest
+  ): Promise<ApiResponse<SignupResponse>> => {
+    const response = await post<SignupResponse>("/auth/signup", signupData);
 
     if (response.data?.access_token) {
       setAuthToken(response.data.access_token);
@@ -143,6 +162,17 @@ export const api = {
     workspaceId: string
   ): Promise<ApiResponse<void>> => {
     return del<void>(`/workspaces/${workspaceId}`);
+  },
+
+  // ==========================================================================
+  // Company Endpoints
+  // ==========================================================================
+
+  /**
+   * Get current user's companies
+   */
+  getMyCompanies: async (): Promise<ApiResponse<Company[]>> => {
+    return get<Company[]>("/companies/me");
   },
 
   // ==========================================================================

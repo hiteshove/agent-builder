@@ -12,7 +12,10 @@ import { RootState } from '@/store';
 import { setWorkspaces, setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
 import { initializeFromSession } from '@/store/slices/userProfileSlice';
 import type { Workspace } from '@/store/slices/workspaceSlice';
+import type { Company } from '@/types/api';
 import { toast } from 'sonner';
+import { Plus, Building2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface MainLayoutShellProps {
     children: React.ReactNode;
@@ -26,6 +29,9 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
 
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [companies, setCompanies] = useState<Company[]>([]);
+    const [showCreateWorkspacePrompt, setShowCreateWorkspacePrompt] = useState(false);
+    const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
 
     // Initialize user profile from session + localStorage (once)
     useEffect(() => {
@@ -41,13 +47,21 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
 
     // Fetch workspaces from API on mount
     useEffect(() => {
-        const fetchWorkspaces = async () => {
+        const fetchData = async () => {
             if (!authUser) {
                 setIsLoading(false);
                 return;
             }
             try {
                 setIsLoading(true);
+                
+                // Fetch companies first
+                const companiesResponse = await api.getMyCompanies();
+                if (companiesResponse.data) {
+                    setCompanies(companiesResponse.data);
+                }
+                
+                // Fetch workspaces
                 const response = await api.getWorkspaces();
                 if (response.data && response.data.length > 0) {
                     // Map API response to Workspace type
@@ -62,21 +76,68 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                     if (!currentWorkspace) {
                         dispatch(setCurrentWorkspace(mappedWorkspaces[0]));
                     }
+                    setShowCreateWorkspacePrompt(false);
+                } else {
+                    // No workspaces - show create prompt if user has a company
+                    setShowCreateWorkspacePrompt(!!(companiesResponse.data && companiesResponse.data.length > 0));
                 }
             } catch (e) {
-                console.error("Failed to fetch workspaces", e);
+                console.error("Failed to fetch data", e);
                 // Keep mock data if API fails
             } finally {
                 setIsLoading(false);
             }
         };
-        fetchWorkspaces();
+        fetchData();
     }, [dispatch, authUser]);
 
-    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
+    const handleCreateFirstWorkspace = async () => {
+        if (companies.length === 0) {
+            toast.error("No company found. Please contact support.");
+            return;
+        }
+        
+        setIsCreatingWorkspace(true);
         try {
-            // Call API first
-            const response = await api.createWorkspace(workspaceData as any);
+            const company = companies[0]; // Use the first company
+            const response = await api.createWorkspace({
+                name: "My First Workspace",
+                companyId: company.id,
+            });
+
+            if (response.data) {
+                const newWorkspace: Workspace = {
+                    id: response.data.id,
+                    name: response.data.name,
+                    icon: 'folder',
+                    color: '#10b981',
+                    agentCount: 0,
+                };
+                dispatch(addWorkspace(newWorkspace));
+                dispatch(setCurrentWorkspace(newWorkspace));
+                setShowCreateWorkspacePrompt(false);
+                toast.success("Workspace created successfully!");
+            }
+        } catch (e) {
+            console.error("Failed to create workspace", e);
+            toast.error("Failed to create workspace");
+        } finally {
+            setIsCreatingWorkspace(false);
+        }
+    };
+
+    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
+        if (companies.length === 0) {
+            toast.error("No company found. Please contact support.");
+            return;
+        }
+        
+        try {
+            const company = companies[0]; // Use the first company
+            const response = await api.createWorkspace({
+                name: workspaceData.name,
+                companyId: company.id,
+            });
 
             const newWorkspace: Workspace = {
                 id: response.data?.id || Math.random().toString(36).substr(2, 9),
@@ -161,18 +222,55 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 "flex-1 relative flex flex-col min-w-0 bg-[#FCFCFC] transition-all duration-500",
                 "rounded-[32px] my-2 mr-2 ml-1 border border-white/5 shadow-2xl shadow-[#040408]/50 overflow-hidden"
             )}>
-                <AnimatePresence mode="wait">
-                    <motion.div
-                        key={currentWorkspace?.id || 'main'}
-                        initial={{ opacity: 0, scale: 0.98 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 1.02 }}
-                        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                        className="flex-1 flex flex-col overflow-hidden"
-                    >
-                        {children}
-                    </motion.div>
-                </AnimatePresence>
+                {/* Show create workspace prompt if no workspaces */}
+                {showCreateWorkspacePrompt ? (
+                    <div className="flex-1 flex items-center justify-center p-8">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="text-center max-w-md"
+                        >
+                            <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+                                <Building2 className="w-10 h-10 text-white" />
+                            </div>
+                            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                                Welcome to Agent Builder!
+                            </h2>
+                            <p className="text-gray-600 mb-6">
+                                You don't have any workspaces yet. Create your first workspace to get started building AI agents.
+                            </p>
+                            <Button
+                                onClick={handleCreateFirstWorkspace}
+                                disabled={isCreatingWorkspace}
+                                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-medium"
+                            >
+                                {isCreatingWorkspace ? (
+                                    <motion.div
+                                        animate={{ rotate: 360 }}
+                                        transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                                        className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full mr-2"
+                                    />
+                                ) : (
+                                    <Plus className="w-5 h-5 mr-2" />
+                                )}
+                                Create Your First Workspace
+                            </Button>
+                        </motion.div>
+                    </div>
+                ) : (
+                    <AnimatePresence mode="wait">
+                        <motion.div
+                            key={currentWorkspace?.id || 'main'}
+                            initial={{ opacity: 0, scale: 0.98 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 1.02 }}
+                            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                            className="flex-1 flex flex-col overflow-hidden"
+                        >
+                            {children}
+                        </motion.div>
+                    </AnimatePresence>
+                )}
             </main>
         </div>
     );

@@ -1,53 +1,66 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8000';
+
 export async function POST(request: NextRequest) {
   try {
-    const { firstName, lastName, email, password } = await request.json();
+    const body = await request.json();
+    const { workEmail, password, fullName, companyName, agreeToTerms } = body;
 
     // Basic validation
-    if (!firstName || !lastName || !email || !password) {
+    if (!workEmail || !password || !fullName || !companyName) {
       return NextResponse.json(
         { message: 'All fields are required' },
         { status: 400 }
       );
     }
 
-    if (!/\S+@\S+\.\S+/.test(email)) {
+    if (!agreeToTerms) {
+      return NextResponse.json(
+        { message: 'You must agree to the terms and conditions' },
+        { status: 400 }
+      );
+    }
+
+    if (!/\S+@\S+\.\S+/.test(workEmail)) {
       return NextResponse.json(
         { message: 'Please enter a valid email address' },
         { status: 400 }
       );
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
-        { message: 'Password must be at least 6 characters long' },
+        { message: 'Password must be at least 8 characters long' },
         { status: 400 }
       );
     }
 
-    // In a real application, you would:
-    // 1. Hash the password
-    // 2. Check if user already exists
-    // 3. Save to database
-    // 4. Send verification email
-    
-    // For demo purposes, we'll just simulate success
-    const user = {
-      id: Date.now().toString(),
-      firstName,
-      lastName,
-      email,
-      // Don't return password in response
-    };
-
-    return NextResponse.json(
-      { 
-        message: 'Account created successfully',
-        user: { id: user.id, firstName, lastName, email }
+    // Forward request to backend
+    const response = await fetch(`${BACKEND_URL}/auth/signup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
       },
-      { status: 201 }
-    );
+      body: JSON.stringify({
+        workEmail,
+        password,
+        fullName,
+        companyName,
+        agreeToTerms,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return NextResponse.json(
+        { message: data.message || 'Signup failed' },
+        { status: response.status }
+      );
+    }
+
+    return NextResponse.json(data, { status: 201 });
 
   } catch (error) {
     console.error('Signup error:', error);

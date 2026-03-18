@@ -36,6 +36,31 @@ export type RegisterRequest = {
   password: string;
 };
 
+export type SignupRequest = {
+  workEmail: string;
+  password: string;
+  fullName: string;
+  companyName: string;
+  agreeToTerms: boolean;
+};
+
+export type SignupResponse = {
+  access_token: string;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    provider: string;
+    globalRole?: string;
+  };
+  company: {
+    id: string;
+    name: string;
+    status: string;
+    createdAt: string;
+  };
+};
+
 export type AuthResponse = {
   access_token: string;
   user?: User;
@@ -74,6 +99,24 @@ export type User = {
 };
 
 // ============================================================================
+// Company Types
+// ============================================================================
+
+export type Company = {
+  id: string;
+  name: string;
+  status: string;
+  role: 'owner' | 'admin' | 'member';
+  joinedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  _count?: {
+    workspaces: number;
+    members: number;
+  };
+};
+
+// ============================================================================
 // Workspace Types
 // ============================================================================
 
@@ -89,6 +132,7 @@ export type Workspace = {
 export type CreateWorkspaceRequest = {
   name: string;
   description?: string;
+  companyId: string;
 };
 
 // ============================================================================

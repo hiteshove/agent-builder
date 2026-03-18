@@ -7,7 +7,10 @@ import {
   Command,
   MessageSquare,
   Mic,
-  Bot
+  Bot,
+  Building2,
+  User as UserIcon,
+  Check
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
@@ -27,15 +30,32 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const dispatch = useAppDispatch();
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!email || !password) {
-      toast.error("Please fill in all fields");
-      return;
+    
+    // Validation for login
+    if (isLogin) {
+      if (!email || !password) {
+        toast.error("Please fill in all fields");
+        return;
+      }
+    } else {
+      // Validation for signup
+      if (!email || !password || !fullName || !companyName) {
+        toast.error("Please fill in all fields");
+        return;
+      }
+      if (!agreeToTerms) {
+        toast.error("Please agree to the terms and conditions");
+        return;
+      }
     }
 
     setIsLoading(true);
@@ -69,28 +89,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
         router.replace('/chat');
         router.refresh();
       } else {
-        const response = await api.register({
-          email,
+        // Use the new signup endpoint with company creation
+        const response = await api.signup({
+          workEmail: email,
           password,
-          name: email.split('@')[0]
+          fullName,
+          companyName,
+          agreeToTerms,
         });
 
         if (response.error) {
           throw new Error(response.error);
         }
 
-        toast.success("Account created! Logging you in...");
-
-        // Auto login after register
-        const result = await signIn('credentials', {
-          email,
-          password,
-          redirect: false,
-        });
-
-        if (result?.error) {
-          console.error("Auto login failed:", result.error);
-        }
+        toast.success("Account created successfully!");
 
         // Fetch user profile from backend
         const me = await api.getAboutMe();
@@ -190,22 +202,60 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
           </div>
           
           <div className={styles.formCard}>
+              {/* Full Name Field - Only for signup */}
+              {!isLogin && (
+                <div className={styles.inputGroup}>
+                  <div className={styles.labelRow}>
+                    <label className={styles.labelText}>Full Name</label>
+                  </div>
+                  <div className={styles.inputWrapper}>
+                    <UserIcon className={styles.inputIcon} />
+                    <input 
+                      type="text" 
+                      className={styles.inputField}
+                      placeholder="John Doe"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Email Field */}
               <div className={styles.inputGroup}>
                 <div className={styles.labelRow}>
-                  <label className={styles.labelText}>Email address</label>
+                  <label className={styles.labelText}>{isLogin ? "Email address" : "Work Email"}</label>
                 </div>
                 <div className={styles.inputWrapper}>
                   <Mail className={styles.inputIcon} />
                   <input 
                     type="email" 
                     className={styles.inputField}
-                    placeholder="name@company.com"
+                    placeholder={isLogin ? "name@company.com" : "you@company.com"}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
               </div>
+
+              {/* Company Name Field - Only for signup */}
+              {!isLogin && (
+                <div className={styles.inputGroup}>
+                  <div className={styles.labelRow}>
+                    <label className={styles.labelText}>Company Name</label>
+                  </div>
+                  <div className={styles.inputWrapper}>
+                    <Building2 className={styles.inputIcon} />
+                    <input 
+                      type="text" 
+                      className={styles.inputField}
+                      placeholder="Acme Inc."
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Password Field */}
               <div className={styles.inputGroup}>
@@ -226,6 +276,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
                   />
                 </div>
               </div>
+
+              {/* Terms Checkbox - Only for signup */}
+              {!isLogin && (
+                <div className={styles.checkboxGroup}>
+                  <button
+                    type="button"
+                    className={`${styles.checkbox} ${agreeToTerms ? styles.checked : ''}`}
+                    onClick={() => setAgreeToTerms(!agreeToTerms)}
+                  >
+                    {agreeToTerms && <Check size={14} />}
+                  </button>
+                  <span className={styles.checkboxLabel}>
+                    I agree to the <a href="/terms" className={styles.linkText}>Terms of Service</a> and <a href="/privacy" className={styles.linkText}>Privacy Policy</a>
+                  </span>
+                </div>
+              )}
 
               {/* Sign In Button */}
               <button className={styles.submitButton} onClick={() => handleSubmit()}>
