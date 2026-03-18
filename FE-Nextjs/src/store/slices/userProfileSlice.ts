@@ -5,6 +5,7 @@ interface UserProfileState {
   avatarUrl: string | null;
   email: string | null;
   plan: string | null;
+  companyRole?: 'owner' | 'admin' | 'member' | null;
   isInitialized: boolean;
 }
 
@@ -13,6 +14,7 @@ const initialState: UserProfileState = {
   avatarUrl: null,
   email: null,
   plan: null,
+  companyRole: null,
   isInitialized: false,
 };
 
@@ -50,6 +52,7 @@ export const userProfileSlice = createSlice({
       email?: string | null;
       image?: string | null;
       plan?: string | null;
+      companyRole?: 'owner' | 'admin' | 'member' | null;
     } | null>) => {
       if (state.isInitialized) return; // Only initialize once
       
@@ -61,6 +64,7 @@ export const userProfileSlice = createSlice({
       state.avatarUrl = storedOverrides.avatarUrl !== undefined ? storedOverrides.avatarUrl : (sessionUser?.image ?? null);
       state.email = sessionUser?.email ?? null;
       state.plan = sessionUser?.plan ?? 'Free Plan';
+      state.companyRole = sessionUser?.companyRole ?? null;
       state.isInitialized = true;
     },
     
@@ -75,12 +79,18 @@ export const userProfileSlice = createSlice({
       saveToStorage(state);
     },
     
+    // Update company role
+    setCompanyRole: (state, action: PayloadAction<'owner' | 'admin' | 'member' | null>) => {
+      state.companyRole = action.payload;
+    },
+    
     // Clear profile on logout
     clearProfile: (state) => {
       state.displayName = null;
       state.avatarUrl = null;
       state.email = null;
       state.plan = null;
+      state.companyRole = null;
       state.isInitialized = false;
       if (typeof window !== 'undefined') {
         localStorage.removeItem('userProfile');
@@ -89,5 +99,5 @@ export const userProfileSlice = createSlice({
   },
 });
 
-export const { initializeFromSession, updateProfile, clearProfile } = userProfileSlice.actions;
+export const { initializeFromSession, updateProfile, setCompanyRole, clearProfile } = userProfileSlice.actions;
 export default userProfileSlice.reducer;
