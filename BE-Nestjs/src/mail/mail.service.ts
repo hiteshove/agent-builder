@@ -33,7 +33,7 @@ export class MailService {
     this.transporter = nodemailer.createTransport({
       host,
       port: Number(port),
-      secure,
+      secure: false,
       auth: { user, pass },
       tls: {
         ciphers: 'SSLv3',

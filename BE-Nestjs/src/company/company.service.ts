@@ -293,6 +293,34 @@ export class CompanyService {
       throw new BadRequestException('Member email is required');
     }
 
+    const invitedDomain = this.getEmailDomain(email);
+    const inviter = await this.prisma.user.findUnique({
+      where: { id: currentUserId },
+      select: { email: true },
+    });
+    const inviterDomain = inviter?.email ? this.getEmailDomain(inviter.email) : null;
+
+    // Enforce company domain policy:
+    // - If company has a domain, invited email must match it
+    // - If company has no domain (legacy), set it based on inviter's domain, then enforce
+    const companyDomain: string | null = company.domain ?? null;
+    if (companyDomain) {
+      if (invitedDomain !== companyDomain) {
+        throw new BadRequestException(`Invited user's email domain must match company domain (${companyDomain})`);
+      }
+    } else {
+      if (!inviterDomain) {
+        throw new BadRequestException('Unable to validate inviter email domain');
+      }
+      if (invitedDomain !== inviterDomain) {
+        throw new BadRequestException(`Invited user's email domain must match your company domain (${inviterDomain})`);
+      }
+      await (this.prisma as any).company.update({
+        where: { id: companyId },
+        data: { domain: inviterDomain },
+      });
+    }
+
     let user = await this.prisma.user.findUnique({
       where: { email },
     });
@@ -352,6 +380,37 @@ export class CompanyService {
       userId: user.id,
       membership,
     };
+  }
+
+  async inviteMemberToMyCompany(
+    currentUserId: string,
+    payload: { email: string; role?: 'admin' | 'member' },
+  ) {
+    // Find the inviter's company where they are owner/admin.
+    // For POC we pick the first match (most recently joined).
+    const membership = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        userId: currentUserId,
+        role: { in: ['owner', 'admin'] },
+        company: { status: 'ACTIVE' },
+      },
+      orderBy: { joinedAt: 'desc' },
+      select: { companyId: true },
+    });
+
+    if (!membership?.companyId) {
+      throw new BadRequestException('You are not an owner/admin of any active company');
+    }
+
+    return this.inviteMember(membership.companyId, currentUserId, payload);
+  }
+
+  private getEmailDomain(email: string): string {
+    const at = email.lastIndexOf('@');
+    if (at <= 0 || at === email.length - 1) {
+      throw new BadRequestException('Invalid email');
+    }
+    return email.slice(at + 1).toLowerCase();
   }
 
   async listMembers(companyId: string, currentUserId: string) {

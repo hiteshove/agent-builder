@@ -4,6 +4,7 @@ import { CompanyService } from './company.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SuperAdminGuard } from '../auth/guards/super-admin.guard';
+import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 
 /**
  * DTO for creating a company
@@ -132,6 +133,19 @@ export class CompanyController {
     @CurrentUser() user: any,
   ) {
     return this.companyService.inviteMember(companyId, user.id, body);
+  }
+
+  /**
+   * Invite a member to the inviter's company (no companyId required).
+   * Only accessible by company owners/admins (tenant-internal).
+   */
+  @Post('members/invite')
+  @UseGuards(NotSuperAdminGuard)
+  inviteMemberToMyCompany(
+    @Body() body: { email: string; role?: 'admin' | 'member' },
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.inviteMemberToMyCompany(user.id, body);
   }
 
   /**
