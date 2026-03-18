@@ -14,7 +14,7 @@ export class MailService {
     const port = this.configService.get<string>('MAIL_PORT');
     const user = this.configService.get<string>('MAIL_USERNAME');
     const pass = this.configService.get<string>('MAIL_PASSWORD');
-    const encryption = this.configService.get<string>('MAIL_ENCRYPTION') || 'tls';
+    const secure = this.configService.get<boolean>('MAIL_SMTP_SECURE') || false;
     const fromAddress = this.configService.get<string>('MAIL_FROM_ADDRESS');
     const fromName = this.configService.get<string>('MAIL_FROM_NAME') || '';
     const missingInfo = this.configService.get<string>('MAIL_MISSING_INFO') || 'log-only';
@@ -30,13 +30,15 @@ export class MailService {
       return;
     }
 
-    const secure = encryption.toLowerCase() === 'ssl';
-
     this.transporter = nodemailer.createTransport({
       host,
       port: Number(port),
       secure,
       auth: { user, pass },
+      tls: {
+        ciphers: 'SSLv3',
+        rejectUnauthorized: false,
+      },
     });
 
     this.fromAddress = fromName ? `${fromName} <${fromAddress}>` : fromAddress;
