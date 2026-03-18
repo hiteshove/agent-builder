@@ -1,14 +1,29 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Users, UserPlus, Mail, Shield, Crown, Loader2 } from 'lucide-react';
+import { Users, UserPlus, Mail, Shield, Crown, Loader2, Settings2, ChevronDown, ChevronUp } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
-import type { CompanyMember, CompanyMemberRole } from '@/types/api';
+import type { CompanyMember, CompanyMemberRole, Permission, PermissionEffect } from '@/types/api';
+
+// Available permissions for override
+const AVAILABLE_PERMISSIONS: { key: Permission; label: string; category: string }[] = [
+  { key: 'WORKSPACE_VIEW', label: 'View Workspace', category: 'Workspace' },
+  { key: 'WORKSPACE_EDIT', label: 'Edit Workspace', category: 'Workspace' },
+  { key: 'WORKSPACE_DELETE', label: 'Delete Workspace', category: 'Workspace' },
+  { key: 'AGENT_VIEW', label: 'View Agents', category: 'Agents' },
+  { key: 'AGENT_CREATE', label: 'Create Agents', category: 'Agents' },
+  { key: 'AGENT_EDIT', label: 'Edit Agents', category: 'Agents' },
+  { key: 'AGENT_DELETE', label: 'Delete Agents', category: 'Agents' },
+];
 
 interface TeamSettingsProps {
-  userRole?: CompanyMemberRole;
+  userRole?: CompanyMemberRole | null;
 }
+
+type PermissionOverrideState = {
+  [key in Permission]?: PermissionEffect;
+};
 
 export default function TeamSettings({ userRole }: TeamSettingsProps) {
   const [members, setMembers] = useState<CompanyMember[]>([]);
@@ -19,6 +34,8 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
+  const [showOverrides, setShowOverrides] = useState(false);
+  const [permissionOverrides, setPermissionOverrides] = useState<PermissionOverrideState>({});
 
   const canInvite = userRole === 'owner' || userRole === 'admin';
   const canInviteAdmin = userRole === 'owner';
@@ -68,12 +85,26 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
     setInviteSuccess(null);
 
     try {
-      const response = await api.inviteMember(inviteEmail, inviteRole);
+      // Build overrides array from state
+      const overrides = Object.entries(permissionOverrides)
+        .filter(([, effect]) => effect !== undefined)
+        .map(([permission, effect]) => ({
+          permission,
+          effect: effect as PermissionEffect,
+        }));
+
+      const response = await api.inviteMember(
+        inviteEmail, 
+        inviteRole, 
+        overrides.length > 0 ? overrides : undefined
+      );
 
       if (response.data) {
         setInviteSuccess(response.data.message || 'Invitation sent successfully!');
         setInviteEmail('');
         setInviteRole('member');
+        setPermissionOverrides({});
+        setShowOverrides(false);
         // Refresh the members list
         fetchMembers();
       } else {
@@ -85,6 +116,53 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
     } finally {
       setInviting(false);
     }
+  };
+
+  const handlePermissionChange = (permission: Permission, effect: PermissionEffect | undefined) => {
+    setPermissionOverrides(prev => {
+      const newState = { ...prev };
+      if (effect === undefined) {
+        delete newState[permission];
+      } else {
+        newState[permission] = effect;
+      }
+      
+      // If VIEW permission is set to DENY, clear and disable related CUD permissions
+      if (permission === 'WORKSPACE_VIEW' && effect === 'DENY') {
+        delete newState['WORKSPACE_EDIT'];
+        delete newState['WORKSPACE_DELETE'];
+      }
+      if (permission === 'AGENT_VIEW' && effect === 'DENY') {
+        delete newState['AGENT_CREATE'];
+        delete newState['AGENT_EDIT'];
+        delete newState['AGENT_DELETE'];
+      }
+      
+      // If VIEW permission changes from DENY to something else, re-enable related permissions
+      if (permission === 'WORKSPACE_VIEW' && effect !== 'DENY') {
+        // Keep any existing overrides for EDIT/DELETE, they're now editable again
+      }
+      if (permission === 'AGENT_VIEW' && effect !== 'DENY') {
+        // Keep any existing overrides for CREATE/EDIT/DELETE, they're now editable again
+      }
+      
+      return newState;
+    });
+  };
+
+  // Check if a permission should be disabled based on VIEW permission
+  const isPermissionDisabled = (permission: Permission): boolean => {
+    if (permission === 'WORKSPACE_EDIT' || permission === 'WORKSPACE_DELETE') {
+      return permissionOverrides['WORKSPACE_VIEW'] === 'DENY';
+    }
+    if (permission === 'AGENT_CREATE' || permission === 'AGENT_EDIT' || permission === 'AGENT_DELETE') {
+      return permissionOverrides['AGENT_VIEW'] === 'DENY';
+    }
+    return false;
+  };
+
+  const resetOverrides = () => {
+    setPermissionOverrides({});
   };
 
   const getRoleIcon = (role: CompanyMemberRole) => {
@@ -178,6 +256,113 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
                   {canInviteAdmin && <option value="admin">Admin</option>}
                 </select>
               </div>
+            </div>
+
+            {/* Permission Overrides Section */}
+            <div className="border border-[var(--border-secondary)] rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowOverrides(!showOverrides)}
+                className="w-full flex items-center justify-between px-4 py-3 bg-[var(--bg-card)] hover:bg-[var(--bg-tertiary)] transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <Settings2 className="w-4 h-4 text-[var(--text-muted)]" />
+                  <span className="text-sm font-medium text-[var(--text-primary)]">Permission Overrides</span>
+                  {Object.keys(permissionOverrides).length > 0 && (
+                    <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--accent-primary)] text-[var(--text-inverse)]">
+                      {Object.keys(permissionOverrides).length} custom
+                    </span>
+                  )}
+                </div>
+                {showOverrides ? (
+                  <ChevronUp className="w-4 h-4 text-[var(--text-muted)]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[var(--text-muted)]" />
+                )}
+              </button>
+              
+              {showOverrides && (
+                <div className="p-4 border-t border-[var(--border-secondary)] bg-[var(--bg-tertiary)]">
+                  <p className="text-xs text-[var(--text-muted)] mb-4">
+                    Override default role permissions for this user. Leave as &quot;Default&quot; to use role-based permissions.
+                  </p>
+                  
+                  {/* Group permissions by category */}
+                  {['Workspace', 'Agents'].map(category => (
+                    <div key={category} className="mb-4 last:mb-0">
+                      <h5 className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2">
+                        {category}
+                      </h5>
+                      <div className="space-y-2">
+                        {AVAILABLE_PERMISSIONS.filter(p => p.category === category).map(perm => {
+                            const disabled = isPermissionDisabled(perm.key);
+                            return (
+                              <div key={perm.key} className={`flex items-center justify-between py-1.5 ${disabled ? 'opacity-50' : ''}`}>
+                                <span className={`text-sm ${disabled ? 'text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
+                                  {perm.label}
+                                  {disabled && (
+                                    <span className="ml-2 text-xs text-[var(--text-muted)]">(Requires View permission)</span>
+                                  )}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => !disabled && handlePermissionChange(perm.key, undefined)}
+                                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
+                                      disabled ? 'cursor-not-allowed text-[var(--text-muted)]' :
+                                      permissionOverrides[perm.key] === undefined
+                                        ? 'bg-[var(--bg-card)] text-[var(--text-primary)] border border-[var(--border-primary)]'
+                                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                                    }`}
+                                  >
+                                    Default
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => !disabled && handlePermissionChange(perm.key, 'ALLOW')}
+                                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
+                                      disabled ? 'cursor-not-allowed text-[var(--text-muted)]' :
+                                      permissionOverrides[perm.key] === 'ALLOW'
+                                        ? 'bg-green-500 text-white'
+                                        : 'text-[var(--text-muted)] hover:text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20'
+                                    }`}
+                                  >
+                                    Allow
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => !disabled && handlePermissionChange(perm.key, 'DENY')}
+                                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
+                                      disabled ? 'cursor-not-allowed text-[var(--text-muted)]' :
+                                      permissionOverrides[perm.key] === 'DENY'
+                                        ? 'bg-red-500 text-white'
+                                        : 'text-[var(--text-muted)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20'
+                                    }`}
+                                  >
+                                    Deny
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  ))}
+                  
+                  {Object.keys(permissionOverrides).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={resetOverrides}
+                      className="mt-3 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] underline"
+                    >
+                      Reset all to default
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {inviteError && (

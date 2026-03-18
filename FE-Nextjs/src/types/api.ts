@@ -246,6 +246,22 @@ export type Agent = {
 
 export type CompanyMemberRole = 'owner' | 'admin' | 'member';
 
+export type Permission = 
+  | 'AGENT_CREATE'
+  | 'AGENT_VIEW'
+  | 'AGENT_EDIT'
+  | 'AGENT_DELETE'
+  | 'WORKSPACE_VIEW'
+  | 'WORKSPACE_EDIT'
+  | 'WORKSPACE_DELETE';
+
+export type PermissionEffect = 'ALLOW' | 'DENY';
+
+export type PermissionOverride = {
+  permission: Permission;
+  effect: PermissionEffect;
+};
+
 export type CompanyMember = {
   id: string;
   role: CompanyMemberRole;
@@ -260,6 +276,7 @@ export type CompanyMember = {
 export type InviteMemberRequest = {
   email: string;
   role?: 'admin' | 'member';
+  overrides?: PermissionOverride[];
 };
 
 export type InviteMemberResponse = {

@@ -182,9 +182,13 @@ export const api = {
    */
   inviteMember: async (
     email: string,
-    role?: 'admin' | 'member'
+    role?: 'admin' | 'member',
+    overrides?: { permission: string; effect: 'ALLOW' | 'DENY' }[]
   ): Promise<ApiResponse<InviteMemberResponse>> => {
-    return post<InviteMemberResponse>("/companies/members/invite", { email, role });
+    const body: { email: string; role?: 'admin' | 'member'; overrides?: typeof overrides } = { email };
+    if (role) body.role = role;
+    if (overrides && overrides.length > 0) body.overrides = overrides;
+    return post<InviteMemberResponse>("/companies/members/invite", body);
   },
 
   /**
