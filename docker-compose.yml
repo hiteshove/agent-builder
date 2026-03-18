@@ -45,6 +45,18 @@ services:
       - AZURE_AD_CLIENT_SECRET=${AZURE_AD_CLIENT_SECRET_BE}
       - AZURE_AD_REDIRECT_URI=${NEXT_PUBLIC_FRONTEND_URL}/api/auth/azure-ad/custom-callback
       - FRONTEND_URL=${NEXT_PUBLIC_FRONTEND_URL}
+      - MAIL_MAILER=${MAIL_MAILER}
+      - MAIL_HOST=${MAIL_HOST}
+      - MAIL_PORT=${MAIL_PORT}
+      - MAIL_USERNAME=${MAIL_USERNAME}
+      - MAIL_PASSWORD=${MAIL_PASSWORD}
+      - MAIL_ENCRYPTION=${MAIL_ENCRYPTION}
+      - MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS}
+      - MAIL_FROM_NAME=${MAIL_FROM_NAME}
+      - MAIL_MISSING_INFO=${MAIL_MISSING_INFO}
+      - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}
+      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD}
+      - SUPER_ADMIN_NAME=${SUPER_ADMIN_NAME}
     ports:
       - "8000:8000"
     depends_on:
@@ -87,6 +99,12 @@ services:
         - AZURE_AD_CLIENT_SECRET=${AZURE_AD_CLIENT_SECRET_FE}
         - AZURE_AD_TENANT_ID=${AZURE_AD_TENANT_ID}
         - AZURE_AD_CALLBACK_URL=/api/auth/azure-ad/custom-callback
+        - SMTP_HOST=${SMTP_HOST}
+        - SMTP_PORT=${SMTP_PORT}
+        - SMTP_SECURE=${SMTP_SECURE}
+        - SMTP_USER=${SMTP_USER}
+        - SMTP_PASSWORD=${SMTP_PASSWORD}
+        - NEXT_PUBLIC_USER_EMAIL=${NEXT_PUBLIC_USER_EMAIL}
     container_name: agent-builder-frontend
     restart: unless-stopped
     ports:

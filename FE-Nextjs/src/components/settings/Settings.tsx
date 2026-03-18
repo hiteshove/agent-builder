@@ -15,7 +15,8 @@ import {
   Monitor,
   Check,
   ChevronLeft,
-  Plug
+  Plug,
+  Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,7 @@ import { setTheme, toggleCompactMode } from '@/store/slices/themeSlice';
 import { setDefaultModel, setTemperature } from '@/store/slices/aiSlice';
 import { themeMetadata } from '@/config/themes';
 import ConnectionsSettings from './ConnectionsSettings';
+import TeamSettings from './TeamSettings';
 
 interface SettingsProps {
   user: {
@@ -38,20 +40,21 @@ interface SettingsProps {
   onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
 }
 
-type SettingsSection = 'profile' | 'appearance' | 'ai' | 'security' | 'billing' | 'connectors';
+type SettingsSection = 'profile' | 'appearance' | 'ai' | 'team' | 'security' | 'billing' | 'connectors';
 
 export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onUpdateProfile }) => {
   const dispatch = useDispatch();
   const searchParams = useSearchParams();
   const { mode: currentTheme, isCompact } = useSelector((state: RootState) => state.theme);
   const { defaultModel, temperature } = useSelector((state: RootState) => state.ai);
+  const userProfile = useSelector((state: RootState) => state.userProfile);
 
   const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
 
   // Set active section from query params if available
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab && ['profile', 'appearance', 'ai', 'security', 'billing', 'connectors'].includes(tab)) {
+    if (tab && ['profile', 'appearance', 'ai', 'team', 'security', 'billing', 'connectors'].includes(tab)) {
       setActiveSection(tab as SettingsSection);
     }
   }, [searchParams]);
@@ -97,6 +100,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'ai', label: 'AI configuration', icon: Cpu },
+    { id: 'team', label: 'Team', icon: Users },
     { id: 'connectors', label: 'Connectors', icon: Plug },
     { id: 'security', label: 'Security', icon: ShieldCheck },
     { id: 'billing', label: 'Billing', icon: CreditCard },
@@ -439,6 +443,9 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
             </div>
           </div>
         );
+
+      case 'team':
+        return <TeamSettings userRole={userProfile?.companyRole} />;
 
       case 'connectors':
         return <ConnectionsSettings />;

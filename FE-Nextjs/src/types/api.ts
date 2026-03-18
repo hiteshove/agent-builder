@@ -239,3 +239,38 @@ export type Agent = {
     currency?: string;        // Currency code (default: USD)
   };
 };
+
+// ============================================================================
+// Company Member Types
+// ============================================================================
+
+export type CompanyMemberRole = 'owner' | 'admin' | 'member';
+
+export type CompanyMember = {
+  id: string;
+  role: CompanyMemberRole;
+  joinedAt: string;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+  };
+};
+
+export type InviteMemberRequest = {
+  email: string;
+  role?: 'admin' | 'member';
+};
+
+export type InviteMemberResponse = {
+  message: string;
+  companyId: string;
+  userId: string;
+  membership: {
+    id: string;
+    userId: string;
+    companyId: string;
+    role: CompanyMemberRole;
+    joinedAt: string;
+  };
+};

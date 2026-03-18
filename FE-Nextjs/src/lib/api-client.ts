@@ -22,6 +22,8 @@ import type {
   Workspace,
   CreateWorkspaceRequest,
   Company,
+  CompanyMember,
+  InviteMemberResponse,
   KnowledgeBaseFile,
   KnowledgeBaseUploadResponse,
   KnowledgeBaseDeleteResponse,
@@ -173,6 +175,25 @@ export const api = {
    */
   getMyCompanies: async (): Promise<ApiResponse<Company[]>> => {
     return get<Company[]>("/companies/me");
+  },
+
+  /**
+   * Invite a member to the current user's company
+   */
+  inviteMember: async (
+    email: string,
+    role?: 'admin' | 'member'
+  ): Promise<ApiResponse<InviteMemberResponse>> => {
+    return post<InviteMemberResponse>("/companies/members/invite", { email, role });
+  },
+
+  /**
+   * Get members of a company
+   */
+  getCompanyMembers: async (
+    companyId: string
+  ): Promise<ApiResponse<CompanyMember[]>> => {
+    return get<CompanyMember[]>(`/companies/${companyId}/members`);
   },
 
   // ==========================================================================

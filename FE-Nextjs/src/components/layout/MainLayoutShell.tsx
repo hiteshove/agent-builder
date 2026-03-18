@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/store';
 import { setWorkspaces, setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
-import { initializeFromSession } from '@/store/slices/userProfileSlice';
+import { initializeFromSession, setCompanyRole } from '@/store/slices/userProfileSlice';
 import type { Workspace } from '@/store/slices/workspaceSlice';
 import type { Company } from '@/types/api';
 import { toast } from 'sonner';
@@ -59,6 +59,11 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 const companiesResponse = await api.getMyCompanies();
                 if (companiesResponse.data) {
                     setCompanies(companiesResponse.data);
+                    
+                    // Set company role from first company
+                    if (companiesResponse.data.length > 0) {
+                        dispatch(setCompanyRole(companiesResponse.data[0].role));
+                    }
                 }
                 
                 // Fetch workspaces
