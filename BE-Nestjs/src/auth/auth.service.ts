@@ -91,7 +91,17 @@ export class AuthService {
       throw new BadRequestException('Missing required fields');
     }
 
-    this.assertWorkEmail(email);
+    const domain = this.assertWorkEmail(email);
+
+    const existingCompany = await (this.prisma as any).company.findFirst({
+      where: { domain },
+      select: { id: true, name: true },
+    });
+    if (existingCompany) {
+      throw new ConflictException(
+        'Your company is already registered. Please contact your company admin or try logging in with the credentials provided by your company admin.',
+      );
+    }
 
     const existing = await this.userService.findByEmail(email);
     if (existing) {
@@ -114,6 +124,7 @@ export class AuthService {
       const company = await (tx as any).company.create({
         data: {
           name: companyName,
+          domain,
           createdBy: user.id,
           members: {
             create: {
@@ -192,6 +203,8 @@ export class AuthService {
     if (blocked.has(domain)) {
       throw new BadRequestException('Please use a work email address');
     }
+
+    return domain;
   }
 
   async validateToken(payload: any) {

@@ -76,6 +76,7 @@ model User {
 model Company {
   id        String    @id @default(uuid())
   name      String
+  domain    String?   @unique
   createdBy String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
