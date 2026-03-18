@@ -4,6 +4,7 @@ import { CreateWorkspaceDto } from './dto/create-workspace.dto';
 import { UpdateWorkspaceDto } from './dto/update-workspace.dto';
 import { AddMemberDto, WorkspaceRole } from './dto/add-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
+import { PERMISSIONS, Permission, PermissionEffect } from '../permissions/permissions.types';
 
 @Injectable()
 export class WorkspaceService {
@@ -408,5 +409,94 @@ export class WorkspaceService {
     });
 
     return { message: 'Member removed successfully' };
+  }
+
+  async setWorkspacePermissionOverride(
+    workspaceId: string,
+    actorUserId: string,
+    targetUserId: string,
+    permission: Permission,
+    effect: PermissionEffect,
+  ) {
+    // Actor must be workspace admin/owner
+    const actor = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId: actorUserId,
+        role: { in: ['admin', 'owner'] },
+      },
+      select: { id: true },
+    });
+
+    if (!actor) {
+      throw new ForbiddenException('You do not have permission to manage overrides for this workspace');
+    }
+
+    // Target must be a member of the workspace
+    const target = await this.prisma.userWorkspace.findFirst({
+      where: { workspaceId, userId: targetUserId },
+      select: { id: true },
+    });
+
+    if (!target) {
+      throw new BadRequestException('Target user is not a member of this workspace');
+    }
+
+    const override = await (this.prisma as any).userPermissionOverride.upsert({
+      where: {
+        userId_permission_companyId_workspaceId: {
+          userId: targetUserId,
+          permission,
+          companyId: null,
+          workspaceId,
+        },
+      },
+      update: { effect },
+      create: {
+        userId: targetUserId,
+        permission,
+        effect,
+        workspaceId,
+      },
+    });
+
+    return { message: 'Permission override set', override };
+  }
+
+  async removeWorkspacePermissionOverride(
+    workspaceId: string,
+    actorUserId: string,
+    targetUserId: string,
+    permissionRaw: string,
+  ) {
+    // Actor must be workspace admin/owner
+    const actor = await this.prisma.userWorkspace.findFirst({
+      where: {
+        workspaceId,
+        userId: actorUserId,
+        role: { in: ['admin', 'owner'] },
+      },
+      select: { id: true },
+    });
+
+    if (!actor) {
+      throw new ForbiddenException('You do not have permission to manage overrides for this workspace');
+    }
+
+    const permission = permissionRaw as Permission;
+    if (!PERMISSIONS.includes(permission)) {
+      throw new BadRequestException('Invalid permission');
+    }
+
+    await (this.prisma as any).userPermissionOverride.deleteMany({
+      where: {
+        userId: targetUserId,
+        permission,
+        workspaceId,
+        companyId: null,
+      },
+    });
+
+    return { message: 'Permission override removed' };
   }
 }

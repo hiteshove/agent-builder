@@ -18,6 +18,7 @@ import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
+import { SetPermissionOverrideDto } from '../permissions/dto/set-permission-override.dto';
 
 @Controller('workspaces')
 @UseGuards(JwtAuthGuard, NotSuperAdminGuard)
@@ -125,5 +126,44 @@ export class WorkspaceController {
     @CurrentUser() user: any,
   ) {
     return this.workspaceService.removeMember(workspaceId, memberId, user.id);
+  }
+
+  /**
+   * Set a user-level permission override (allow/deny) at workspace scope.
+   * Caller must be workspace admin/owner.
+   */
+  @Post(':id/permission-overrides/:userId')
+  setPermissionOverride(
+    @Param('id') workspaceId: string,
+    @Param('userId') targetUserId: string,
+    @Body() body: Omit<SetPermissionOverrideDto, 'workspaceId' | 'companyId'>,
+    @CurrentUser() user: any,
+  ) {
+    return this.workspaceService.setWorkspacePermissionOverride(
+      workspaceId,
+      user.id,
+      targetUserId,
+      body.permission,
+      body.effect,
+    );
+  }
+
+  /**
+   * Remove a user-level permission override at workspace scope.
+   * Caller must be workspace admin/owner.
+   */
+  @Delete(':id/permission-overrides/:userId/:permission')
+  removePermissionOverride(
+    @Param('id') workspaceId: string,
+    @Param('userId') targetUserId: string,
+    @Param('permission') permission: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.workspaceService.removeWorkspacePermissionOverride(
+      workspaceId,
+      user.id,
+      targetUserId,
+      permission,
+    );
   }
 }

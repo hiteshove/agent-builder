@@ -20,6 +20,8 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
+import { RequirePermission } from '../permissions/require-permission.decorator';
+import { PermissionGuard } from '../permissions/permission.guard';
 
 @Controller('agents')
 @UseGuards(JwtAuthGuard, NotSuperAdminGuard)
@@ -31,6 +33,8 @@ export class AgentController {
    * POST /agents
    */
   @Post()
+  @UseGuards(PermissionGuard)
+  @RequirePermission('AGENT_CREATE', { type: 'workspace', from: 'body', key: 'workspaceId' })
   create(@Body() createAgentDto: CreateAgentDto, @CurrentUser() user: any) {
     return this.agentService.create(createAgentDto, user.id);
   }

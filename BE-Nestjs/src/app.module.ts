@@ -10,6 +10,7 @@ import { KnowledgeBaseModule } from './knowledge-base/knowledge-base.module';
 import { AgentModule } from './agent/agent.module';
 import { CompanyModule } from './company/company.module';
 import { MailModule } from './mail/mail.module';
+import { PermissionsModule } from './permissions/permissions.module';
 
 @Module({
   imports: [
@@ -23,7 +24,8 @@ import { MailModule } from './mail/mail.module';
     CompanyModule,
     MailModule,
     KnowledgeBaseModule,
-    AgentModule
+    AgentModule,
+    PermissionsModule
   ],
   controllers: [AppController],
   providers: [AppService],

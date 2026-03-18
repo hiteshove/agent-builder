@@ -39,6 +39,15 @@ enum WorkspaceRole {
   viewer
 }
 
+enum Permission {
+  AGENT_CREATE
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
 enum CompanyStatus {
   ACTIVE
   SUSPENDED
@@ -120,6 +129,28 @@ model UserCompany {
 
   @@unique([userId, companyId])
   @@map("user_companies")
+}
+
+model UserPermissionOverride {
+  id         String           @id @default(uuid())
+  userId     String
+  permission Permission
+  effect     PermissionEffect
+
+  // Scope (one of these can be set)
+  companyId  String?
+  workspaceId String?
+
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company    Company?         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  workspace  Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, permission])
+  @@unique([userId, permission, companyId, workspaceId])
+  @@map("user_permission_overrides")
 }
 
 model Agent {
