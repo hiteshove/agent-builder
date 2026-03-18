@@ -106,21 +106,34 @@ export class CompanyService {
       });
     }
 
-    const membership = await (this.prisma as any).userCompany.upsert({
-      where: {
-        userId_companyId: {
+    // Enforce single-owner: demote any existing owners first, then set the new owner.
+    const membership = await this.prisma.$transaction(async (tx) => {
+      await (tx as any).userCompany.updateMany({
+        where: {
+          companyId,
+          role: 'owner',
+        },
+        data: {
+          role: 'admin',
+        },
+      });
+
+      return (tx as any).userCompany.upsert({
+        where: {
+          userId_companyId: {
+            userId: user.id,
+            companyId,
+          },
+        },
+        update: {
+          role: 'owner',
+        },
+        create: {
           userId: user.id,
           companyId,
+          role: 'owner',
         },
-      },
-      update: {
-        role: 'owner',
-      },
-      create: {
-        userId: user.id,
-        companyId,
-        role: 'owner',
-      },
+      });
     });
 
     if (tempPassword) {
@@ -141,6 +154,79 @@ export class CompanyService {
       message: 'Company owner invited/assigned successfully',
       companyId,
       userId: user.id,
+      membership,
+    };
+  }
+
+  async transferOwnership(companyId: string, currentUserId: string, newOwnerEmail: string) {
+    const email = newOwnerEmail.trim().toLowerCase();
+    if (!email) {
+      throw new BadRequestException('New owner email is required');
+    }
+
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    // Only current company owner can transfer ownership
+    const currentOwner = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        companyId,
+        userId: currentUserId,
+        role: 'owner',
+      },
+    });
+
+    if (!currentOwner) {
+      throw new BadRequestException('Only the company owner can transfer ownership');
+    }
+
+    const newOwnerUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!newOwnerUser) {
+      throw new NotFoundException('User not found');
+    }
+
+    const newOwnerMembership = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        companyId,
+        userId: newOwnerUser.id,
+      },
+    });
+
+    if (!newOwnerMembership) {
+      throw new BadRequestException('User must be an existing member of the company to become owner');
+    }
+
+    const membership = await this.prisma.$transaction(async (tx) => {
+      // Demote any existing owners (including current user) to admin
+      await (tx as any).userCompany.updateMany({
+        where: {
+          companyId,
+          role: 'owner',
+        },
+        data: {
+          role: 'admin',
+        },
+      });
+
+      // Promote the target user to owner
+      return (tx as any).userCompany.update({
+        where: { id: newOwnerMembership.id },
+        data: { role: 'owner' },
+      });
+    });
+
+    return {
+      message: 'Company ownership transferred successfully',
+      companyId,
+      newOwnerUserId: newOwnerUser.id,
       membership,
     };
   }

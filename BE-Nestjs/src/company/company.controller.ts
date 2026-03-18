@@ -27,6 +27,14 @@ class InviteOwnerDto {
 }
 
 /**
+ * DTO for transferring company ownership
+ */
+class TransferOwnerDto {
+  @IsEmail()
+  email: string;
+}
+
+/**
  * Controller for managing companies.
  * All endpoints require authentication.
  * Some endpoints require Super Admin privileges.
@@ -50,6 +58,7 @@ export class CompanyController {
 
   /**
    * Invite or assign an owner to a company by email.
+   * Enforces single-owner: existing owners are demoted.
    * Only accessible by Super Admin.
    * @param companyId - Company ID
    * @param inviteOwnerDto - Owner's email
@@ -61,6 +70,22 @@ export class CompanyController {
     @Body() inviteOwnerDto: InviteOwnerDto,
   ) {
     return this.companyService.inviteOwner(companyId, inviteOwnerDto);
+  }
+
+  /**
+   * Transfer company ownership to another existing company member.
+   * Only accessible by the current company owner.
+   * @param companyId - Company ID
+   * @param body - New owner's email (must already be a company member)
+   * @param user - Current user
+   */
+  @Post(':id/owners/transfer')
+  transferOwner(
+    @Param('id') companyId: string,
+    @Body() body: TransferOwnerDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.transferOwnership(companyId, user.id, body.email);
   }
 
   /**
