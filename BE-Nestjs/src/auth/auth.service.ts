@@ -100,7 +100,7 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
-    const { user, company } = await this.prisma.$transaction(async (tx) => {
+    const { user, company, workspace } = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
           email,
@@ -124,7 +124,20 @@ export class AuthService {
         },
       });
 
-      return { user, company };
+      const workspace = await (tx as any).workspace.create({
+        data: {
+          name: companyName,
+          companyId: company.id,
+          users: {
+            create: {
+              userId: user.id,
+              role: 'owner',
+            },
+          },
+        },
+      });
+
+      return { user, company, workspace };
     });
 
     const anyUser = user as any;
@@ -144,6 +157,12 @@ export class AuthService {
         name: company.name,
         status: company.status,
         createdAt: company.createdAt,
+      },
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        companyId: workspace.companyId,
+        createdAt: workspace.createdAt,
       },
     };
   }
