@@ -288,6 +288,11 @@ export class CompanyService {
       throw new BadRequestException('Only company owners or admins can invite members');
     }
 
+    const role = payload.role ?? 'member';
+    if (role === 'admin' && currentMembership.role !== 'owner') {
+      throw new BadRequestException('Only the company owner can invite another admin');
+    }
+
     const email = payload.email.trim().toLowerCase();
     if (!email) {
       throw new BadRequestException('Member email is required');
@@ -340,8 +345,6 @@ export class CompanyService {
         },
       });
     }
-
-    const role = payload.role ?? 'member';
 
     const membership = await (this.prisma as any).userCompany.upsert({
       where: {
