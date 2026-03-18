@@ -41,6 +41,12 @@ enum WorkspaceRole {
 
 enum Permission {
   AGENT_CREATE
+  AGENT_VIEW
+  AGENT_EDIT
+  AGENT_DELETE
+  WORKSPACE_VIEW
+  WORKSPACE_EDIT
+  WORKSPACE_DELETE
 }
 
 enum PermissionEffect {

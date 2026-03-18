@@ -2,6 +2,8 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import * as bcrypt from 'bcryptjs';
+import { Permission, PermissionEffect } from '@prisma/client';
+import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
 
 interface CreateCompanyDto {
   name: string;
@@ -264,7 +266,7 @@ export class CompanyService {
   async inviteMember(
     companyId: string,
     currentUserId: string,
-    payload: { email: string; role?: 'admin' | 'member' },
+    payload: { email: string; role?: 'admin' | 'member'; overrides?: { permission: Permission; effect: PermissionEffect }[] },
   ) {
     const company = await (this.prisma as any).company.findUnique({
       where: { id: companyId },
@@ -363,6 +365,58 @@ export class CompanyService {
       },
     });
 
+    // Assign the invited user to the company's default workspace (first workspace created).
+    // Workspace access is enforced via UserWorkspace membership, not UserCompany.
+    const defaultWorkspace = await (this.prisma as any).workspace.findFirst({
+      where: { companyId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+
+    if (defaultWorkspace?.id) {
+      const workspaceRole = role === 'admin' ? 'admin' : 'member';
+      await (this.prisma as any).userWorkspace.upsert({
+        where: {
+          userId_workspaceId: {
+            userId: user.id,
+            workspaceId: defaultWorkspace.id,
+          },
+        },
+        update: { role: workspaceRole },
+        create: {
+          userId: user.id,
+          workspaceId: defaultWorkspace.id,
+          role: workspaceRole,
+        },
+      });
+
+      // Apply optional per-user overrides at the default workspace scope
+      if (payload.overrides && payload.overrides.length > 0) {
+        await this.prisma.$transaction(
+          payload.overrides.map((o) =>
+            (this.prisma as any).userPermissionOverride.upsert({
+              where: {
+                userId_permission_companyId_workspaceId: {
+                  userId: user.id,
+                  permission: o.permission,
+                  companyId,
+                  workspaceId: defaultWorkspace.id,
+                },
+              },
+              update: { effect: o.effect },
+              create: {
+                userId: user.id,
+                permission: o.permission,
+                effect: o.effect,
+                companyId,
+                workspaceId: defaultWorkspace.id,
+              },
+            }),
+          ),
+        );
+      }
+    }
+
     if (tempPassword) {
       await this.mailService.sendMail({
         to: user.email,
@@ -387,14 +441,14 @@ export class CompanyService {
 
   async inviteMemberToMyCompany(
     currentUserId: string,
-    payload: { email: string; role?: 'admin' | 'member' },
+    payload: InviteCompanyMemberDto,
   ) {
-    // Find the inviter's company where they are owner/admin.
-    // For POC we pick the first match (most recently joined).
+    // Owner-controlled invite API (tenant-internal).
+    // For POC we pick the first active company where inviter is owner.
     const membership = await (this.prisma as any).userCompany.findFirst({
       where: {
         userId: currentUserId,
-        role: { in: ['owner', 'admin'] },
+        role: 'owner',
         company: { status: 'ACTIVE' },
       },
       orderBy: { joinedAt: 'desc' },
@@ -402,7 +456,7 @@ export class CompanyService {
     });
 
     if (!membership?.companyId) {
-      throw new BadRequestException('You are not an owner/admin of any active company');
+      throw new BadRequestException('Only the company owner can invite members');
     }
 
     return this.inviteMember(membership.companyId, currentUserId, payload);

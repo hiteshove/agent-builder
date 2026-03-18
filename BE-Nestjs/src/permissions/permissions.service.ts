@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { WorkspaceRole } from '@prisma/client';
+import { Permission, WorkspaceRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { Permission, PermissionCheckInput, PermissionDecision } from './permissions.types';
+import { PermissionCheckInput, PermissionDecision } from './permissions.types';
 
 @Injectable()
 export class PermissionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   /**
    * Evaluates permission using:
@@ -65,6 +65,18 @@ export class PermissionsService {
     switch (permission) {
       case 'AGENT_CREATE':
         return role !== 'viewer';
+      case 'AGENT_VIEW':
+        return role !== 'viewer';
+      case 'AGENT_EDIT':
+        return role === 'owner' || role === 'admin';
+      case 'AGENT_DELETE':
+        return role === 'owner' || role === 'admin';
+      case 'WORKSPACE_VIEW':
+        return true;
+      case 'WORKSPACE_EDIT':
+        return role === 'owner' || role === 'admin';
+      case 'WORKSPACE_DELETE':
+        return role === 'owner';
       default:
         return false;
     }

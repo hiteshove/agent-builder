@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SuperAdminGuard } from '../auth/guards/super-admin.guard';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
+import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
 
 /**
  * DTO for creating a company
@@ -142,7 +143,7 @@ export class CompanyController {
   @Post('members/invite')
   @UseGuards(NotSuperAdminGuard)
   inviteMemberToMyCompany(
-    @Body() body: { email: string; role?: 'admin' | 'member' },
+    @Body() body: InviteCompanyMemberDto,
     @CurrentUser() user: any,
   ) {
     return this.companyService.inviteMemberToMyCompany(user.id, body);

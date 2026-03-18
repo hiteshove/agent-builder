@@ -1,11 +1,11 @@
 import { IsEnum, IsOptional, IsUUID } from 'class-validator';
-import { PERMISSIONS, PERMISSION_EFFECTS, Permission, PermissionEffect } from '../permissions.types';
+import { Permission, PermissionEffect } from '@prisma/client';
 
 export class SetPermissionOverrideDto {
-  @IsEnum(PERMISSIONS as any)
+  @IsEnum(Permission)
   permission: Permission;
 
-  @IsEnum(PERMISSION_EFFECTS as any)
+  @IsEnum(PermissionEffect)
   effect: PermissionEffect;
 
   @IsOptional()

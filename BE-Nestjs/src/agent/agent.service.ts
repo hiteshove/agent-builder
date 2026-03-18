@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
 import { 
   CreateAgentDto, 
   UpdateAgentDto, 
@@ -10,12 +11,24 @@ import {
 
 @Injectable()
 export class AgentService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private permissionsService: PermissionsService,
+  ) {}
 
   /**
    * Create a new agent
    */
   async create(createAgentDto: CreateAgentDto, userId: string) {
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_CREATE' as any,
+      scope: { type: 'workspace', workspaceId: createAgentDto.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to create agents in this workspace');
+    }
+
     // Verify user has access to workspace
     const userWorkspace = await this.prisma.userWorkspace.findFirst({
       where: {
@@ -128,6 +141,15 @@ export class AgentService {
    * Get agents by workspace ID
    */
   async findByWorkspace(workspaceId: string, userId: string) {
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_VIEW' as any,
+      scope: { type: 'workspace', workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to view agents in this workspace');
+    }
+
     // Verify user has access to workspace
     const userWorkspace = await this.prisma.userWorkspace.findFirst({
       where: {
@@ -180,6 +202,23 @@ export class AgentService {
    * Get a single agent by ID
    */
   async findOne(id: string, userId: string) {
+    const agentForScope = await this.prisma.agent.findUnique({
+      where: { id },
+      select: { workspaceId: true },
+    });
+    if (!agentForScope) {
+      throw new NotFoundException('Agent not found');
+    }
+
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_VIEW' as any,
+      scope: { type: 'workspace', workspaceId: agentForScope.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to view this agent');
+    }
+
     const agent = await this.prisma.agent.findFirst({
       where: {
         id,
@@ -244,6 +283,23 @@ export class AgentService {
    * Update an agent
    */
   async update(id: string, updateAgentDto: UpdateAgentDto, userId: string) {
+    const agentForScope = await this.prisma.agent.findUnique({
+      where: { id },
+      select: { workspaceId: true },
+    });
+    if (!agentForScope) {
+      throw new NotFoundException('Agent not found');
+    }
+
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_EDIT' as any,
+      scope: { type: 'workspace', workspaceId: agentForScope.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to edit this agent');
+    }
+
     // Verify agent exists and user has access
     const existingAgent = await this.prisma.agent.findFirst({
       where: {
@@ -315,6 +371,15 @@ export class AgentService {
       throw new NotFoundException('Agent not found');
     }
 
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_DELETE' as any,
+      scope: { type: 'workspace', workspaceId: agent.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to delete this agent');
+    }
+
     // Verify user has admin or owner role in the workspace
     const userWorkspace = await this.prisma.userWorkspace.findFirst({
       where: {
@@ -341,6 +406,23 @@ export class AgentService {
    * Execute an agent - simple input -> AI processing -> output
    */
   async execute(id: string, executeAgentDto: ExecuteAgentDto, userId: string) {
+    const agentForScope = await this.prisma.agent.findUnique({
+      where: { id },
+      select: { workspaceId: true, isActive: true, processPrompt: true },
+    });
+    if (!agentForScope) {
+      throw new NotFoundException('Agent not found');
+    }
+
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_VIEW' as any,
+      scope: { type: 'workspace', workspaceId: agentForScope.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to execute this agent');
+    }
+
     const agent = await this.prisma.agent.findFirst({
       where: {
         id,
@@ -416,6 +498,23 @@ export class AgentService {
    * Get execution history for an agent
    */
   async getExecutions(agentId: string, userId: string, queryDto?: QueryExecutionDto) {
+    const agentForScope = await this.prisma.agent.findUnique({
+      where: { id: agentId },
+      select: { workspaceId: true },
+    });
+    if (!agentForScope) {
+      throw new NotFoundException('Agent not found');
+    }
+
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_VIEW' as any,
+      scope: { type: 'workspace', workspaceId: agentForScope.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to view executions for this agent');
+    }
+
     const agent = await this.prisma.agent.findFirst({
       where: {
         id: agentId,
