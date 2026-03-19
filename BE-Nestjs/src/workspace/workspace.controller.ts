@@ -19,6 +19,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 import { SetPermissionOverrideDto } from '../permissions/dto/set-permission-override.dto';
+import { PermissionGuard } from '../permissions/permission.guard';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 
 @Controller('workspaces')
 @UseGuards(JwtAuthGuard, NotSuperAdminGuard)
@@ -30,6 +32,8 @@ export class WorkspaceController {
    * The creator automatically becomes the owner
    */
   @Post()
+  @UseGuards(PermissionGuard)
+  @RequirePermission('WORKSPACE_CREATE', { type: 'company', from: 'body', key: 'companyId' })
   create(@Body() createWorkspaceDto: CreateWorkspaceDto, @CurrentUser() user: any) {
     return this.workspaceService.create(createWorkspaceDto, user.id);
   }

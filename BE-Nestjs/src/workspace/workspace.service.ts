@@ -4,7 +4,7 @@ import { CreateWorkspaceDto } from './dto/create-workspace.dto';
 import { UpdateWorkspaceDto } from './dto/update-workspace.dto';
 import { AddMemberDto, WorkspaceRole } from './dto/add-member.dto';
 import { UpdateMemberRoleDto } from './dto/update-member-role.dto';
-import { Permission, PermissionEffect } from '@prisma/client';
+import { PERMISSIONS, Permission, PermissionEffect } from '../permissions/permissions.types';
 
 @Injectable()
 export class WorkspaceService {
@@ -484,7 +484,7 @@ export class WorkspaceService {
     }
 
     const permission = permissionRaw as Permission;
-    if (!Object.values(Permission).includes(permission)) {
+    if (!PERMISSIONS.includes(permission)) {
       throw new BadRequestException('Invalid permission');
     }
 

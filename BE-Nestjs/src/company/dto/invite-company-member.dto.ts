@@ -1,12 +1,12 @@
 import { IsArray, IsEmail, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { Permission, PermissionEffect } from '@prisma/client';
+import { PERMISSIONS, PERMISSION_EFFECTS, Permission, PermissionEffect } from '../../permissions/permissions.types';
 
 export class PermissionOverrideInputDto {
-  @IsEnum(Permission)
+  @IsEnum(PERMISSIONS as any)
   permission: Permission;
 
-  @IsEnum(PermissionEffect)
+  @IsEnum(PERMISSION_EFFECTS as any)
   effect: PermissionEffect;
 }
 

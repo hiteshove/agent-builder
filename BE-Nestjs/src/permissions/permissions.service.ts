@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Permission, WorkspaceRole } from '@prisma/client';
+import { WorkspaceRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { PermissionCheckInput, PermissionDecision } from './permissions.types';
+import { Permission, PermissionCheckInput, PermissionDecision } from './permissions.types';
 
 @Injectable()
 export class PermissionsService {
@@ -57,7 +57,25 @@ export class PermissionsService {
       };
     }
 
-    // 3) Default deny for unsupported scopes in this POC
+    if (scope.type === 'company') {
+      const membership = await (this.prisma as any).userCompany.findFirst({
+        where: { userId, companyId: scope.companyId },
+        select: { role: true },
+      });
+
+      if (!membership) {
+        return { allowed: false, reason: 'no_membership', roleEvaluated: null };
+      }
+
+      const allowed = this.isAllowedByCompanyRole(membership.role, permission);
+      return {
+        allowed,
+        reason: allowed ? 'role_allow' : 'role_deny',
+        roleEvaluated: null,
+      };
+    }
+
+    // 3) Default deny for unsupported scopes
     return { allowed: false, reason: 'role_deny', roleEvaluated: null };
   }
 
@@ -71,12 +89,23 @@ export class PermissionsService {
         return role === 'owner' || role === 'admin';
       case 'AGENT_DELETE':
         return role === 'owner' || role === 'admin';
+      case 'WORKSPACE_CREATE':
+        return role === 'owner' || role === 'admin';
       case 'WORKSPACE_VIEW':
         return true;
       case 'WORKSPACE_EDIT':
         return role === 'owner' || role === 'admin';
       case 'WORKSPACE_DELETE':
         return role === 'owner';
+      default:
+        return false;
+    }
+  }
+
+  private isAllowedByCompanyRole(role: 'owner' | 'admin' | 'member', permission: Permission): boolean {
+    switch (permission) {
+      case 'WORKSPACE_CREATE':
+        return role === 'owner' || role === 'admin';
       default:
         return false;
     }

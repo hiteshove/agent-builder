@@ -1,6 +1,29 @@
-import type { Permission, PermissionEffect, WorkspaceRole } from '@prisma/client';
+import type { WorkspaceRole } from '@prisma/client';
 
-export { Permission, PermissionEffect } from '@prisma/client';
+export type Permission =
+  | 'AGENT_CREATE'
+  | 'AGENT_VIEW'
+  | 'AGENT_EDIT'
+  | 'AGENT_DELETE'
+  | 'WORKSPACE_CREATE'
+  | 'WORKSPACE_VIEW'
+  | 'WORKSPACE_EDIT'
+  | 'WORKSPACE_DELETE';
+
+export type PermissionEffect = 'ALLOW' | 'DENY';
+
+export const PERMISSIONS: readonly Permission[] = [
+  'AGENT_CREATE',
+  'AGENT_VIEW',
+  'AGENT_EDIT',
+  'AGENT_DELETE',
+  'WORKSPACE_CREATE',
+  'WORKSPACE_VIEW',
+  'WORKSPACE_EDIT',
+  'WORKSPACE_DELETE',
+] as const;
+
+export const PERMISSION_EFFECTS: readonly PermissionEffect[] = ['ALLOW', 'DENY'] as const;
 
 export type PermissionScope =
   | { type: 'workspace'; workspaceId: string }
