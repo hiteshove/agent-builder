@@ -251,9 +251,14 @@ export type Permission =
   | 'AGENT_VIEW'
   | 'AGENT_EDIT'
   | 'AGENT_DELETE'
+  | 'WORKSPACE_CREATE'
   | 'WORKSPACE_VIEW'
   | 'WORKSPACE_EDIT'
-  | 'WORKSPACE_DELETE';
+  | 'WORKSPACE_DELETE'
+  | 'KB_CREATE'
+  | 'KB_VIEW'
+  | 'KB_EDIT'
+  | 'KB_DELETE';
 
 export type PermissionEffect = 'ALLOW' | 'DENY';
 

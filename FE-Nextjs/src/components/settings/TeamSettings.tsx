@@ -8,6 +8,7 @@ import type { CompanyMember, CompanyMemberRole, Permission, PermissionEffect } f
 
 // Available permissions for override
 const AVAILABLE_PERMISSIONS: { key: Permission; label: string; category: string }[] = [
+  { key: 'WORKSPACE_CREATE', label: 'Create Workspace', category: 'Workspace' },
   { key: 'WORKSPACE_VIEW', label: 'View Workspace', category: 'Workspace' },
   { key: 'WORKSPACE_EDIT', label: 'Edit Workspace', category: 'Workspace' },
   { key: 'WORKSPACE_DELETE', label: 'Delete Workspace', category: 'Workspace' },
@@ -15,6 +16,10 @@ const AVAILABLE_PERMISSIONS: { key: Permission; label: string; category: string 
   { key: 'AGENT_CREATE', label: 'Create Agents', category: 'Agents' },
   { key: 'AGENT_EDIT', label: 'Edit Agents', category: 'Agents' },
   { key: 'AGENT_DELETE', label: 'Delete Agents', category: 'Agents' },
+  { key: 'KB_VIEW', label: 'View Knowledge Base', category: 'Knowledge Base' },
+  { key: 'KB_CREATE', label: 'Create Knowledge Base', category: 'Knowledge Base' },
+  { key: 'KB_EDIT', label: 'Edit Knowledge Base', category: 'Knowledge Base' },
+  { key: 'KB_DELETE', label: 'Delete Knowledge Base', category: 'Knowledge Base' },
 ];
 
 interface TeamSettingsProps {
@@ -129,6 +134,7 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
       
       // If VIEW permission is set to DENY, clear and disable related CUD permissions
       if (permission === 'WORKSPACE_VIEW' && effect === 'DENY') {
+        delete newState['WORKSPACE_CREATE'];
         delete newState['WORKSPACE_EDIT'];
         delete newState['WORKSPACE_DELETE'];
       }
@@ -136,6 +142,11 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
         delete newState['AGENT_CREATE'];
         delete newState['AGENT_EDIT'];
         delete newState['AGENT_DELETE'];
+      }
+      if (permission === 'KB_VIEW' && effect === 'DENY') {
+        delete newState['KB_CREATE'];
+        delete newState['KB_EDIT'];
+        delete newState['KB_DELETE'];
       }
       
       // If VIEW permission changes from DENY to something else, re-enable related permissions
@@ -145,6 +156,9 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
       if (permission === 'AGENT_VIEW' && effect !== 'DENY') {
         // Keep any existing overrides for CREATE/EDIT/DELETE, they're now editable again
       }
+      if (permission === 'KB_VIEW' && effect !== 'DENY') {
+        // Keep any existing overrides for CREATE/EDIT/DELETE, they're now editable again
+      }
       
       return newState;
     });
@@ -152,11 +166,14 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
 
   // Check if a permission should be disabled based on VIEW permission
   const isPermissionDisabled = (permission: Permission): boolean => {
-    if (permission === 'WORKSPACE_EDIT' || permission === 'WORKSPACE_DELETE') {
+    if (permission === 'WORKSPACE_CREATE' || permission === 'WORKSPACE_EDIT' || permission === 'WORKSPACE_DELETE') {
       return permissionOverrides['WORKSPACE_VIEW'] === 'DENY';
     }
     if (permission === 'AGENT_CREATE' || permission === 'AGENT_EDIT' || permission === 'AGENT_DELETE') {
       return permissionOverrides['AGENT_VIEW'] === 'DENY';
+    }
+    if (permission === 'KB_CREATE' || permission === 'KB_EDIT' || permission === 'KB_DELETE') {
+      return permissionOverrides['KB_VIEW'] === 'DENY';
     }
     return false;
   };
@@ -288,7 +305,7 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
                   </p>
                   
                   {/* Group permissions by category */}
-                  {['Workspace', 'Agents'].map(category => (
+                  {['Workspace', 'Agents', 'Knowledge Base'].map(category => (
                     <div key={category} className="mb-4 last:mb-0">
                       <h5 className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-2">
                         {category}
