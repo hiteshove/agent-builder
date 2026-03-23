@@ -216,6 +216,43 @@ export class AuthService {
     return this.jwtService.sign(payload);
   }
 
+  generateInvitePasswordSetupToken(userId: string, email: string): string {
+    return this.jwtService.sign(
+      {
+        sub: userId,
+        email,
+        purpose: 'invite_password_setup',
+      },
+      { expiresIn: '7d' },
+    );
+  }
+
+  async setPasswordFromInviteToken(token: string, newPassword: string) {
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      throw new BadRequestException('Invalid or expired invite link');
+    }
+
+    if (!payload?.sub || payload?.purpose !== 'invite_password_setup') {
+      throw new BadRequestException('Invalid invite link');
+    }
+
+    const user = await this.userService.findByEmail(payload.email);
+    if (!user || user.id !== payload.sub) {
+      throw new BadRequestException('Invalid invite link');
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    return { message: 'Password set successfully' };
+  }
+
   async findOrCreateAzureUser(profile: any) {
     try {
       // First, try to find user by provider ID

@@ -5,6 +5,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { SignupCompanyDto } from './dto/signup-company.dto';
 import { OAuthVerifyDto, RefreshTokenDto } from './dto/oauth.dto';
+import { SetPasswordFromInviteDto } from './dto/set-password-from-invite.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { SuperAdminGuard } from './guards/super-admin.guard';
@@ -100,6 +101,11 @@ export class AuthController {
     @Post('oauth/refresh')
     async refreshToken(@Body() refreshTokenDto: RefreshTokenDto) {
         return this.oauthService.refreshAccessToken(refreshTokenDto.refresh_token);
+    }
+
+    @Post('invite/set-password')
+    async setPasswordFromInvite(@Body() dto: SetPasswordFromInviteDto) {
+        return this.authService.setPasswordFromInviteToken(dto.token, dto.password);
     }
 
     /**

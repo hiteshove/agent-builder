@@ -17,6 +17,7 @@ All authentication endpoints are under `/auth` prefix.
 | GET | `/auth/oauth/azure-ad-url` | No | Get Azure AD login URL |
 | POST | `/auth/oauth/verify` | No | Verify OAuth authorization code |
 | POST | `/auth/oauth/refresh` | No | Refresh access token |
+| POST | `/auth/invite/set-password` | No | Set password from invite/reset link token |
 
 ### Request Examples
 

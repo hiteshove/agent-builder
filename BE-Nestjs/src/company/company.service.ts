@@ -1,11 +1,12 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
-import * as bcrypt from 'bcryptjs';
 import { Permission, PermissionEffect } from '@prisma/client';
 import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
 import { UpdateCompanyMemberDto } from './dto/update-company-member.dto';
 import { PERMISSIONS } from '../permissions/permissions.types';
+import { AuthService } from '../auth/auth.service';
+import { ConfigService } from '@nestjs/config';
 
 interface CreateCompanyDto {
   name: string;
@@ -22,6 +23,8 @@ export class CompanyService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
   ) {}
 
   async create(createCompanyDto: CreateCompanyDto, userId: string) {
@@ -160,20 +163,20 @@ export class CompanyService {
       where: { email },
     });
 
-    let tempPassword: string | null = null;
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    let passwordSetupLink: string | null = null;
 
     if (!user) {
-      tempPassword = Math.random().toString(36).slice(-10);
-      const passwordHash = await bcrypt.hash(tempPassword, 12);
-
       user = await this.prisma.user.create({
         data: {
           email,
           name: email.split('@')[0],
           provider: 'LOCAL',
-          passwordHash,
         },
       });
+
+      const setupToken = this.authService.generateInvitePasswordSetupToken(user.id, user.email);
+      passwordSetupLink = `${frontendUrl}/set-password?token=${encodeURIComponent(setupToken)}`;
     }
 
     // Enforce single-owner: demote any existing owners first, then set the new owner.
@@ -206,11 +209,11 @@ export class CompanyService {
       });
     });
 
-    if (tempPassword) {
+    if (passwordSetupLink) {
       await this.mailService.sendMail({
         to: user.email,
         subject: `You have been made owner of company "${company.name}"`,
-        text: `Hello ${user.name},\n\nYou have been invited as an owner of the company "${company.name}".\n\nYour temporary password is: ${tempPassword}\n\nPlease log in with this password and change it immediately after first login.\n`,
+        text: `Hello ${user.name},\n\nYou have been invited as an owner of the company "${company.name}".\n\nSet your password using this link (valid for 7 days):\n${passwordSetupLink}\n`,
       });
     } else {
       await this.mailService.sendMail({
@@ -370,20 +373,20 @@ export class CompanyService {
       where: { email },
     });
 
-    let tempPassword: string | null = null;
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    let passwordSetupLink: string | null = null;
 
     if (!user) {
-      tempPassword = Math.random().toString(36).slice(-10);
-      const passwordHash = await bcrypt.hash(tempPassword, 12);
-
       user = await this.prisma.user.create({
         data: {
           email,
           name: email.split('@')[0],
           provider: 'LOCAL',
-          passwordHash,
         },
       });
+
+      const setupToken = this.authService.generateInvitePasswordSetupToken(user.id, user.email);
+      passwordSetupLink = `${frontendUrl}/set-password?token=${encodeURIComponent(setupToken)}`;
     }
 
     const membership = await (this.prisma as any).userCompany.upsert({
@@ -455,11 +458,11 @@ export class CompanyService {
       }
     }
 
-    if (tempPassword) {
+    if (passwordSetupLink) {
       await this.mailService.sendMail({
         to: user.email,
         subject: `You have been invited to company "${company.name}"`,
-        text: `Hello ${user.name},\n\nYou have been invited to join the company "${company.name}" as ${role}.\n\nYour temporary password is: ${tempPassword}\n\nPlease log in with this password and change it immediately after first login.\n`,
+        text: `Hello ${user.name},\n\nYou have been invited to join the company "${company.name}" as ${role}.\n\nSet your password using this link (valid for 7 days):\n${passwordSetupLink}\n`,
       });
     } else {
       await this.mailService.sendMail({
