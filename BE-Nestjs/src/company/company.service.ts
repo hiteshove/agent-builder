@@ -209,19 +209,21 @@ export class CompanyService {
       });
     });
 
-    if (passwordSetupLink) {
-      await this.mailService.sendMail({
-        to: user.email,
-        subject: `You have been made owner of company "${company.name}"`,
-        text: `Hello ${user.name},\n\nYou have been invited as an owner of the company "${company.name}".\n\nSet your password using this link (valid for 7 days):\n${passwordSetupLink}\n`,
-      });
-    } else {
-      await this.mailService.sendMail({
-        to: user.email,
-        subject: `You have been made owner of company "${company.name}"`,
-        text: `Hello ${user.name},\n\nYou have been invited as an owner of the company "${company.name}". Please log in with your existing credentials to access the company in Agent Builder.\n`,
-      });
-    }
+    const ownerInviteSubject = `You have been made owner of company "${company.name}"`;
+    const ownerInviteMail = this.buildCompanyInviteEmail({
+      recipientName: user.name,
+      companyName: company.name,
+      role: 'owner',
+      passwordSetupLink,
+      frontendUrl,
+      title: 'You are now the company owner',
+    });
+    await this.mailService.sendMail({
+      to: user.email,
+      subject: ownerInviteSubject,
+      text: ownerInviteMail.text,
+      html: ownerInviteMail.html,
+    });
 
     return {
       message: 'Company owner invited/assigned successfully',
@@ -458,19 +460,21 @@ export class CompanyService {
       }
     }
 
-    if (passwordSetupLink) {
-      await this.mailService.sendMail({
-        to: user.email,
-        subject: `You have been invited to company "${company.name}"`,
-        text: `Hello ${user.name},\n\nYou have been invited to join the company "${company.name}" as ${role}.\n\nSet your password using this link (valid for 7 days):\n${passwordSetupLink}\n`,
-      });
-    } else {
-      await this.mailService.sendMail({
-        to: user.email,
-        subject: `You have been invited to company "${company.name}"`,
-        text: `Hello ${user.name},\n\nYou have been invited to join the company "${company.name}" as ${role}.\n\nPlease log in with your existing credentials to access the company in Agent Builder.\n`,
-      });
-    }
+    const memberInviteSubject = `You have been invited to company "${company.name}"`;
+    const memberInviteMail = this.buildCompanyInviteEmail({
+      recipientName: user.name,
+      companyName: company.name,
+      role,
+      passwordSetupLink,
+      frontendUrl,
+      title: `You are invited as ${role}`,
+    });
+    await this.mailService.sendMail({
+      to: user.email,
+      subject: memberInviteSubject,
+      text: memberInviteMail.text,
+      html: memberInviteMail.html,
+    });
 
     return {
       message: 'Company member invited/assigned successfully',
@@ -630,6 +634,69 @@ export class CompanyService {
       throw new BadRequestException('Invalid email');
     }
     return email.slice(at + 1).toLowerCase();
+  }
+
+  private buildCompanyInviteEmail(params: {
+    recipientName: string;
+    companyName: string;
+    role: 'owner' | 'admin' | 'member';
+    passwordSetupLink: string | null;
+    frontendUrl: string;
+    title: string;
+  }): { text: string; html: string } {
+    const { recipientName, companyName, role, passwordSetupLink, frontendUrl, title } = params;
+    const appUrl = frontendUrl.replace(/\/+$/, '');
+    const ctaUrl = passwordSetupLink || appUrl;
+    const ctaLabel = passwordSetupLink ? 'Set your password' : 'Open Agent Builder';
+    const helperText = passwordSetupLink
+      ? 'This secure link expires in 7 days.'
+      : 'Use your existing credentials to continue.';
+
+    const text = passwordSetupLink
+      ? `Hello ${recipientName},\n\n${title}\nCompany: ${companyName}\nRole: ${role}\n\nSet your password (valid for 7 days):\n${passwordSetupLink}\n\n- Agent Builder Team`
+      : `Hello ${recipientName},\n\n${title}\nCompany: ${companyName}\nRole: ${role}\n\nLogin to Agent Builder:\n${appUrl}\n\n- Agent Builder Team`;
+
+    const html = `
+      <div style="margin:0;padding:24px;background:#f3f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+          <tr>
+            <td style="padding:28px 32px;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#ffffff;">
+              <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:.85;">Agent Builder</div>
+              <h1 style="margin:10px 0 0;font-size:24px;line-height:1.3;font-weight:700;">${title}</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px;">
+              <p style="margin:0 0 14px;font-size:16px;line-height:1.6;">Hello ${recipientName},</p>
+              <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#334155;">
+                You have been invited to <strong>${companyName}</strong> as <strong>${role}</strong>.
+              </p>
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 14px;">
+                <tr>
+                  <td style="border-radius:10px;background:#2563eb;">
+                    <a href="${ctaUrl}" style="display:inline-block;padding:12px 20px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;">
+                      ${ctaLabel}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:#64748b;">${helperText}</p>
+              <p style="margin:0;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;line-height:1.5;color:#64748b;word-break:break-all;">
+                If the button does not work, copy and paste this link:<br/>
+                <a href="${ctaUrl}" style="color:#2563eb;text-decoration:none;">${ctaUrl}</a>
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px;border-top:1px solid #e2e8f0;font-size:12px;color:#94a3b8;">
+              This email was sent by Agent Builder. If you did not expect this invitation, you can ignore this message.
+            </td>
+          </tr>
+        </table>
+      </div>
+    `;
+
+    return { text, html };
   }
 
   private async getOwnedActiveCompanyId(currentUserId: string): Promise<string> {
