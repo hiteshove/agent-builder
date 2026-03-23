@@ -4,9 +4,12 @@ import { MailService } from '../mail/mail.service';
 import * as bcrypt from 'bcryptjs';
 import { Permission, PermissionEffect } from '@prisma/client';
 import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
+import { UpdateCompanyMemberDto } from './dto/update-company-member.dto';
+import { PERMISSIONS } from '../permissions/permissions.types';
 
 interface CreateCompanyDto {
   name: string;
+  profilePictureUrl?: string;
   ownerEmail?: string;
 }
 
@@ -30,6 +33,7 @@ export class CompanyService {
     const company = await (this.prisma as any).company.create({
       data: {
         name,
+        profilePictureUrl: createCompanyDto.profilePictureUrl,
         createdBy: userId,
       },
     });
@@ -56,6 +60,7 @@ export class CompanyService {
           select: {
             id: true,
             name: true,
+            profilePictureUrl: true,
             status: true,
             createdAt: true,
             updatedAt: true,
@@ -84,6 +89,7 @@ export class CompanyService {
       select: {
         id: true,
         name: true,
+        profilePictureUrl: true,
         status: true,
         createdBy: true,
         createdAt: true,
@@ -443,8 +449,155 @@ export class CompanyService {
     currentUserId: string,
     payload: InviteCompanyMemberDto,
   ) {
-    // Owner-controlled invite API (tenant-internal).
-    // For POC we pick the first active company where inviter is owner.
+    const companyId = await this.getOwnedActiveCompanyId(currentUserId);
+    return this.inviteMember(companyId, currentUserId, payload);
+  }
+
+  async updateMemberInMyCompany(
+    currentUserId: string,
+    targetUserId: string,
+    payload: UpdateCompanyMemberDto,
+  ) {
+    const actorMembership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
+    const companyId = actorMembership.companyId;
+
+    if (targetUserId === currentUserId && payload.role) {
+      throw new BadRequestException('You cannot edit your own role via this endpoint');
+    }
+
+    const existingMembership = await (this.prisma as any).userCompany.findFirst({
+      where: { companyId, userId: targetUserId },
+    });
+    if (!existingMembership) {
+      throw new NotFoundException('Target user is not a member of your company');
+    }
+
+    const defaultWorkspace = await (this.prisma as any).workspace.findFirst({
+      where: { companyId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+
+    if (payload.name || payload.profilePictureUrl !== undefined) {
+      const userData: any = {};
+      if (payload.name) userData.name = payload.name.trim();
+      if (payload.profilePictureUrl !== undefined) userData.profilePictureUrl = payload.profilePictureUrl;
+      await this.prisma.user.update({
+        where: { id: targetUserId },
+        data: userData,
+      } as any);
+    }
+
+    let updatedMembership = existingMembership;
+    if (payload.role) {
+      if (payload.role === 'admin' && actorMembership.role !== 'owner') {
+        throw new BadRequestException('Only company owner can assign admin role');
+      }
+
+      updatedMembership = await (this.prisma as any).userCompany.update({
+        where: { id: existingMembership.id },
+        data: { role: payload.role },
+      });
+
+      // Keep role in default workspace aligned with company role.
+      if (defaultWorkspace?.id) {
+        const workspaceRole = payload.role === 'admin' ? 'admin' : 'member';
+        await (this.prisma as any).userWorkspace.upsert({
+          where: {
+            userId_workspaceId: {
+              userId: targetUserId,
+              workspaceId: defaultWorkspace.id,
+            },
+          },
+          update: { role: workspaceRole },
+          create: {
+            userId: targetUserId,
+            workspaceId: defaultWorkspace.id,
+            role: workspaceRole,
+          },
+        });
+      }
+    }
+
+    if (payload.overrides && payload.overrides.length > 0) {
+      if (!defaultWorkspace?.id) {
+        throw new BadRequestException('No default workspace found for company');
+      }
+
+      await this.prisma.$transaction(
+        payload.overrides.map((o) =>
+          (this.prisma as any).userPermissionOverride.upsert({
+            where: {
+              userId_permission_companyId_workspaceId: {
+                userId: targetUserId,
+                permission: o.permission,
+                companyId,
+                workspaceId: defaultWorkspace.id,
+              },
+            },
+            update: { effect: o.effect },
+            create: {
+              userId: targetUserId,
+              permission: o.permission,
+              effect: o.effect,
+              companyId,
+              workspaceId: defaultWorkspace.id,
+            },
+          }),
+        ),
+      );
+    }
+
+    return {
+      message: 'Company member updated successfully',
+      companyId,
+      userId: targetUserId,
+      membership: updatedMembership,
+    };
+  }
+
+  async removeMemberPermissionOverrideInMyCompany(
+    currentUserId: string,
+    targetUserId: string,
+    permissionRaw: string,
+  ) {
+    const companyId = await this.getOwnedActiveCompanyId(currentUserId);
+    const permission = permissionRaw as Permission;
+    if (!PERMISSIONS.includes(permission as any)) {
+      throw new BadRequestException('Invalid permission');
+    }
+
+    const defaultWorkspace = await (this.prisma as any).workspace.findFirst({
+      where: { companyId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+
+    if (!defaultWorkspace?.id) {
+      throw new BadRequestException('No default workspace found for company');
+    }
+
+    await (this.prisma as any).userPermissionOverride.deleteMany({
+      where: {
+        userId: targetUserId,
+        permission,
+        companyId,
+        workspaceId: defaultWorkspace.id,
+      },
+    });
+
+    return { message: 'Permission override removed', companyId, userId: targetUserId, permission };
+  }
+
+  private getEmailDomain(email: string): string {
+    const at = email.lastIndexOf('@');
+    if (at <= 0 || at === email.length - 1) {
+      throw new BadRequestException('Invalid email');
+    }
+    return email.slice(at + 1).toLowerCase();
+  }
+
+  private async getOwnedActiveCompanyId(currentUserId: string): Promise<string> {
     const membership = await (this.prisma as any).userCompany.findFirst({
       where: {
         userId: currentUserId,
@@ -454,20 +607,26 @@ export class CompanyService {
       orderBy: { joinedAt: 'desc' },
       select: { companyId: true },
     });
-
     if (!membership?.companyId) {
-      throw new BadRequestException('Only the company owner can invite members');
+      throw new BadRequestException('Only the company owner can perform this action');
     }
-
-    return this.inviteMember(membership.companyId, currentUserId, payload);
+    return membership.companyId;
   }
 
-  private getEmailDomain(email: string): string {
-    const at = email.lastIndexOf('@');
-    if (at <= 0 || at === email.length - 1) {
-      throw new BadRequestException('Invalid email');
+  private async getOwnerOrAdminActiveCompanyMembership(currentUserId: string): Promise<{ companyId: string; role: 'owner' | 'admin' }> {
+    const membership = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        userId: currentUserId,
+        role: { in: ['owner', 'admin'] },
+        company: { status: 'ACTIVE' },
+      },
+      orderBy: { joinedAt: 'desc' },
+      select: { companyId: true, role: true },
+    });
+    if (!membership?.companyId) {
+      throw new BadRequestException('Only company owner/admin can perform this action');
     }
-    return email.slice(at + 1).toLowerCase();
+    return membership as { companyId: string; role: 'owner' | 'admin' };
   }
 
   async listMembers(companyId: string, currentUserId: string) {

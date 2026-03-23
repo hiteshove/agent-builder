@@ -2,6 +2,7 @@ import { Injectable, ConflictException, NotFoundException } from '@nestjs/common
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import * as bcrypt from 'bcryptjs';
 
 @Injectable()
@@ -39,12 +40,13 @@ export class UserService {
       select: {
         id: true,
         name: true,
+        profilePictureUrl: true,
         email: true,
         provider: true,
         createdAt: true,
         updatedAt: true,
-      },
-    });
+      } as any,
+    } as any);
   }
 
   async findOne(id: string) {
@@ -53,6 +55,7 @@ export class UserService {
       select: {
         id: true,
         name: true,
+        profilePictureUrl: true,
         email: true,
         provider: true,
         providerId: true,
@@ -65,8 +68,8 @@ export class UserService {
             workspace: true,
           },
         },
-      },
-    });
+      } as any,
+    } as any);
 
     if (!user) {
       throw new NotFoundException('User not found');
@@ -98,12 +101,37 @@ export class UserService {
       select: {
         id: true,
         name:true,
+        profilePictureUrl: true,
         email: true,
         provider: true,
         createdAt: true,
         updatedAt: true,
-      },
-    });
+      } as any,
+    } as any);
+  }
+
+  async updateProfile(id: string, updateProfileDto: UpdateProfileDto) {
+    const data: any = {};
+    if (updateProfileDto.name !== undefined) {
+      data.name = updateProfileDto.name.trim();
+    }
+    if (updateProfileDto.profilePictureUrl !== undefined) {
+      data.profilePictureUrl = updateProfileDto.profilePictureUrl;
+    }
+
+    return this.prisma.user.update({
+      where: { id },
+      data,
+      select: {
+        id: true,
+        name: true,
+        profilePictureUrl: true,
+        email: true,
+        provider: true,
+        createdAt: true,
+        updatedAt: true,
+      } as any,
+    } as any);
   }
 
   async remove(id: string) {

@@ -1,11 +1,12 @@
-import { Controller, Get, Post, Body, Param, UseGuards, Patch } from '@nestjs/common';
-import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import { Controller, Get, Post, Body, Param, UseGuards, Patch, Delete } from '@nestjs/common';
+import { IsEmail, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
 import { CompanyService } from './company.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { SuperAdminGuard } from '../auth/guards/super-admin.guard';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
+import { UpdateCompanyMemberDto } from './dto/update-company-member.dto';
 
 /**
  * DTO for creating a company
@@ -14,6 +15,10 @@ class CreateCompanyDto {
   @IsString()
   @MinLength(1)
   name: string;
+
+  @IsOptional()
+  @IsUrl()
+  profilePictureUrl?: string;
 
   @IsOptional()
   @IsEmail()
@@ -147,6 +152,39 @@ export class CompanyController {
     @CurrentUser() user: any,
   ) {
     return this.companyService.inviteMemberToMyCompany(user.id, body);
+  }
+
+  /**
+   * Update an existing member in owner's company:
+   * - role (admin/member)
+   * - permission overrides (upsert)
+   */
+  @Patch('members/:userId')
+  @UseGuards(NotSuperAdminGuard)
+  updateMemberInMyCompany(
+    @Param('userId') targetUserId: string,
+    @Body() body: UpdateCompanyMemberDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.updateMemberInMyCompany(user.id, targetUserId, body);
+  }
+
+  /**
+   * Remove a specific permission override for a member
+   * in owner's company default workspace scope.
+   */
+  @Delete('members/:userId/permissions/:permission')
+  @UseGuards(NotSuperAdminGuard)
+  removeMemberPermissionOverrideInMyCompany(
+    @Param('userId') targetUserId: string,
+    @Param('permission') permission: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.removeMemberPermissionOverrideInMyCompany(
+      user.id,
+      targetUserId,
+      permission,
+    );
   }
 
   /**
