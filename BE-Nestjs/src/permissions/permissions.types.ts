@@ -8,7 +8,11 @@ export type Permission =
   | 'WORKSPACE_CREATE'
   | 'WORKSPACE_VIEW'
   | 'WORKSPACE_EDIT'
-  | 'WORKSPACE_DELETE';
+  | 'WORKSPACE_DELETE'
+  | 'KB_VIEW'
+  | 'KB_CREATE'
+  | 'KB_EDIT'
+  | 'KB_DELETE';
 
 export type PermissionEffect = 'ALLOW' | 'DENY';
 
@@ -21,6 +25,10 @@ export const PERMISSIONS: readonly Permission[] = [
   'WORKSPACE_VIEW',
   'WORKSPACE_EDIT',
   'WORKSPACE_DELETE',
+  'KB_VIEW',
+  'KB_CREATE',
+  'KB_EDIT',
+  'KB_DELETE',
 ] as const;
 
 export const PERMISSION_EFFECTS: readonly PermissionEffect[] = ['ALLOW', 'DENY'] as const;

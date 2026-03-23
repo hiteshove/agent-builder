@@ -48,6 +48,10 @@ enum Permission {
   WORKSPACE_VIEW
   WORKSPACE_EDIT
   WORKSPACE_DELETE
+  KB_VIEW
+  KB_CREATE
+  KB_EDIT
+  KB_DELETE
 }
 
 enum PermissionEffect {

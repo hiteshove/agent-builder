@@ -1,6 +1,7 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
+import { PermissionsService } from '../permissions/permissions.service';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -13,6 +14,7 @@ export class KnowledgeBaseService {
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
+    private permissionsService: PermissionsService,
   ) {
     this.uploadPath = this.configService.get<string>('UPLOAD_PATH', './uploads');
     this.maxFileUpload = this.configService.get<number>('MAX_FILE_UPLOAD', 10 * 1024 * 1024); // 10MB default
@@ -73,17 +75,14 @@ export class KnowledgeBaseService {
     // Find the file record
     const fileRecord = await this.prisma.knowledgeBaseFile.findUnique({
       where: { id: fileId },
+      select: { id: true, filePath: true, workspaceId: true, uploadedBy: true },
     });
 
     if (!fileRecord) {
       throw new NotFoundException('File not found');
     }
 
-    // Check if user has permission to delete (you might want to add workspace membership check)
-    // For now, we'll allow deletion if the user uploaded the file
-    if (fileRecord.uploadedBy !== userId) {
-      throw new BadRequestException('You do not have permission to delete this file');
-    }
+    await this.assertPermission(userId, fileRecord.workspaceId, 'KB_DELETE');
 
     // Delete file from disk
     if (fs.existsSync(fileRecord.filePath)) {
@@ -98,7 +97,9 @@ export class KnowledgeBaseService {
     return { message: 'File deleted successfully' };
   }
 
-  async getFiles(workspaceId: string) {
+  async getFiles(workspaceId: string, userId: string) {
+    await this.assertPermission(userId, workspaceId, 'KB_VIEW');
+
     const files = await this.prisma.knowledgeBaseFile.findMany({
       where: { workspaceId },
       // @ts-ignore - 'name' and 'parentId' exist in updated Prisma schema
@@ -118,7 +119,7 @@ export class KnowledgeBaseService {
     return files.map((file) => this.mapFileRecord(file));
   }
 
-  async getFileById(fileId: string) {
+  async getFileById(fileId: string, userId: string) {
     const file = await this.prisma.knowledgeBaseFile.findUnique({
       where: { id: fileId },
     });
@@ -127,10 +128,14 @@ export class KnowledgeBaseService {
       throw new NotFoundException('File not found');
     }
 
+    await this.assertPermission(userId, file.workspaceId, 'KB_VIEW');
+
     return this.mapFileRecord(file);
   }
 
-  async getFileCount(workspaceId: string) {
+  async getFileCount(workspaceId: string, userId: string) {
+    await this.assertPermission(userId, workspaceId, 'KB_VIEW');
+
     const currentCount = await this.prisma.knowledgeBaseFile.count({
       where: { workspaceId }
     });
@@ -283,6 +288,8 @@ export class KnowledgeBaseService {
       throw new NotFoundException('Item not found');
     }
 
+    await this.assertPermission(userId, item.workspaceId, 'KB_EDIT');
+
     const data: any = {};
 
     if (dto.name !== undefined) {
@@ -323,6 +330,22 @@ export class KnowledgeBaseService {
     });
 
     return this.mapFileRecord(updated);
+  }
+
+  private async assertPermission(
+    userId: string,
+    workspaceId: string,
+    permission: 'KB_VIEW' | 'KB_CREATE' | 'KB_EDIT' | 'KB_DELETE',
+  ) {
+    const decision = await this.permissionsService.check({
+      userId,
+      permission,
+      scope: { type: 'workspace', workspaceId },
+    });
+
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to access knowledge base resources');
+    }
   }
 
 }

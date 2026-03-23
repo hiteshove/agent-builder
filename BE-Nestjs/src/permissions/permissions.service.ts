@@ -97,6 +97,14 @@ export class PermissionsService {
         return role === 'owner' || role === 'admin';
       case 'WORKSPACE_DELETE':
         return role === 'owner';
+      case 'KB_VIEW':
+        return true;
+      case 'KB_CREATE':
+        return role === 'owner' || role === 'admin';
+      case 'KB_EDIT':
+        return role === 'owner' || role === 'admin';
+      case 'KB_DELETE':
+        return role === 'owner' || role === 'admin';
       default:
         return false;
     }

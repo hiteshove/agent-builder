@@ -16,6 +16,8 @@ import { KnowledgeBaseService } from './knowledge-base.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
+import { PermissionGuard } from '../permissions/permission.guard';
+import { RequirePermission } from '../permissions/require-permission.decorator';
 import { MultipleFileUploadInterceptor } from './interceptors/multiple-file-upload.interceptor';
 import {
   UploadFileDto,
@@ -36,6 +38,8 @@ export class KnowledgeBaseController {
   ) {}
 
   @Post('upload/:workspaceId')
+  @UseGuards(PermissionGuard)
+  @RequirePermission('KB_CREATE', { type: 'workspace', from: 'param', key: 'workspaceId' })
   @UseInterceptors(MultipleFileUploadInterceptor)
   async uploadFiles(
     @UploadedFiles() files: Express.Multer.File[],
@@ -68,21 +72,27 @@ export class KnowledgeBaseController {
   }
 
   @Get('files/:workspaceId')
-  async getFiles(@Param() getFilesDto: GetFilesDto) {
-    return this.knowledgeBaseService.getFiles(getFilesDto.workspaceId);
+  @UseGuards(PermissionGuard)
+  @RequirePermission('KB_VIEW', { type: 'workspace', from: 'param', key: 'workspaceId' })
+  async getFiles(@Param() getFilesDto: GetFilesDto, @CurrentUser() user: any) {
+    return this.knowledgeBaseService.getFiles(getFilesDto.workspaceId, user.id);
   }
 
   @Get('file/:fileId')
-  async getFile(@Param() getFileDto: GetFileDto) {
-    return this.knowledgeBaseService.getFileById(getFileDto.fileId);
+  async getFile(@Param() getFileDto: GetFileDto, @CurrentUser() user: any) {
+    return this.knowledgeBaseService.getFileById(getFileDto.fileId, user.id);
   }
 
   @Get('count/:workspaceId')
-  async getFileCount(@Param() fileCountDto: FileCountDto) {
-    return this.knowledgeBaseService.getFileCount(fileCountDto.workspaceId);
+  @UseGuards(PermissionGuard)
+  @RequirePermission('KB_VIEW', { type: 'workspace', from: 'param', key: 'workspaceId' })
+  async getFileCount(@Param() fileCountDto: FileCountDto, @CurrentUser() user: any) {
+    return this.knowledgeBaseService.getFileCount(fileCountDto.workspaceId, user.id);
   }
 
   @Post('folder/:workspaceId')
+  @UseGuards(PermissionGuard)
+  @RequirePermission('KB_CREATE', { type: 'workspace', from: 'param', key: 'workspaceId' })
   async createFolder(
     @Param() uploadFileDto: UploadFileDto,
     @Body() body: CreateFolderDto,
