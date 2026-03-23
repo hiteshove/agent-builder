@@ -38,9 +38,41 @@ export class CompanyService {
       },
     });
 
+    let ownerUserId: string | null = null;
+
     // Optionally assign an initial owner by email (different from creator)
     if (createCompanyDto.ownerEmail) {
-      await this.inviteOwner(company.id, { email: createCompanyDto.ownerEmail });
+      const ownerResult = await this.inviteOwner(company.id, { email: createCompanyDto.ownerEmail });
+      ownerUserId = ownerResult.userId;
+    }
+
+    // Always create a default workspace for the company.
+    // This ensures frontend login flows always find at least one workspace.
+    const defaultWorkspace = await (this.prisma as any).workspace.create({
+      data: {
+        name,
+        companyId: company.id,
+      },
+    });
+
+    // If owner is available, ensure owner has access to the default workspace.
+    if (ownerUserId) {
+      await (this.prisma as any).userWorkspace.upsert({
+        where: {
+          userId_workspaceId: {
+            userId: ownerUserId,
+            workspaceId: defaultWorkspace.id,
+          },
+        },
+        update: {
+          role: 'owner',
+        },
+        create: {
+          userId: ownerUserId,
+          workspaceId: defaultWorkspace.id,
+          role: 'owner',
+        },
+      });
     }
 
     return company;
