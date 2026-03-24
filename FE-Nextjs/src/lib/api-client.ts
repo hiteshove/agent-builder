@@ -118,6 +118,22 @@ export const api = {
     clearAllCache();
   },
 
+  /**
+   * Set password from invite link token
+   * Used when a user accepts an invite and sets their initial password
+   */
+  setPasswordFromInvite: async (
+    data: { token: string; password: string }
+  ): Promise<ApiResponse<AuthResponse>> => {
+    const response = await post<AuthResponse>("/auth/invite/set-password", data);
+
+    if (response.data?.access_token) {
+      setAuthToken(response.data.access_token);
+    }
+
+    return response;
+  },
+
   // ==========================================================================
   // Workspace Endpoints
   // ==========================================================================
