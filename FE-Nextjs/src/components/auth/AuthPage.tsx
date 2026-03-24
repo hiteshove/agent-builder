@@ -81,6 +81,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
               email: me.data.email,
               image: null,
               plan: 'Free Plan',
+              companyRole: me.data.companyRole ?? null,
             })
           );
         }
@@ -114,6 +115,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
               email: me.data.email,
               image: null,
               plan: 'Free Plan',
+              companyRole: me.data.companyRole ?? null,
             })
           );
         }

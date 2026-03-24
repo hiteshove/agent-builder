@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   User,
   Palette,
@@ -16,7 +16,8 @@ import {
   Check,
   ChevronLeft,
   Plug,
-  Users
+  Users,
+  Building2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,8 @@ import { setDefaultModel, setTemperature } from '@/store/slices/aiSlice';
 import { themeMetadata } from '@/config/themes';
 import ConnectionsSettings from './ConnectionsSettings';
 import TeamSettings from './TeamSettings';
+import WorkspaceSettings from './WorkspaceSettings';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface SettingsProps {
   user: {
@@ -40,24 +43,55 @@ interface SettingsProps {
   onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
 }
 
-type SettingsSection = 'profile' | 'appearance' | 'ai' | 'team' | 'security' | 'billing' | 'connectors';
+type SettingsSection = 'profile' | 'appearance' | 'ai' | 'workspace' | 'team' | 'security' | 'billing' | 'connectors';
 
 export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onUpdateProfile }) => {
   const dispatch = useDispatch();
   const searchParams = useSearchParams();
   const { mode: currentTheme, isCompact } = useSelector((state: RootState) => state.theme);
   const { defaultModel, temperature } = useSelector((state: RootState) => state.ai);
-  const userProfile = useSelector((state: RootState) => state.userProfile);
+  const {
+    role,
+    canInviteMembers,
+    canViewWorkspace,
+    canCreateWorkspace,
+    canEditWorkspace,
+    canDeleteWorkspace,
+    canViewWorkspaceSettings,
+    canViewTeamSettings,
+  } = usePermissions();
 
   const [activeSection, setActiveSection] = useState<SettingsSection>('profile');
+
+  const availableSections = useMemo<SettingsSection[]>(() => {
+    const sectionIds: SettingsSection[] = ['profile', 'appearance', 'ai'];
+
+    if (canViewWorkspaceSettings) {
+      sectionIds.push('workspace');
+    }
+
+    if (canViewTeamSettings) {
+      sectionIds.push('team');
+    }
+
+    sectionIds.push('connectors', 'security', 'billing');
+
+    return sectionIds;
+  }, [canViewWorkspaceSettings, canViewTeamSettings]);
 
   // Set active section from query params if available
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab && ['profile', 'appearance', 'ai', 'team', 'security', 'billing', 'connectors'].includes(tab)) {
+    if (tab && availableSections.includes(tab as SettingsSection)) {
       setActiveSection(tab as SettingsSection);
     }
-  }, [searchParams]);
+  }, [availableSections, searchParams]);
+
+  useEffect(() => {
+    if (!availableSections.includes(activeSection)) {
+      setActiveSection('profile');
+    }
+  }, [activeSection, availableSections]);
 
   // Profile state - initialized from Redux profile (which was initialized from session + localStorage)
   const [displayName, setDisplayName] = useState(user?.displayName || '');
@@ -100,7 +134,8 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'ai', label: 'AI configuration', icon: Cpu },
-    { id: 'team', label: 'Team', icon: Users },
+    ...(canViewWorkspaceSettings ? [{ id: 'workspace', label: 'Workspace', icon: Building2 }] : []),
+    ...(canViewTeamSettings ? [{ id: 'team', label: 'Team', icon: Users }] : []),
     { id: 'connectors', label: 'Connectors', icon: Plug },
     { id: 'security', label: 'Security', icon: ShieldCheck },
     { id: 'billing', label: 'Billing', icon: CreditCard },
@@ -444,8 +479,18 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
           </div>
         );
 
+      case 'workspace':
+        return (
+          <WorkspaceSettings
+            canViewWorkspace={canViewWorkspace}
+            canCreateWorkspace={canCreateWorkspace}
+            canEditWorkspace={canEditWorkspace}
+            canDeleteWorkspace={canDeleteWorkspace}
+          />
+        );
+
       case 'team':
-        return <TeamSettings userRole={userProfile?.companyRole} />;
+        return <TeamSettings userRole={role} canInviteMembers={canInviteMembers} />;
 
       case 'connectors':
         return <ConnectionsSettings />;

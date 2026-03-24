@@ -5,11 +5,13 @@ import { Dashboard } from '@/components/dashboard/Dashboard';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
 import { setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
+import type { Workspace } from '@/store/slices/workspaceSlice';
 import { addAgent, updateAgent, removeAgent } from '@/store/slices/agentSlice';
 import { ManageWorkspacesDialog } from '@/components/workspace/ManageWorkspacesDialog';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import type { Agent } from '@/types/api';
+import { usePermissions } from '@/hooks/usePermissions';
 
 export default function DashboardPage() {
     const { workspaces, currentWorkspace } = useSelector((state: RootState) => state.workspace);
@@ -17,12 +19,18 @@ export default function DashboardPage() {
     const dispatch = useDispatch();
     const router = useRouter();
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
+    const { canCreateWorkspace, canEditWorkspace, canDeleteWorkspace } = usePermissions();
 
     const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
-        const newWorkspace: any = {
+        if (!canCreateWorkspace) {
+            toast.error("You do not have permission to create workspaces.");
+            return;
+        }
+
+        const newWorkspace: Workspace = {
             id: Math.random().toString(36).substr(2, 9),
             name: workspaceData.name,
-            icon: workspaceData.icon,
+            icon: workspaceData.icon as Workspace['icon'],
             color: workspaceData.color,
             agentCount: 0,
         };
@@ -32,11 +40,21 @@ export default function DashboardPage() {
     };
 
     const handleEditWorkspace = (workspaceId: string, data: { name: string; color: string }) => {
+        if (!canEditWorkspace) {
+            toast.error("You do not have permission to edit workspaces.");
+            return;
+        }
+
         dispatch(updateWorkspace({ id: workspaceId, data }));
         toast.success("Workspace updated!");
     };
 
     const handleDeleteWorkspace = (workspaceId: string) => {
+        if (!canDeleteWorkspace) {
+            toast.error("You do not have permission to delete workspaces.");
+            return;
+        }
+
         dispatch(removeWorkspace(workspaceId));
         toast.success("Workspace deleted!");
     };
@@ -93,10 +111,13 @@ export default function DashboardPage() {
                 onCreateWorkspace={handleCreateWorkspace}
                 onEditWorkspace={handleEditWorkspace}
                 onDeleteWorkspace={handleDeleteWorkspace}
+                canCreateWorkspace={canCreateWorkspace}
+                canEditWorkspace={canEditWorkspace}
+                canDeleteWorkspace={canDeleteWorkspace}
             />
 
             <Dashboard
-                agents={agents as any[]}
+                agents={agents}
                 onSelectAgent={(agent) => router.push(`/agent/${agent.id}`)}
                 onCreateAgent={handleAgentCreated}
                 onStartStopAgent={handleStartStopAgent}

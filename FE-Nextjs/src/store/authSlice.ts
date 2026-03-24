@@ -1,24 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-
-// User type from API client
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  provider?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-// Workspace type from API client
-interface Workspace {
-  id: string;
-  name: string;
-  description?: string;
-  createdAt: string;
-  updatedAt: string;
-  ownerId: string;
-}
+import type { User, Workspace } from '@/types/api';
 
 interface AuthState {
   token: string | null;

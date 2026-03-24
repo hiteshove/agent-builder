@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setUser, setWorkspaces, clearAuth, setLoading, setToken } from '@/store/authSlice';
+import { setCompanyRole } from '@/store/slices/userProfileSlice';
 import { api, getAuthToken } from '@/lib/api-client';
 import { isTokenValid } from '@/lib/token-utils';
 
@@ -79,6 +80,7 @@ export const useAuthInitialization = () => {
           }
 
           dispatch(setUser(userResponse.data));
+          dispatch(setCompanyRole(userResponse.data.companyRole ?? null));
 
           const workspacesResponse = await api.getWorkspaces();
           if (workspacesResponse.data) {

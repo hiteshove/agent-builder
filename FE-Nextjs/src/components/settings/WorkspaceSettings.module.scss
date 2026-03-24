@@ -23,12 +23,12 @@
 .title {
   font-size: 1.5rem;
   font-weight: 600;
-  color: var(--color-gray-900);
+  color: var(--text-primary);
 }
 
 .subtitle {
   font-size: 0.875rem;
-  color: var(--color-gray-600);
+  color: var(--text-muted);
 }
 
 .actions {
@@ -47,7 +47,7 @@
 .empty {
   text-align: center;
   padding: 3rem;
-  color: var(--color-gray-500);
+  color: var(--text-muted);
   font-size: 0.875rem;
 }
 
@@ -63,13 +63,13 @@
   align-items: center;
   gap: 1rem;
   padding: 1.25rem;
-  background-color: white;
-  border: 1px solid var(--color-gray-200);
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
   border-radius: 0.75rem;
   transition: all 0.2s;
 
   &:hover {
-    border-color: var(--color-gray-300);
+    border-color: var(--border-primary);
     box-shadow: var(--shadow-sm);
   }
 }
@@ -80,8 +80,9 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  background-color: var(--color-primary-lighter);
-  color: var(--color-primary);
+  background-color: var(--bg-card);
+  color: var(--accent-primary);
+  border: 1px solid var(--border-secondary);
   border-radius: 0.5rem;
   flex-shrink: 0;
 }
@@ -102,12 +103,12 @@
 .workspaceName {
   font-size: 1rem;
   font-weight: 600;
-  color: var(--color-gray-900);
+  color: var(--text-primary);
 }
 
 .workspaceDescription {
   font-size: 0.875rem;
-  color: var(--color-gray-600);
+  color: var(--text-muted);
 }
 
 .workspaceActions {
@@ -122,23 +123,24 @@
   font-size: 0.75rem;
   font-weight: 500;
   border-radius: 999px;
-  background-color: var(--color-primary-lighter);
-  color: var(--color-primary);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-secondary);
+  color: var(--accent-primary);
 }
 
 .dangerButton {
-  color: #EF4444 !important;
+  color: var(--color-error) !important;
 
   &:hover {
-    background-color: #FEE2E2 !important;
+    background-color: rgba(239, 68, 68, 0.15) !important;
   }
 }
 
 .errorBanner {
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
-  background-color: #FEE2E2;
-  border: 1px solid #FECACA;
-  color: #B91C1C;
+  background-color: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: var(--color-error);
   font-size: 0.875rem;
 }

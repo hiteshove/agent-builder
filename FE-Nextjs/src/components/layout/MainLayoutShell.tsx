@@ -10,12 +10,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useDispatch, useSelector } from 'react-redux';
 import { RootState } from '@/store';
 import { setWorkspaces, setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
-import { initializeFromSession, setCompanyRole } from '@/store/slices/userProfileSlice';
+import { initializeFromSession } from '@/store/slices/userProfileSlice';
 import type { Workspace } from '@/store/slices/workspaceSlice';
 import type { Company } from '@/types/api';
 import { toast } from 'sonner';
 import { Plus, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface MainLayoutShellProps {
     children: React.ReactNode;
@@ -26,9 +27,16 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     const { workspaces, currentWorkspace } = useSelector((state: RootState) => state.workspace);
     const userProfile = useSelector((state: RootState) => state.userProfile);
     const authUser = useSelector((state: RootState) => state.auth.user);
+    const {
+        canViewWorkspace,
+        canCreateWorkspace,
+        canEditWorkspace,
+        canDeleteWorkspace,
+        canViewWorkspaceSettings,
+    } = usePermissions();
 
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
+    const [, setIsLoading] = useState(true);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [showCreateWorkspacePrompt, setShowCreateWorkspacePrompt] = useState(false);
     const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
@@ -41,6 +49,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 email: authUser.email,
                 image: null,
                 plan: 'Free Plan',
+                companyRole: authUser.companyRole ?? null,
             }));
         }
     }, [authUser, userProfile.isInitialized, dispatch]);
@@ -59,23 +68,18 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 const companiesResponse = await api.getMyCompanies();
                 if (companiesResponse.data) {
                     setCompanies(companiesResponse.data);
-                    
-                    // Set company role from first company
-                    if (companiesResponse.data.length > 0) {
-                        dispatch(setCompanyRole(companiesResponse.data[0].role));
-                    }
                 }
                 
                 // Fetch workspaces
                 const response = await api.getWorkspaces();
                 if (response.data && response.data.length > 0) {
                     // Map API response to Workspace type
-                    const mappedWorkspaces: Workspace[] = response.data.map((ws: any) => ({
-                        id: ws.id || ws._id,
+                    const mappedWorkspaces: Workspace[] = response.data.map((ws) => ({
+                        id: ws.id,
                         name: ws.name,
-                        icon: ws.icon || 'folder',
-                        color: ws.color || '#10b981',
-                        agentCount: ws.agentCount || 0,
+                        icon: 'folder',
+                        color: '#10b981',
+                        agentCount: 0,
                     }));
                     dispatch(setWorkspaces(mappedWorkspaces));
                     if (!currentWorkspace) {
@@ -94,9 +98,14 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
             }
         };
         fetchData();
-    }, [dispatch, authUser]);
+    }, [dispatch, authUser, currentWorkspace]);
 
     const handleCreateFirstWorkspace = async () => {
+        if (!canCreateWorkspace) {
+            toast.error("You do not have permission to create workspaces.");
+            return;
+        }
+
         if (companies.length === 0) {
             toast.error("No company found. Please contact support.");
             return;
@@ -132,6 +141,11 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     };
 
     const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
+        if (!canCreateWorkspace) {
+            toast.error("You do not have permission to create workspaces.");
+            return;
+        }
+
         if (companies.length === 0) {
             toast.error("No company found. Please contact support.");
             return;
@@ -162,6 +176,11 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     };
 
     const handleEditWorkspace = async (workspaceId: string, data: { name: string; color: string }) => {
+        if (!canEditWorkspace) {
+            toast.error("You do not have permission to edit workspaces.");
+            return;
+        }
+
         try {
             // Call API (optional - may not exist yet)
             // await api.updateWorkspace(workspaceId, data);
@@ -175,6 +194,11 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     };
 
     const handleDeleteWorkspace = async (workspaceId: string) => {
+        if (!canDeleteWorkspace) {
+            toast.error("You do not have permission to delete workspaces.");
+            return;
+        }
+
         try {
             // Call API (optional - may not exist yet)
             // await api.deleteWorkspace(workspaceId);
@@ -213,6 +237,9 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 onCreateWorkspace={handleCreateWorkspace}
                 onEditWorkspace={handleEditWorkspace}
                 onDeleteWorkspace={handleDeleteWorkspace}
+                canCreateWorkspace={canCreateWorkspace}
+                canEditWorkspace={canEditWorkspace}
+                canDeleteWorkspace={canDeleteWorkspace}
             />
 
             <AppSidebar
@@ -220,7 +247,17 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 workspaces={workspaces}
                 currentWorkspace={currentWorkspace || workspaces[0]}
                 onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
-                onOpenManageWorkspaces={() => setIsManageWorkspacesOpen(true)}
+                onOpenManageWorkspaces={() => {
+                    if (!canViewWorkspaceSettings) {
+                        toast.error('You do not have permission to manage workspaces.');
+                        return;
+                    }
+
+                    setIsManageWorkspacesOpen(true);
+                }}
+                canViewWorkspaces={canViewWorkspace}
+                canCreateWorkspace={canCreateWorkspace}
+                canManageWorkspaces={canViewWorkspaceSettings}
             />
 
             <main className={cn(
@@ -242,24 +279,30 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                                 Welcome to Agent Builder!
                             </h2>
                             <p className="text-gray-600 mb-6">
-                                You don't have any workspaces yet. Create your first workspace to get started building AI agents.
+                                You do not have any workspaces yet. Create your first workspace to get started building AI agents.
                             </p>
-                            <Button
-                                onClick={handleCreateFirstWorkspace}
-                                disabled={isCreatingWorkspace}
-                                className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-medium"
-                            >
-                                {isCreatingWorkspace ? (
-                                    <motion.div
-                                        animate={{ rotate: 360 }}
-                                        transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                                        className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full mr-2"
-                                    />
-                                ) : (
-                                    <Plus className="w-5 h-5 mr-2" />
-                                )}
-                                Create Your First Workspace
-                            </Button>
+                            {canCreateWorkspace ? (
+                                <Button
+                                    onClick={handleCreateFirstWorkspace}
+                                    disabled={isCreatingWorkspace}
+                                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-6 py-3 rounded-xl font-medium"
+                                >
+                                    {isCreatingWorkspace ? (
+                                        <motion.div
+                                            animate={{ rotate: 360 }}
+                                            transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                                            className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full mr-2"
+                                        />
+                                    ) : (
+                                        <Plus className="w-5 h-5 mr-2" />
+                                    )}
+                                    Create Your First Workspace
+                                </Button>
+                            ) : (
+                                <p className="text-sm text-gray-500">
+                                    You do not have permission to manage workspaces.
+                                </p>
+                            )}
                         </motion.div>
                     </div>
                 ) : (

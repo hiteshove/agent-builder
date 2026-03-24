@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   Home,
   Compass,
   Database,
   Plus,
-  Orbit,
   MoreVertical,
   PanelLeftClose,
   PanelLeftOpen,
@@ -26,11 +25,19 @@ import type { Workspace } from '@/components/workspace/WorkspaceSelector';
 import Image from 'next/image';
 
 interface AppSidebarProps {
-  user: any;
+  user: {
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    email?: string | null;
+    plan?: string | null;
+  };
   workspaces: Workspace[];
   currentWorkspace: Workspace;
   onSelectWorkspace: (workspace: Workspace) => void;
   onOpenManageWorkspaces: () => void;
+  canViewWorkspaces?: boolean;
+  canCreateWorkspace?: boolean;
+  canManageWorkspaces?: boolean;
 }
 
 const iconMap = {
@@ -46,6 +53,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   currentWorkspace,
   onSelectWorkspace,
   onOpenManageWorkspaces,
+  canViewWorkspaces = true,
+  canCreateWorkspace = true,
+  canManageWorkspaces = true,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isHeaderHovered, setIsHeaderHovered] = useState(false);
@@ -187,6 +197,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       {/* Workspace Selector Section */}
       <div className="w-full px-3 py-4 border-t border-white/5">
+        {!canViewWorkspaces ? (
+          <div className="px-2 py-3 text-[10px] leading-4 text-zinc-500">
+            You do not have permission to view workspaces.
+          </div>
+        ) : (
         <div className="relative">
           {/* Workspace Menu Dropdown */}
           <AnimatePresence>
@@ -273,38 +288,42 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
                   {/* New Workspace & Manage Workspaces */}
                   <div className="p-2 pt-0">
-                    <button
-                      onClick={() => {
-                        onOpenManageWorkspaces();
-                        setIsWorkspaceMenuOpen(false);
-                      }}
-                      className={cn(
-                        "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
-                        "hover:bg-white/5",
-                        "transition-all duration-200 group"
-                      )}
-                    >
-                      <Plus className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                      <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
-                        New workspace
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        onOpenManageWorkspaces();
-                        setIsWorkspaceMenuOpen(false);
-                      }}
-                      className={cn(
-                        "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
-                        "hover:bg-white/5",
-                        "transition-all duration-200 group"
-                      )}
-                    >
-                      <MoreVertical className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                      <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
-                        Manage workspaces
-                      </span>
-                    </button>
+                    {canCreateWorkspace && (
+                      <button
+                        onClick={() => {
+                          onOpenManageWorkspaces();
+                          setIsWorkspaceMenuOpen(false);
+                        }}
+                        className={cn(
+                          "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
+                          "hover:bg-white/5",
+                          "transition-all duration-200 group"
+                        )}
+                      >
+                        <Plus className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
+                        <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
+                          New workspace
+                        </span>
+                      </button>
+                    )}
+                    {canManageWorkspaces && (
+                      <button
+                        onClick={() => {
+                          onOpenManageWorkspaces();
+                          setIsWorkspaceMenuOpen(false);
+                        }}
+                        className={cn(
+                          "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
+                          "hover:bg-white/5",
+                          "transition-all duration-200 group"
+                        )}
+                      >
+                        <MoreVertical className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
+                        <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
+                          Manage workspaces
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </motion.div>
               </>
@@ -364,6 +383,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             })()}
           </button>
         </div>
+        )}
       </div>
 
       {/* Profile Section */}

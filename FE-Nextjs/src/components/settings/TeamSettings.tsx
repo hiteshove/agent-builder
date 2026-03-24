@@ -24,13 +24,14 @@ const AVAILABLE_PERMISSIONS: { key: Permission; label: string; category: string 
 
 interface TeamSettingsProps {
   userRole?: CompanyMemberRole | null;
+  canInviteMembers?: boolean;
 }
 
 type PermissionOverrideState = {
   [key in Permission]?: PermissionEffect;
 };
 
-export default function TeamSettings({ userRole }: TeamSettingsProps) {
+export default function TeamSettings({ userRole, canInviteMembers }: TeamSettingsProps) {
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +43,8 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
   const [showOverrides, setShowOverrides] = useState(false);
   const [permissionOverrides, setPermissionOverrides] = useState<PermissionOverrideState>({});
 
-  const canInvite = userRole === 'owner' || userRole === 'admin';
+  const canInviteByRole = userRole === 'owner' || userRole === 'admin';
+  const canInvite = canInviteMembers ?? canInviteByRole;
   const canInviteAdmin = userRole === 'owner';
 
   const fetchMembers = useCallback(async () => {
@@ -81,6 +83,12 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
 
   const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!canInvite) {
+      setInviteError('You do not have permission to invite team members.');
+      return;
+    }
+
     setInviting(true);
     setInviteError(null);
     setInviteSuccess(null);
@@ -404,6 +412,12 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
             </Button>
           </form>
         </div>
+      )}
+
+      {!canInvite && (
+        <p className="text-xs text-[var(--text-muted)]">
+          You do not have permission to invite members.
+        </p>
       )}
 
       {/* Members List */}

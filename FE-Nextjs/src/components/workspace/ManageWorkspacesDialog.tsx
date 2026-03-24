@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Plus, Pencil, Trash2, FolderOpen, Briefcase, Code, Users as UsersIcon, Check } from 'lucide-react';
+import { X, Plus, Pencil, Trash2, FolderOpen, Briefcase, Code, Users as UsersIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import type { Workspace } from '@/components/workspace/WorkspaceSelector';
@@ -12,6 +12,9 @@ interface ManageWorkspacesDialogProps {
   onCreateWorkspace: (workspace: { name: string; icon: string; color: string }) => void;
   onEditWorkspace?: (workspaceId: string, data: { name: string; color: string }) => void;
   onDeleteWorkspace?: (workspaceId: string) => void;
+  canCreateWorkspace?: boolean;
+  canEditWorkspace?: boolean;
+  canDeleteWorkspace?: boolean;
 }
 
 const iconMap = {
@@ -42,6 +45,9 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
   onCreateWorkspace,
   onEditWorkspace,
   onDeleteWorkspace,
+  canCreateWorkspace = true,
+  canEditWorkspace = true,
+  canDeleteWorkspace = true,
 }) => {
   const [isCreating, setIsCreating] = useState(false);
   const [newWorkspaceName, setNewWorkspaceName] = useState('');
@@ -56,6 +62,10 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
   const [deletingWorkspaceId, setDeletingWorkspaceId] = useState<string | null>(null);
 
   const handleCreate = () => {
+    if (!canCreateWorkspace) {
+      return;
+    }
+
     if (newWorkspaceName.trim()) {
       onCreateWorkspace({
         name: newWorkspaceName.trim(),
@@ -82,6 +92,10 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
   };
   
   const handleStartEdit = (workspace: Workspace) => {
+    if (!canEditWorkspace) {
+      return;
+    }
+
     setEditingWorkspaceId(workspace.id);
     setEditWorkspaceName(workspace.name);
     setEditWorkspaceColor(workspace.color);
@@ -89,6 +103,10 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
   };
   
   const handleSaveEdit = () => {
+    if (!canEditWorkspace) {
+      return;
+    }
+
     if (editingWorkspaceId && editWorkspaceName.trim()) {
       onEditWorkspace?.(editingWorkspaceId, {
         name: editWorkspaceName.trim(),
@@ -107,6 +125,10 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
   };
   
   const handleDelete = (workspaceId: string) => {
+    if (!canDeleteWorkspace) {
+      return;
+    }
+
     onDeleteWorkspace?.(workspaceId);
     setDeletingWorkspaceId(null);
   };
@@ -166,7 +188,7 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
               <div className="relative px-8 py-8 space-y-6 max-h-[calc(100vh-200px)] overflow-y-auto">
                 {/* New Workspace Section */}
                 <AnimatePresence mode="wait">
-                  {isCreating ? (
+                  {canCreateWorkspace && isCreating ? (
                     <motion.div
                       key="create-form"
                       initial={{ opacity: 0, height: 0 }}
@@ -250,7 +272,7 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
                         </button>
                       </div>
                     </motion.div>
-                  ) : (
+                  ) : canCreateWorkspace ? (
                     <motion.button
                       key="create-button"
                       initial={{ opacity: 0 }}
@@ -276,6 +298,15 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
                         </span>
                       </div>
                     </motion.button>
+                  ) : (
+                    <div
+                      className={cn(
+                        "w-full rounded-2xl border border-white/10 bg-white/5 px-5 py-4",
+                        "text-sm text-zinc-400"
+                      )}
+                    >
+                      You do not have permission to create workspaces.
+                    </div>
                   )}
                 </AnimatePresence>
 
@@ -384,7 +415,7 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
                                   <WorkspaceIcon className="w-6 h-6 text-white" />
                                 </div>
                                 <div className="flex-1">
-                                  <p className="text-white font-bold mb-1">Delete "{workspace.name}"?</p>
+                                  <p className="text-white font-bold mb-1">Delete {workspace.name}?</p>
                                   <p className="text-sm text-zinc-400">This action cannot be undone.</p>
                                 </div>
                               </div>
@@ -432,22 +463,28 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
                               </div>
 
                               {/* Action Buttons */}
-                              <div className="flex items-center gap-2 shrink-0">
-                                <button
-                                  onClick={() => handleStartEdit(workspace)}
-                                  className="w-9 h-9 rounded-[10px] bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all"
-                                  title="Edit workspace"
-                                >
-                                  <Pencil className="w-4 h-4 text-zinc-400" />
-                                </button>
-                                <button
-                                  onClick={() => setDeletingWorkspaceId(workspace.id)}
-                                  className="w-9 h-9 rounded-[10px] bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center transition-all"
-                                  title="Delete workspace"
-                                >
-                                  <Trash2 className="w-4 h-4 text-red-400" />
-                                </button>
-                              </div>
+                              {(canEditWorkspace || canDeleteWorkspace) && (
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {canEditWorkspace && (
+                                    <button
+                                      onClick={() => handleStartEdit(workspace)}
+                                      className="w-9 h-9 rounded-[10px] bg-white/5 hover:bg-white/10 flex items-center justify-center transition-all"
+                                      title="Edit workspace"
+                                    >
+                                      <Pencil className="w-4 h-4 text-zinc-400" />
+                                    </button>
+                                  )}
+                                  {canDeleteWorkspace && (
+                                    <button
+                                      onClick={() => setDeletingWorkspaceId(workspace.id)}
+                                      className="w-9 h-9 rounded-[10px] bg-red-500/10 hover:bg-red-500/20 flex items-center justify-center transition-all"
+                                      title="Delete workspace"
+                                    >
+                                      <Trash2 className="w-4 h-4 text-red-400" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

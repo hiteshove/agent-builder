@@ -94,6 +94,11 @@ export type User = {
   email: string;
   name: string;
   provider?: string;
+  companyId?: string | null;
+  companyRole?: 'owner' | 'admin' | 'member' | null;
+  workspaceId?: string | null;
+  workspaceRole?: 'owner' | 'admin' | 'member' | 'viewer' | null;
+  permissions?: Permission[];
   createdAt?: string;
   updatedAt?: string;
 };

@@ -6,6 +6,7 @@ import { api } from '@/lib/api-client';
 import { CreateWorkspaceDialog } from '@/components/workspace/CreateWorkspaceDialog';
 import { Button } from '@/components/ui/button';
 import type { Workspace } from '@/store/slices/workspaceSlice';
+import type { Workspace as ApiWorkspace } from '@/types/api';
 import styles from './WorkspaceSettings.module.scss';
 
 type ActionState = {
@@ -13,7 +14,19 @@ type ActionState = {
   type: 'switch' | 'delete';
 } | null;
 
-export default function WorkspaceSettings() {
+interface WorkspaceSettingsProps {
+  canViewWorkspace?: boolean;
+  canCreateWorkspace?: boolean;
+  canEditWorkspace?: boolean;
+  canDeleteWorkspace?: boolean;
+}
+
+export default function WorkspaceSettings({
+  canViewWorkspace = true,
+  canCreateWorkspace = true,
+  canEditWorkspace = true,
+  canDeleteWorkspace = true,
+}: WorkspaceSettingsProps) {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { workspaces, currentWorkspace } = useAppSelector((state) => state.workspace);
@@ -22,9 +35,15 @@ export default function WorkspaceSettings() {
   const [actionState, setActionState] = useState<ActionState>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [editWorkspace, setEditWorkspace] = useState<Workspace | null>(null);
+  const [_editWorkspace, setEditWorkspace] = useState<Workspace | null>(null);
+
+  const canManageWorkspace = canCreateWorkspace || canEditWorkspace || canDeleteWorkspace;
 
   const fetchWorkspaces = useCallback(async () => {
+    if (!canViewWorkspace) {
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -37,13 +56,17 @@ export default function WorkspaceSettings() {
         // For migration speed, we cast or simple map. 
         // The Slice uses { icon, color, agentCount }. API uses { description, ownerId }.
         // We need to adapt.
-        const mappedWorkspaces = response.data.map((w: any) => ({
-          id: w.id,
-          name: w.name,
-          icon: w.icon || 'folder',
-          color: w.color || '#10b981',
-          agentCount: w.agentCount || 0
-        }));
+        const mappedWorkspaces = response.data.map((w) => {
+          const workspaceWithUi = w as ApiWorkspace & Partial<Workspace>;
+
+          return {
+            id: workspaceWithUi.id,
+            name: workspaceWithUi.name,
+            icon: workspaceWithUi.icon ?? 'folder',
+            color: workspaceWithUi.color ?? '#10b981',
+            agentCount: workspaceWithUi.agentCount ?? 0,
+          };
+        });
         dispatch(setWorkspaces(mappedWorkspaces));
       } else {
         setError(response.error || 'Failed to load workspaces');
@@ -54,9 +77,14 @@ export default function WorkspaceSettings() {
     } finally {
       setLoading(false);
     }
-  }, [dispatch]);
+  }, [canViewWorkspace, dispatch]);
 
   const handleOpenCreate = () => {
+    if (!canCreateWorkspace) {
+      setError('You do not have permission to create workspaces.');
+      return;
+    }
+
     setShowCreateModal(true);
     setError(null);
   };
@@ -73,10 +101,20 @@ export default function WorkspaceSettings() {
   };
 
   const handleEditWorkspace = (workspace: Workspace) => {
+    if (!canEditWorkspace) {
+      setError('You do not have permission to edit workspaces.');
+      return;
+    }
+
     setEditWorkspace(workspace);
   };
 
   const handleDeleteWorkspace = async (workspace: Workspace) => {
+    if (!canDeleteWorkspace) {
+      setError('You do not have permission to delete workspaces.');
+      return;
+    }
+
     if (!confirm(`Delete ${workspace.name}?`)) return;
 
     setActionState({ id: workspace.id, type: 'delete' });
@@ -91,24 +129,51 @@ export default function WorkspaceSettings() {
   };
 
   const handleWorkspaceCreated = (data: { name: string; icon: string; color: string }) => {
+    if (!canCreateWorkspace) {
+      setError('You do not have permission to create workspaces.');
+      return;
+    }
+
     // Create local optimistically
     const newWs: Workspace = {
       id: Math.random().toString(36).substr(2, 9),
       ...data,
-      icon: data.icon as any,
+      icon: data.icon as Workspace['icon'],
       agentCount: 0
     };
     dispatch(addWorkspace(newWs));
     dispatch(setCurrentWorkspace(newWs));
 
-    api.createWorkspace(data as any).catch(console.error);
+    void (async () => {
+      try {
+        const companiesResponse = await api.getMyCompanies();
+        const companyId = companiesResponse.data?.[0]?.id;
+
+        if (!companyId) {
+          return;
+        }
+
+        await api.createWorkspace({
+          name: data.name,
+          companyId,
+        });
+
+        await fetchWorkspaces();
+      } catch (creationError) {
+        console.error(creationError);
+      }
+    })();
     setShowCreateModal(false);
   };
 
   useEffect(() => {
+    if (!canViewWorkspace) {
+      return;
+    }
+
     // Only fetch if empty to avoid overriding
     if (workspaces.length <= 1) fetchWorkspaces();
-  }, [fetchWorkspaces, workspaces.length]);
+  }, [canViewWorkspace, fetchWorkspaces, workspaces.length]);
 
   return (
     <div className={styles.container}>
@@ -121,24 +186,41 @@ export default function WorkspaceSettings() {
           <Button variant="outline" size="sm" onClick={fetchWorkspaces} disabled={loading}>
             {loading ? 'Refreshing...' : 'Refresh'}
           </Button>
-          <Button variant="default" onClick={handleOpenCreate}>
-            New Workspace
-          </Button>
+          {canCreateWorkspace && (
+            <Button variant="default" onClick={handleOpenCreate}>
+              New Workspace
+            </Button>
+          )}
         </div>
       </div>
 
       {error && <div className={styles.errorBanner}>{error}</div>}
 
+      {!canViewWorkspace && (
+        <div className={styles.empty}>
+          <p>You do not have permission to view workspaces.</p>
+        </div>
+      )}
 
+      {canViewWorkspace && !canManageWorkspace && (
+        <p className={styles.subtitle}>You do not have permission to manage workspaces.</p>
+      )}
+
+
+      {canViewWorkspace && (
       <div className={styles.workspaceList}>
         {loading && workspaces.length === 0 ? (
           <div className={styles.loading}>Loading workspaces...</div>
         ) : workspaces.length === 0 ? (
           <div className={styles.empty}>
             <p>No workspaces found.</p>
-            <Button variant="default" size="sm" onClick={handleOpenCreate}>
-              Create your first workspace
-            </Button>
+            {canCreateWorkspace ? (
+              <Button variant="default" size="sm" onClick={handleOpenCreate}>
+                Create your first workspace
+              </Button>
+            ) : (
+              <p className={styles.subtitle}>You do not have permission to create workspaces.</p>
+            )}
           </div>
         ) : (
           workspaces.map((workspace) => {
@@ -180,29 +262,34 @@ export default function WorkspaceSettings() {
                   >
                     {isCurrent ? 'Current' : isSwitching ? 'Switching...' : 'Switch'}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleEditWorkspace(workspace)}
-                    disabled={isDeleting}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={styles.dangerButton}
-                    onClick={() => handleDeleteWorkspace(workspace)}
-                    disabled={isDeleting}
-                  >
-                    {isDeleting ? 'Removing...' : 'Remove'}
-                  </Button>
+                  {canEditWorkspace && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleEditWorkspace(workspace)}
+                      disabled={isDeleting}
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {canDeleteWorkspace && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={styles.dangerButton}
+                      onClick={() => handleDeleteWorkspace(workspace)}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? 'Removing...' : 'Remove'}
+                    </Button>
+                  )}
                 </div>
               </div>
             );
           })
         )}
       </div>
+      )}
 
       <CreateWorkspaceDialog
         isOpen={showCreateModal}
