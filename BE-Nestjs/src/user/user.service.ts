@@ -41,6 +41,7 @@ export class UserService {
         id: true,
         name: true,
         profilePictureUrl: true,
+        isActive: true,
         email: true,
         provider: true,
         createdAt: true,
@@ -59,6 +60,7 @@ export class UserService {
         email: true,
         provider: true,
         providerId: true,
+        isActive: true,
         createdAt: true,
         updatedAt: true,
         termsAcceptedAt: true,
@@ -102,6 +104,7 @@ export class UserService {
         id: true,
         name:true,
         profilePictureUrl: true,
+        isActive: true,
         email: true,
         provider: true,
         createdAt: true,
@@ -126,6 +129,7 @@ export class UserService {
         id: true,
         name: true,
         profilePictureUrl: true,
+        isActive: true,
         email: true,
         provider: true,
         createdAt: true,
@@ -175,6 +179,20 @@ export class UserService {
         },
       },
     });
+  }
+
+  async setActivation(id: string, isActive: boolean) {
+    return this.prisma.user.update({
+      where: { id },
+      data: { isActive },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        isActive: true,
+        updatedAt: true,
+      } as any,
+    } as any);
   }
 }
 

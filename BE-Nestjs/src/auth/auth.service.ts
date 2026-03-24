@@ -22,6 +22,11 @@ export class AuthService {
       return null;
     }
 
+    const anyUser = user as any;
+    if (!anyUser.isActive) {
+      return null;
+    }
+
     const isPasswordValid = await this.userService.validatePassword(password, user.passwordHash);
     
     if (!isPasswordValid) {
@@ -209,6 +214,10 @@ export class AuthService {
 
   async validateToken(payload: any) {
     const user = await this.userService.findOne(payload.sub);
+    const anyUser = user as any;
+    if (!anyUser?.isActive) {
+      return null;
+    }
     return user;
   }
 

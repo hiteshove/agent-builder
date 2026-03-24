@@ -71,6 +71,8 @@ All user endpoints are under `/users` prefix and require authentication.
 | GET | `/users/:id` | Get user by ID |
 | PATCH | `/users/:id` | Update user |
 | DELETE | `/users/:id` | Delete user |
+| PATCH | `/admin/users/:id/activate` | Activate user account (Super Admin) |
+| PATCH | `/admin/users/:id/deactivate` | Deactivate user account (Super Admin) |
 
 ### Request Examples
 

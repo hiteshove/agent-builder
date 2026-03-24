@@ -69,6 +69,7 @@ model User {
   email        String      @unique
   name         String      
   profilePictureUrl String?
+  isActive     Boolean     @default(true)
   passwordHash String?
   provider     Provider    @default(LOCAL)
   providerId   String?
