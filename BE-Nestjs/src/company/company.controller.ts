@@ -116,17 +116,6 @@ export class CompanyController {
   }
 
   /**
-   * Get details of a company by ID (including workspaces).
-   * Only accessible by Super Admin.
-   * @param id - Company ID
-   */
-  @Get(':id')
-  @UseGuards(SuperAdminGuard)
-  findOne(@Param('id') id: string) {
-    return this.companyService.findOne(id);
-  }
-
-  /**
    * Invite a member to a company.
    * @param companyId - Company ID
    * @param body - Member's email and optional role
@@ -188,13 +177,34 @@ export class CompanyController {
   }
 
   /**
+   * List members of the current owner/admin's company (no companyId required).
+   */
+  @Get('members')
+  @UseGuards(NotSuperAdminGuard)
+  listMembersForMyCompany(@CurrentUser() user: any) {
+    return this.companyService.listMembersForMyCompany(user.id);
+  }
+
+  /**
    * List members of a company.
+   * Super Admin only.
    * @param companyId - Company ID
-   * @param user - Current user
    */
   @Get(':id/members')
-  listMembers(@Param('id') companyId: string, @CurrentUser() user: any) {
-    return this.companyService.listMembers(companyId, user.id);
+  @UseGuards(SuperAdminGuard)
+  listMembers(@Param('id') companyId: string) {
+    return this.companyService.listMembersAsSuperAdmin(companyId);
+  }
+
+  /**
+   * Get details of a company by ID (including workspaces).
+   * Only accessible by Super Admin.
+   * @param id - Company ID
+   */
+  @Get(':id')
+  @UseGuards(SuperAdminGuard)
+  findOne(@Param('id') id: string) {
+    return this.companyService.findOne(id);
   }
 
   /**

@@ -168,6 +168,11 @@ All company endpoints are under `/companies` prefix and require authentication.
 | GET | `/companies` | Get all companies | Super Admin |
 | GET | `/companies/:id` | Get company details (with workspaces) | Super Admin |
 | POST | `/companies/:id/owners` | Invite or assign a company owner by email | Super Admin |
+| GET | `/companies/:id/members` | List members of a specific company | Super Admin |
+| GET | `/companies/members` | List members of current owner/admin's company | Owner/Admin |
+| POST | `/companies/members/invite` | Invite member to current owner's company | Owner/Admin |
+| PATCH | `/companies/members/:userId` | Update member in current owner's company | Owner/Admin |
+| DELETE | `/companies/members/:userId/permissions/:permission` | Remove member permission override in current owner's company | Owner/Admin |
 
 
 ## Agents

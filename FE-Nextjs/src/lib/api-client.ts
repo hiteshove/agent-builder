@@ -211,9 +211,8 @@ export const api = {
    * Get members of a company
    */
   getCompanyMembers: async (
-    companyId: string
   ): Promise<ApiResponse<CompanyMember[]>> => {
-    return get<CompanyMember[]>(`/companies/${companyId}/members`);
+    return get<CompanyMember[]>(`/companies/members`);
   },
 
   // ==========================================================================

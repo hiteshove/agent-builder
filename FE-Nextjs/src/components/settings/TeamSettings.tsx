@@ -59,12 +59,8 @@ export default function TeamSettings({ userRole }: TeamSettingsProps) {
         return;
       }
 
-      // Get the first active company
-      const company = companiesResponse.data[0];
-      const companyId = company.id;
-
       // Fetch members
-      const membersResponse = await api.getCompanyMembers(companyId);
+      const membersResponse = await api.getCompanyMembers();
 
       if (membersResponse.data) {
         setMembers(membersResponse.data);

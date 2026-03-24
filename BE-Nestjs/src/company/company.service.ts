@@ -766,6 +766,35 @@ export class CompanyService {
     });
   }
 
+  async listMembersForMyCompany(currentUserId: string) {
+    const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
+    return this.listMembersAsSuperAdmin(membership.companyId);
+  }
+
+  async listMembersAsSuperAdmin(companyId: string) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    return (this.prisma as any).userCompany.findMany({
+      where: { companyId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+          },
+        },
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+  }
+
   async suspendCompany(companyId: string) {
     const company = await (this.prisma as any).company.update({
       where: { id: companyId },
