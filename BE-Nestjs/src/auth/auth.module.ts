@@ -7,6 +7,7 @@ import { OAuthService } from './oauth.service';
 import { AuthController } from './auth.controller';
 import { UserModule } from '../user/user.module';
 import { WorkspaceModule } from '../workspace/workspace.module';
+import { PermissionsModule } from '../permissions/permissions.module';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
 import { SuperAdminSeeder } from './super-admin.seeder';
@@ -15,6 +16,7 @@ import { SuperAdminSeeder } from './super-admin.seeder';
   imports: [
     UserModule,
     WorkspaceModule,
+    PermissionsModule,
     PassportModule,
     ConfigModule,
     JwtModule.register({

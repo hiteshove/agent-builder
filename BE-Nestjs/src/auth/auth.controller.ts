@@ -80,7 +80,7 @@ export class AuthController {
     @UseGuards(JwtAuthGuard)
     @Get('me')
     async getMe(@CurrentUser() user: any) {
-        return user;
+        return this.authService.getCurrentUserAccessProfile(user.id);
     }
 
     /**

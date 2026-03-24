@@ -6,6 +6,8 @@ import { RegisterDto } from './dto/register.dto';
 import { SignupCompanyDto } from './dto/signup-company.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcryptjs';
+import { PermissionsService } from '../permissions/permissions.service';
+import { PERMISSIONS } from '../permissions/permissions.types';
 
 @Injectable()
 export class AuthService {
@@ -13,6 +15,7 @@ export class AuthService {
     private userService: UserService,
     private jwtService: JwtService,
     private prisma: PrismaService,
+    private permissionsService: PermissionsService,
   ) {}
 
   async validateUser(email: string, password: string): Promise<any> {
@@ -219,6 +222,64 @@ export class AuthService {
       return null;
     }
     return user;
+  }
+
+  async getCurrentUserAccessProfile(userId: string) {
+    const user = await this.userService.findOne(userId);
+
+    const companyMembership = await (this.prisma as any).userCompany.findFirst({
+      where: {
+        userId,
+        company: { status: 'ACTIVE' },
+      },
+      orderBy: { joinedAt: 'desc' },
+      select: { companyId: true, role: true },
+    });
+
+    let workspaceRole: 'owner' | 'admin' | 'member' | 'viewer' | null = null;
+    let workspaceId: string | null = null;
+    let permissions: string[] = [];
+
+    if (companyMembership?.companyId) {
+      const defaultWorkspace = await (this.prisma as any).workspace.findFirst({
+        where: { companyId: companyMembership.companyId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+
+      if (defaultWorkspace?.id) {
+        workspaceId = defaultWorkspace.id;
+        const workspaceMembership = await (this.prisma as any).userWorkspace.findFirst({
+          where: {
+            userId,
+            workspaceId: defaultWorkspace.id,
+          },
+          select: { role: true },
+        });
+        workspaceRole = (workspaceMembership?.role as any) ?? null;
+
+        const decisions = await Promise.all(
+          PERMISSIONS.map((permission) =>
+            this.permissionsService.check({
+              userId,
+              permission: permission as any,
+              scope: { type: 'workspace', workspaceId: defaultWorkspace.id },
+            }),
+          ),
+        );
+
+        permissions = PERMISSIONS.filter((_, idx) => decisions[idx]?.allowed) as string[];
+      }
+    }
+
+    return {
+      ...user,
+      companyId: companyMembership?.companyId ?? null,
+      companyRole: companyMembership?.role ?? null,
+      workspaceId,
+      workspaceRole,
+      permissions,
+    };
   }
 
   generateJwtToken(payload: any): string {
