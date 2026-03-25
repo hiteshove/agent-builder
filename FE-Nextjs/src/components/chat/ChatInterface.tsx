@@ -52,7 +52,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { addAgent } from "@/store/slices/agentSlice";
 import { RootState } from "@/store";
 import { KnowledgeBasePickerModal } from "../workflow/KnowledgeBasePickerModal";
-import { MockApi } from "@/app/api/mock";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api-client";
 
@@ -130,6 +129,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Get connected connectors from Redux store
   const connectedConnectors = useSelector((state: RootState) => state.connector.connectors.filter(c => c.isConnected));
+  const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
 
   // Icon mapping for connectors
   const connectorIcons: Record<string, React.ElementType> = {
@@ -139,11 +139,14 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Load KB files for the picker
   useEffect(() => {
     const loadKBFiles = async () => {
-      const files = await MockApi.getKnowledgeBaseFiles('default-workspace');
-      setKBFiles(files);
+      if (!currentWorkspace?.id) return;
+      const response = await api.getKnowledgeBaseChildren(currentWorkspace.id, null, 50, 0);
+      if (response.data) {
+        setKBFiles(response.data);
+      }
     };
     loadKBFiles();
-  }, []);
+  }, [currentWorkspace?.id]);
 
   // Initialize welcome message
   useEffect(() => {

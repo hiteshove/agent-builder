@@ -20,7 +20,7 @@ export function useKnowledgeBaseFiles({ workspaceId, autoFetch = true }: UseKnow
 
       setStatus(silent ? 'refreshing' : 'loading');
 
-      const response = await api.getKnowledgeBaseFiles(workspaceId);
+      const response = await api.getKnowledgeBaseChildren(workspaceId, null, 50, 0);
 
       if (response.error) {
         setError(response.error);
