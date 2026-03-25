@@ -155,8 +155,9 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
                                 </div>
                                 <p className="text-zinc-900 font-medium mb-2">{uploadProgress ? "Uploading..." : "Drag & drop files here"}</p>
                                 <p className="text-sm text-zinc-500 mb-6">or click below to browse</p>
+                                <p className="text-xs text-zinc-400 mb-4">Allowed: PDF, DOC, DOCX, TXT, JPG, JPEG, PNG</p>
                                 <div className="flex gap-3 justify-center">
-                                    <input ref={fileInputRef as any} type="file" multiple className="hidden" onChange={onFileInputChange} />
+                                    <input ref={fileInputRef as any} type="file" multiple accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png" className="hidden" onChange={onFileInputChange} />
                                     <button
                                         onClick={() => fileInputRef.current?.click()}
                                         className="px-6 py-2.5 bg-blue-600 text-white rounded-full font-medium hover:bg-blue-700 transition-colors"

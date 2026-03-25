@@ -220,17 +220,27 @@ export const api = {
   // ==========================================================================
 
   /**
-   * Fetch all knowledge base files for a workspace
+   * Get children of a folder in knowledge base (paginated)
+   * @param workspaceId - The workspace ID
+   * @param parentId - The parent folder ID (null for root level)
+   * @param limit - Number of items per page (default: 50)
+   * @param offset - Offset for pagination (default: 0)
    */
-  getKnowledgeBaseFiles: async (
-    workspaceId?: string
+  getKnowledgeBaseChildren: async (
+    workspaceId: string,
+    parentId?: string | null,
+    limit: number = 50,
+    offset: number = 0
   ): Promise<ApiResponse<KnowledgeBaseFile[]>> => {
-    if (!workspaceId) {
-      return Promise.reject(new Error("Workspace ID is required"));
-    }
-    return get<KnowledgeBaseFile[]>(`/knowledge-base/files/${workspaceId}`, {
-      skipCache: true,
-    });
+    const params = new URLSearchParams();
+    if (parentId) params.append('parentId', parentId);
+    params.append('limit', String(limit));
+    params.append('offset', String(offset));
+    const queryString = params.toString();
+    return get<KnowledgeBaseFile[]>(
+      `/knowledge-base/children/${workspaceId}${queryString ? `?${queryString}` : ''}`,
+      { skipCache: true }
+    );
   },
 
   /**
@@ -293,6 +303,19 @@ export const api = {
   ): Promise<ApiResponse<KnowledgeBaseDeleteResponse>> => {
     return del<KnowledgeBaseDeleteResponse>(`/knowledge-base/file/${fileId}`, {
       skipCache: true,
+    });
+  },
+
+  /**
+   * Move knowledge base items to a new parent folder
+   */
+  moveKnowledgeBaseItems: async (
+    itemIds: string[],
+    targetParentId: string | null
+  ): Promise<ApiResponse<KnowledgeBaseFile[]>> => {
+    return patch<KnowledgeBaseFile[]>('/knowledge-base/items/move', {
+      itemIds,
+      targetParentId,
     });
   },
 

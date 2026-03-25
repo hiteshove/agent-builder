@@ -19,8 +19,10 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import type { Agent, KnowledgeBaseFile } from '@/types/api';
 import { toast } from 'sonner';
-import { MockApi } from '@/app/api/mock';
+import { api } from '@/lib/api-client';
 import { FileIcon } from '@/components/knowledge/FileIcon';
+import { useSelector } from 'react-redux';
+import { RootState } from '@/store';
 
 // Import extracted components and constants
 import { PremiumFieldInput, PremiumDropdown, PremiumMultiSelect } from './FormInputs';
@@ -68,14 +70,20 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
   const [isKBPickerOpen, setIsKBPickerOpen] = useState(false);
   const [kbFiles, setKBFiles] = useState<KnowledgeBaseFile[]>([]);
 
+  // Get current workspace from Redux store
+  const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
+
   // Load KB files
   useEffect(() => {
     const loadKBFiles = async () => {
-      const files = await MockApi.getKnowledgeBaseFiles('default-workspace');
-      setKBFiles(files);
+      if (!currentWorkspace?.id) return;
+      const response = await api.getKnowledgeBaseChildren(currentWorkspace.id, null, 50, 0);
+      if (response.data) {
+        setKBFiles(response.data);
+      }
     };
     loadKBFiles();
-  }, []);
+  }, [currentWorkspace?.id]);
 
   const handleConnectSource = (sourceId: string) => {
     toast.info(`Connecting to data source...`);

@@ -9,7 +9,7 @@ import {
 import { AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { MockApi } from "@/app/api/mock";
+import { api } from "@/lib/api-client";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
 import { KnowledgeBaseFile } from "@/types/api";
@@ -69,7 +69,7 @@ export const KnowledgeBase: React.FC = () => {
   const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; action: () => void; }>({ isOpen: false, title: "", message: "", action: () => { } });
 
   const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
-  const workspaceId = currentWorkspace?.id || "default-mock-workspace";
+  const workspaceId = currentWorkspace?.id;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
@@ -133,20 +133,61 @@ export const KnowledgeBase: React.FC = () => {
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   };
 
-  const refreshDocuments = async () => {
-    const mockDocs = await MockApi.getKnowledgeBaseFiles(workspaceId);
-    setDocuments(mockDocs);
-  };
+  const refreshDocuments = useCallback(async () => {
+    if (!workspaceId) return;
+    try {
+      const response = await api.getKnowledgeBaseChildren(
+        workspaceId,
+        currentFolder?.id || null,
+        50,
+        0
+      );
+      if (response.data) {
+        setDocuments(response.data);
+      } else if (response.error) {
+        console.error("Failed to fetch documents:", response.error);
+      }
+    } catch (error) {
+      console.error("Failed to fetch documents:", error);
+    }
+  }, [workspaceId, currentFolder?.id]);
+
+  // Track if we're currently fetching to prevent duplicate calls
+  const isFetchingRef = useRef(false);
 
   useEffect(() => {
+    if (!workspaceId) {
+      setIsLoading(false);
+      return;
+    }
+    
+    // Prevent duplicate calls
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    
     const fetchDocuments = async () => {
       setIsLoading(true);
-      await refreshDocuments();
-      setIsLoading(false);
+      try {
+        const response = await api.getKnowledgeBaseChildren(
+          workspaceId,
+          currentFolder?.id || null,
+          50,
+          0
+        );
+        if (response.data) {
+          setDocuments(response.data);
+        } else if (response.error) {
+          console.error("Failed to fetch documents:", response.error);
+        }
+      } catch (error) {
+        console.error("Failed to fetch documents:", error);
+      } finally {
+        setIsLoading(false);
+        isFetchingRef.current = false;
+      }
     };
     fetchDocuments();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceId]);
+  }, [workspaceId, currentFolder?.id]);
 
   // Selection handlers
   const toggleSelection = (id: string, e: React.MouseEvent) => {
@@ -161,22 +202,32 @@ export const KnowledgeBase: React.FC = () => {
   // Actions
   const handleBulkDelete = () => {
     if (selectedIds.size === 0) return;
+    const idsToDelete = Array.from(selectedIds);
     setConfirmDialog({
       isOpen: true, title: `Delete ${selectedIds.size} items?`,
       message: `Are you sure? This action cannot be undone.`,
       action: async () => {
-        for (const id of selectedIds) await MockApi.deleteKnowledgeBaseFile(id);
+        for (const id of idsToDelete) {
+          const response = await api.deleteKnowledgeBaseFile(id);
+          if (response.error) {
+            toast.error(`Failed to delete item: ${response.error}`);
+          }
+        }
         await refreshDocuments();
         setSelectedIds(new Set());
         setIsSelectionMode(false);
-        toast.success(`Deleted ${selectedIds.size} items`);
+        toast.success(`Deleted ${idsToDelete.length} items`);
       }
     });
   };
 
   const handleBulkMove = async () => {
     if (selectedIds.size === 0) return;
-    for (const id of selectedIds) await MockApi.moveKnowledgeBaseFile(id, moveTargetFolder);
+    const response = await api.moveKnowledgeBaseItems(Array.from(selectedIds), moveTargetFolder);
+    if (response.error) {
+      toast.error(`Failed to move items: ${response.error}`);
+      return;
+    }
     await refreshDocuments();
     setSelectedIds(new Set());
     setIsSelectionMode(false);
@@ -201,7 +252,11 @@ export const KnowledgeBase: React.FC = () => {
       isOpen: true, title: `Delete ${doc.type === 'folder' ? 'Folder' : 'File'}?`,
       message: doc.type === 'folder' ? `Delete "${doc.name}"? All contents will be permanently deleted.` : `Delete "${doc.name}"?`,
       action: async () => {
-        await MockApi.deleteKnowledgeBaseFile(doc.id);
+        const response = await api.deleteKnowledgeBaseFile(doc.id);
+        if (response.error) {
+          toast.error(`Failed to delete: ${response.error}`);
+          return;
+        }
         if (selectedFile?.id === doc.id) setSelectedFile(null);
         await refreshDocuments();
         toast.success("Deleted successfully");
@@ -221,7 +276,11 @@ export const KnowledgeBase: React.FC = () => {
     if (currentDocuments.find(d => (d.name || "").toLowerCase() === newName.toLowerCase() && d.id !== renameTarget.id)) {
       return toast.error(`"${newName}" already exists`);
     }
-    await MockApi.renameKnowledgeBaseFile(renameTarget.id, newName);
+    const response = await api.renameKnowledgeBaseFile(renameTarget.id, newName);
+    if (response.error) {
+      toast.error(`Failed to rename: ${response.error}`);
+      return;
+    }
     await refreshDocuments();
     setIsRenameDialogOpen(false);
     setRenameTarget(null);
@@ -246,13 +305,17 @@ export const KnowledgeBase: React.FC = () => {
 
   // Create folder with duplicate prevention
   const handleCreateFolder = async () => {
-    if (!newFolderName.trim() || isCreatingFolder) return;
+    if (!workspaceId || !newFolderName.trim() || isCreatingFolder) return;
     if (currentDocuments.find(d => (d.name || "").toLowerCase() === newFolderName.toLowerCase())) {
       return toast.error(`"${newFolderName}" already exists`);
     }
     setIsCreatingFolder(true);
     try {
-      await MockApi.createFolder(workspaceId, newFolderName, currentFolder?.id || undefined);
+      const response = await api.createFolder(workspaceId, newFolderName, currentFolder?.id || undefined);
+      if (response.error) {
+        toast.error(`Failed to create folder: ${response.error}`);
+        return;
+      }
       await refreshDocuments();
       setIsCreateFolderOpen(false);
       setNewFolderName("");
@@ -276,20 +339,54 @@ export const KnowledgeBase: React.FC = () => {
     return uniqueName;
   };
 
+  // Allowed file types (matching backend)
+  const ALLOWED_FILE_TYPES = ['pdf', 'doc', 'docx', 'txt', 'jpg', 'jpeg', 'png'];
+
+  const validateFileType = (file: File): boolean => {
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    return ALLOWED_FILE_TYPES.includes(extension);
+  };
+
   // Upload with full folder structure support
   const handleFiles = async (files: FileList) => {
+    if (!workspaceId) {
+      toast.error("No workspace selected");
+      return;
+    }
     setUploadProgress(true);
     uploadCancelledRef.current = false;
     const fileArray = Array.from(files);
     const parentId = currentFolder?.id || undefined;
 
+    // Filter out invalid file types
+    const validFiles = fileArray.filter(validateFileType);
+    const invalidFiles = fileArray.filter(f => !validateFileType(f));
+    
+    if (invalidFiles.length > 0) {
+      const invalidNames = invalidFiles.map(f => f.name).join(', ');
+      toast.error(`Invalid file type(s): ${invalidNames}. Allowed: PDF, DOC, DOCX, TXT, JPG, JPEG, PNG`);
+    }
+
+    if (validFiles.length === 0) {
+      setUploadProgress(false);
+      setIsUploadDialogOpen(false);
+      return;
+    }
+
+    // Limit to max 6 files
+    const maxFiles = 6;
+    const filesToUpload = validFiles.slice(0, maxFiles);
+    if (validFiles.length > maxFiles) {
+      toast.warning(`Only ${maxFiles} files can be uploaded at once. Uploading first ${maxFiles} files.`);
+    }
+
     try {
-      const hasFolderStructure = fileArray.some(f => f.webkitRelativePath && f.webkitRelativePath.includes('/'));
+      const hasFolderStructure = filesToUpload.some(f => f.webkitRelativePath && f.webkitRelativePath.includes('/'));
 
       if (hasFolderStructure) {
         // Group files by top-level folder
         const folderMap = new Map<string, File[]>();
-        for (const file of fileArray) {
+        for (const file of filesToUpload) {
           const path = file.webkitRelativePath;
           if (path) {
             const topFolder = path.split('/')[0];
@@ -302,20 +399,28 @@ export const KnowledgeBase: React.FC = () => {
         for (const [folderName, folderFiles] of folderMap) {
           if (uploadCancelledRef.current) break;
           const uniqueFolderName = getUniqueName(folderName, parentId);
-          const mockFolder = await MockApi.createFolder(workspaceId, uniqueFolderName, parentId);
+          const response = await api.createFolder(workspaceId, uniqueFolderName, parentId);
+          if (response.error) {
+            toast.error(`Failed to create folder "${uniqueFolderName}": ${response.error}`);
+            continue;
+          }
+          if (!response.data) continue;
+          const newFolder = response.data;
           await refreshDocuments();
-          await processFilesRecursively(folderFiles, mockFolder.id, folderName);
+          await processFilesRecursively(folderFiles, newFolder.id, folderName);
         }
       } else {
         // Simple file upload (no folder structure)
-        for (const file of fileArray) {
-          if (uploadCancelledRef.current) break;
-          await MockApi.uploadKnowledgeBaseFile(workspaceId, file, parentId);
+        const response = await api.uploadKnowledgeBaseFiles(workspaceId, filesToUpload, parentId);
+        if (response.error) {
+          toast.error(`Upload failed: ${response.error}`);
+        } else {
+          await refreshDocuments();
         }
       }
 
       await refreshDocuments();
-      if (!uploadCancelledRef.current) toast.success(`Uploaded ${fileArray.length} items`);
+      if (!uploadCancelledRef.current) toast.success(`Uploaded ${filesToUpload.length} items`);
       else toast.info("Upload cancelled");
     } catch (e) {
       console.error("Upload error:", e);
@@ -328,6 +433,7 @@ export const KnowledgeBase: React.FC = () => {
 
   // Recursive function to process folder structure
   const processFilesRecursively = async (files: File[], parentId: string, basePath: string) => {
+    if (!workspaceId) return;
     const directFiles: File[] = [];
     const subfolderFiles = new Map<string, File[]>();
 
@@ -337,7 +443,10 @@ export const KnowledgeBase: React.FC = () => {
       const remaining = relativePath.slice(basePath.length + 1);
       const parts = remaining.split('/');
       if (parts.length === 1) {
-        directFiles.push(file);
+        // Only add valid file types
+        if (validateFileType(file)) {
+          directFiles.push(file);
+        }
       } else {
         const subfolderPath = basePath + '/' + parts[0];
         if (!subfolderFiles.has(subfolderPath)) subfolderFiles.set(subfolderPath, []);
@@ -345,10 +454,19 @@ export const KnowledgeBase: React.FC = () => {
       }
     }
 
-    // Upload direct files
-    for (const file of directFiles) {
-      if (uploadCancelledRef.current) break;
-      await MockApi.uploadKnowledgeBaseFile(workspaceId, file, parentId);
+    // Upload direct files (max 5 at a time for backend limit)
+    if (directFiles.length > 0) {
+      const chunks = [];
+      for (let i = 0; i < directFiles.length; i += 5) {
+        chunks.push(directFiles.slice(i, i + 5));
+      }
+      for (const chunk of chunks) {
+        if (uploadCancelledRef.current) break;
+        const response = await api.uploadKnowledgeBaseFiles(workspaceId, chunk, parentId);
+        if (response.error) {
+          toast.error(`Failed to upload some files: ${response.error}`);
+        }
+      }
     }
     await refreshDocuments();
 
@@ -357,9 +475,15 @@ export const KnowledgeBase: React.FC = () => {
       if (uploadCancelledRef.current) break;
       const subfolderName = subfolderPath.split('/').pop()!;
       const uniqueSubfolderName = getUniqueName(subfolderName, parentId);
-      const mockFolder = await MockApi.createFolder(workspaceId, uniqueSubfolderName, parentId);
+      const response = await api.createFolder(workspaceId, uniqueSubfolderName, parentId);
+      if (response.error) {
+        toast.error(`Failed to create folder "${uniqueSubfolderName}": ${response.error}`);
+        continue;
+      }
+      if (!response.data) continue;
+      const newFolder = response.data;
       await refreshDocuments();
-      await processFilesRecursively(subFiles, mockFolder.id, subfolderPath);
+      await processFilesRecursively(subFiles, newFolder.id, subfolderPath);
     }
   };
 
