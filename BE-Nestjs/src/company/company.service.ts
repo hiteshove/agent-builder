@@ -435,8 +435,9 @@ export class CompanyService {
 
       // Apply optional per-user overrides at the default workspace scope
       if (payload.overrides && payload.overrides.length > 0) {
+        const normalizedOverrides = this.normalizePermissionOverrides(payload.overrides);
         await this.prisma.$transaction(
-          payload.overrides.map((o) =>
+          normalizedOverrides.map((o) =>
             (this.prisma as any).userPermissionOverride.upsert({
               where: {
                 userId_permission_companyId_workspaceId: {
@@ -563,8 +564,9 @@ export class CompanyService {
         throw new BadRequestException('No default workspace found for company');
       }
 
+      const normalizedOverrides = this.normalizePermissionOverrides(payload.overrides as { permission: Permission; effect: PermissionEffect }[]);
       await this.prisma.$transaction(
-        payload.overrides.map((o) =>
+        normalizedOverrides.map((o) =>
           (this.prisma as any).userPermissionOverride.upsert({
             where: {
               userId_permission_companyId_workspaceId: {
@@ -634,6 +636,49 @@ export class CompanyService {
       throw new BadRequestException('Invalid email');
     }
     return email.slice(at + 1).toLowerCase();
+  }
+
+  /**
+   * Business rule:
+   * If VIEW permission is DENY for a resource group (AGENT/WORKSPACE/KB),
+   * then all permissions in that same group must also be DENY.
+   */
+  private normalizePermissionOverrides(
+    overrides: { permission: Permission; effect: PermissionEffect }[],
+  ): { permission: Permission; effect: PermissionEffect }[] {
+    const byPermission = new Map<Permission, PermissionEffect>();
+
+    // Base merge: DENY always wins for the same permission.
+    for (const override of overrides) {
+      const existing = byPermission.get(override.permission);
+      if (existing === 'DENY' || override.effect === 'DENY') {
+        byPermission.set(override.permission, 'DENY');
+      } else {
+        byPermission.set(override.permission, 'ALLOW');
+      }
+    }
+
+    // If *_VIEW is DENY, force DENY for all permissions sharing the same resource prefix.
+    const deniedViewPrefixes = new Set<string>();
+    for (const [permission, effect] of byPermission.entries()) {
+      if (effect === 'DENY' && permission.endsWith('_VIEW')) {
+        deniedViewPrefixes.add(permission.split('_')[0]);
+      }
+    }
+
+    if (deniedViewPrefixes.size > 0) {
+      for (const permission of PERMISSIONS) {
+        const prefix = permission.split('_')[0];
+        if (deniedViewPrefixes.has(prefix)) {
+          byPermission.set(permission as Permission, 'DENY');
+        }
+      }
+    }
+
+    return Array.from(byPermission.entries()).map(([permission, effect]) => ({
+      permission,
+      effect,
+    }));
   }
 
   private buildCompanyInviteEmail(params: {
