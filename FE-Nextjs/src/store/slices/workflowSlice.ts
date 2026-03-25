@@ -216,6 +216,15 @@ const workflowSlice = createSlice({
         setError(state, action: PayloadAction<string | null>) {
             state.error = action.payload;
         },
+
+        // Clear all workflows (used on logout)
+        clearWorkflows(state) {
+            state.workflows = [];
+            state.currentWorkflow = null;
+            state.loading = false;
+            state.saving = false;
+            state.error = null;
+        },
     },
 });
 
@@ -235,6 +244,7 @@ export const {
     setLoading,
     setSaving,
     setError,
+    clearWorkflows,
 } = workflowSlice.actions;
 
 export default workflowSlice.reducer;

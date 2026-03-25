@@ -5,7 +5,12 @@ import { useSession, signOut } from 'next-auth/react';
 import { api } from '@/lib/api-client';
 import { useRouter } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
-import { updateProfile } from '@/store/slices/userProfileSlice';
+import { updateProfile, clearProfile } from '@/store/slices/userProfileSlice';
+import { clearAuth } from '@/store/authSlice';
+import { clearWorkspaces } from '@/store/slices/workspaceSlice';
+import { clearAgents } from '@/store/slices/agentSlice';
+import { clearConnectors } from '@/store/slices/connectorSlice';
+import { clearWorkflows } from '@/store/slices/workflowSlice';
 import { RootState } from '@/store';
 
 export default function SettingsPage() {
@@ -15,7 +20,24 @@ export default function SettingsPage() {
     const userProfile = useSelector((state: RootState) => state.userProfile);
 
     const handleSignOut = async () => {
+        // Clear all Redux state
+        dispatch(clearAuth());
+        dispatch(clearProfile());
+        dispatch(clearWorkspaces());
+        dispatch(clearAgents());
+        dispatch(clearConnectors());
+        dispatch(clearWorkflows());
+
+        // Clear localStorage
+        if (typeof window !== 'undefined') {
+            localStorage.removeItem('userProfile');
+            localStorage.removeItem('aiSettings');
+            localStorage.removeItem('themePreferences');
+        }
+
+        // Clear auth cookie and API cache
         api.logout();
+
         try {
             await signOut({ redirect: false });
         } catch {

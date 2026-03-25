@@ -23,6 +23,13 @@ import { api } from '@/lib/api-client';
 import { useRouter, usePathname } from 'next/navigation';
 import type { Workspace } from '@/components/workspace/WorkspaceSelector';
 import Image from 'next/image';
+import { useAppDispatch } from '@/store/hooks';
+import { clearAuth } from '@/store/authSlice';
+import { clearProfile } from '@/store/slices/userProfileSlice';
+import { clearWorkspaces } from '@/store/slices/workspaceSlice';
+import { clearAgents } from '@/store/slices/agentSlice';
+import { clearConnectors } from '@/store/slices/connectorSlice';
+import { clearWorkflows } from '@/store/slices/workflowSlice';
 
 interface AppSidebarProps {
   user: {
@@ -63,10 +70,28 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const dispatch = useAppDispatch();
 
   const handleLogout = async () => {
     try {
+      // Clear all Redux state
+      dispatch(clearAuth());
+      dispatch(clearProfile());
+      dispatch(clearWorkspaces());
+      dispatch(clearAgents());
+      dispatch(clearConnectors());
+      dispatch(clearWorkflows());
+
+      // Clear localStorage
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('userProfile');
+        localStorage.removeItem('aiSettings');
+        localStorage.removeItem('themePreferences');
+      }
+
+      // Clear auth cookie and API cache
       api.logout();
+
       router.replace('/login');
       router.refresh();
     } catch (error) {

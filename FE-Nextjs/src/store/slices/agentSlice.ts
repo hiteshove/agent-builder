@@ -164,6 +164,12 @@ const agentSlice = createSlice({
         setError(state, action: PayloadAction<string | null>) {
             state.error = action.payload;
         },
+        clearAgents(state) {
+            state.agents = [];
+            state.currentAgent = null;
+            state.loading = false;
+            state.error = null;
+        },
     },
 });
 
@@ -174,7 +180,8 @@ export const {
     removeAgent,
     setCurrentAgent,
     setLoading,
-    setError
+    setError,
+    clearAgents
 } = agentSlice.actions;
 
 export default agentSlice.reducer;

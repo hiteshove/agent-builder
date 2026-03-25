@@ -1,9 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setUser, setWorkspaces, clearAuth, setLoading, setToken } from '@/store/authSlice';
-import { setCompanyRole } from '@/store/slices/userProfileSlice';
+import { setCompanyRole, clearProfile } from '@/store/slices/userProfileSlice';
+import { clearWorkspaces } from '@/store/slices/workspaceSlice';
+import { clearAgents } from '@/store/slices/agentSlice';
+import { clearConnectors } from '@/store/slices/connectorSlice';
+import { clearWorkflows } from '@/store/slices/workflowSlice';
 import { api, getAuthToken } from '@/lib/api-client';
 import { isTokenValid } from '@/lib/token-utils';
+
+/**
+ * Clears all Redux state and localStorage for a clean auth state
+ */
+const clearAllAuthState = (dispatch: ReturnType<typeof useAppDispatch>) => {
+  // Clear all Redux slices
+  dispatch(clearAuth());
+  dispatch(clearProfile());
+  dispatch(clearWorkspaces());
+  dispatch(clearAgents());
+  dispatch(clearConnectors());
+  dispatch(clearWorkflows());
+
+  // Clear localStorage
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('userProfile');
+    localStorage.removeItem('aiSettings');
+    localStorage.removeItem('themePreferences');
+  }
+};
 
 export const useAuthInitialization = () => {
   const dispatch = useAppDispatch();
@@ -31,7 +55,8 @@ export const useAuthInitialization = () => {
           if (storedToken) {
             dispatch(setToken(null));
           }
-          dispatch(clearAuth());
+          // Clear all state when no token exists
+          clearAllAuthState(dispatch);
           setIsInitialized(true);
           return;
         }
@@ -48,7 +73,8 @@ export const useAuthInitialization = () => {
         if (!isValid) {
           console.warn('Token is expired or invalid, clearing auth');
           activeTokenRef.current = null;
-          dispatch(clearAuth());
+          // Clear all state when token is invalid
+          clearAllAuthState(dispatch);
           setIsInitialized(true);
           return;
         }
@@ -71,9 +97,9 @@ export const useAuthInitialization = () => {
           const userResponse = await api.getAboutMe();
           if (!userResponse.data || userResponse.error) {
             console.warn('Failed to fetch user profile:', userResponse.error);
-            // If API call fails due to invalid token, clear auth state
+            // If API call fails due to invalid token, clear all auth state
             if (userResponse.status === 401) {
-              dispatch(clearAuth());
+              clearAllAuthState(dispatch);
             }
             setIsInitialized(true);
             return;
@@ -91,14 +117,14 @@ export const useAuthInitialization = () => {
 
         } catch (error) {
           console.error('Auth initialization failed:', error);
-          dispatch(clearAuth());
+          clearAllAuthState(dispatch);
         } finally {
           dispatch(setLoading(false));
           setIsInitialized(true);
         }
       } catch (error) {
         console.error('Auth initialization error:', error);
-        dispatch(clearAuth());
+        clearAllAuthState(dispatch);
         setIsInitialized(true);
       }
     };

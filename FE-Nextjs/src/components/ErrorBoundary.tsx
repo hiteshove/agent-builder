@@ -74,6 +74,14 @@ export class ErrorBoundary extends Component<Props, State> {
 
   handleLogout = async () => {
     try {
+      // Clear localStorage
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('userProfile');
+        localStorage.removeItem('aiSettings');
+        localStorage.removeItem('themePreferences');
+      }
+      
+      // Clear auth cookie and API cache
       api.logout();
       window.location.href = '/login';
     } catch (error) {

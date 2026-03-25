@@ -9,6 +9,11 @@ import { getAuthToken, setAuthToken } from "./cookie-utils";
 import { clearAllCache } from "./api-cache";
 import { store } from "@/store";
 import { clearAuth, setToken } from "@/store/authSlice";
+import { clearProfile } from "@/store/slices/userProfileSlice";
+import { clearWorkspaces } from "@/store/slices/workspaceSlice";
+import { clearAgents } from "@/store/slices/agentSlice";
+import { clearConnectors } from "@/store/slices/connectorSlice";
+import { clearWorkflows } from "@/store/slices/workflowSlice";
 
 // API Configuration
 const API_BASE_URL =
@@ -32,9 +37,24 @@ const handleUnauthorized = (): void => {
   isHandlingUnauthorized = true;
 
   try {
+    // Clear all Redux state
+    store.dispatch(clearAuth());
+    store.dispatch(clearProfile());
+    store.dispatch(clearWorkspaces());
+    store.dispatch(clearAgents());
+    store.dispatch(clearConnectors());
+    store.dispatch(clearWorkflows());
+
+    // Clear localStorage
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("userProfile");
+      localStorage.removeItem("aiSettings");
+      localStorage.removeItem("themePreferences");
+    }
+
+    // Clear auth cookie and API cache
     setAuthToken(null);
     clearAllCache();
-    store.dispatch(clearAuth());
 
     // Only redirect if not already on auth pages to prevent redirect loops during login attempts
     if (typeof window !== "undefined" &&

@@ -76,6 +76,11 @@ const connectorSlice = createSlice({
         setError: (state, action: PayloadAction<string | null>) => {
             state.error = action.payload;
         },
+        clearConnectors: (state) => {
+            state.connectors = [];
+            state.isLoading = false;
+            state.error = null;
+        },
     },
 });
 
@@ -87,6 +92,7 @@ export const {
     setConnectorStatus,
     setLoading,
     setError,
+    clearConnectors,
 } = connectorSlice.actions;
 
 export default connectorSlice.reducer;

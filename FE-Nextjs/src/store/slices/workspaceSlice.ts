@@ -56,8 +56,13 @@ const workspaceSlice = createSlice({
         setLoading(state, action: PayloadAction<boolean>) {
             state.loading = action.payload;
         },
+        clearWorkspaces(state) {
+            state.workspaces = [];
+            state.currentWorkspace = null;
+            state.loading = false;
+        },
     },
 });
 
-export const { setWorkspaces, setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace, setLoading } = workspaceSlice.actions;
+export const { setWorkspaces, setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace, setLoading, clearWorkspaces } = workspaceSlice.actions;
 export default workspaceSlice.reducer;
