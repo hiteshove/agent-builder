@@ -443,7 +443,27 @@ export class KnowledgeBaseService {
       skip: offset,
     });
 
-    return children.map((child) => this.mapFileRecord(child));
+    const childIds = children.map((c) => c.id);
+
+    // Direct children count for each returned item (for UI badges).
+    const countsByParentId: Record<string, number> = {};
+    if (childIds.length > 0) {
+      const grouped = await this.prisma.knowledgeBaseFile.groupBy({
+        by: ['parentId'],
+        where: { workspaceId, parentId: { in: childIds } },
+        _count: { _all: true },
+      });
+
+      for (const row of grouped) {
+        // parentId can't be null here because of the `in: childIds` filter.
+        if (row.parentId) countsByParentId[row.parentId] = row._count._all;
+      }
+    }
+
+    return children.map((child) => ({
+      ...this.mapFileRecord(child),
+      childCount: countsByParentId[child.id] ?? 0,
+    }));
   }
 
   async moveKnowledgeBaseItems(
