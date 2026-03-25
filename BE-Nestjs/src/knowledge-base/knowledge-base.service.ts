@@ -26,9 +26,35 @@ export class KnowledgeBaseService {
     }
   }
 
-  async uploadFile(file: Express.Multer.File, workspaceId: string, userId: string) {
+  async uploadFile(
+    file: Express.Multer.File,
+    workspaceId: string,
+    userId: string,
+    parentId: string | null,
+  ) {
     // Validate file
     this.validateFile(file);
+
+    const normalizedParentId = parentId === '' ? null : parentId;
+
+    if (normalizedParentId) {
+      const parent = await this.prisma.knowledgeBaseFile.findUnique({
+        where: { id: normalizedParentId },
+        select: { id: true, workspaceId: true, mimeType: true },
+      });
+
+      if (!parent) {
+        throw new BadRequestException('Parent folder not found');
+      }
+
+      if (parent.workspaceId !== workspaceId) {
+        throw new BadRequestException('Parent folder is in different workspace');
+      }
+
+      if (!this.isFolderRecord(parent)) {
+        throw new BadRequestException('Parent must be a folder');
+      }
+    }
 
     // Generate unique filename
     const timestamp = Date.now();
@@ -51,6 +77,7 @@ export class KnowledgeBaseService {
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore - new field added in Prisma schema
         name: file.originalname,
+        parentId: normalizedParentId ?? null,
       } as any,
     });
 
@@ -72,10 +99,15 @@ export class KnowledgeBaseService {
   }
 
   async deleteFile(fileId: string, userId: string) {
-    // Find the file record
     const fileRecord = await this.prisma.knowledgeBaseFile.findUnique({
       where: { id: fileId },
-      select: { id: true, filePath: true, workspaceId: true, uploadedBy: true },
+      select: {
+        id: true,
+        filePath: true,
+        workspaceId: true,
+        uploadedBy: true,
+        mimeType: true,
+      },
     });
 
     if (!fileRecord) {
@@ -84,14 +116,25 @@ export class KnowledgeBaseService {
 
     await this.assertPermission(userId, fileRecord.workspaceId, 'KB_DELETE');
 
-    // Delete file from disk
-    if (fs.existsSync(fileRecord.filePath)) {
-      fs.unlinkSync(fileRecord.filePath);
+    const idsToDelete = await this.collectDescendantIds(fileId, fileRecord.workspaceId);
+
+    const recordsToDelete = await this.prisma.knowledgeBaseFile.findMany({
+      where: { id: { in: idsToDelete } },
+      select: { id: true, filePath: true, mimeType: true },
+    });
+
+    // Delete associated disk files for non-folder items.
+    for (const record of recordsToDelete) {
+      if (record.filePath && record.filePath.trim().length > 0 && !this.isFolderRecord(record)) {
+        if (fs.existsSync(record.filePath)) {
+          fs.unlinkSync(record.filePath);
+        }
+      }
     }
 
-    // Delete file record from database
-    await this.prisma.knowledgeBaseFile.delete({
-      where: { id: fileId },
+    // Delete the database records (children first not required due to FK behavior / deleteMany).
+    await this.prisma.knowledgeBaseFile.deleteMany({
+      where: { id: { in: idsToDelete } },
     });
 
     return { message: 'File deleted successfully' };
@@ -147,7 +190,30 @@ export class KnowledgeBaseService {
     };
   }
 
-  async uploadMultipleFiles(files: Express.Multer.File[], workspaceId: string, userId: string) {
+  async uploadMultipleFiles(
+    files: Express.Multer.File[],
+    workspaceId: string,
+    userId: string,
+    parentId: string | null,
+  ) {
+    const normalizedParentId = parentId === '' ? null : parentId;
+
+    if (normalizedParentId) {
+      const parent = await this.prisma.knowledgeBaseFile.findUnique({
+        where: { id: normalizedParentId },
+        select: { id: true, workspaceId: true, mimeType: true },
+      });
+
+      if (!parent) {
+        throw new BadRequestException('Parent folder not found');
+      }
+      if (parent.workspaceId !== workspaceId) {
+        throw new BadRequestException('Parent folder is in different workspace');
+      }
+      if (!this.isFolderRecord(parent)) {
+        throw new BadRequestException('Parent must be a folder');
+      }
+    }
 
     const uploadResults: any[] = [];
     const errors: string[] = [];
@@ -180,6 +246,7 @@ export class KnowledgeBaseService {
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
             // @ts-ignore - new field added in Prisma schema
             name: file.originalname,
+            parentId: normalizedParentId ?? null,
           } as any,
         });
 
@@ -199,8 +266,14 @@ export class KnowledgeBaseService {
     };
   }
 
+  private isFolderRecord(record: { mimeType?: string | null; type?: any } | null | undefined): boolean {
+    // Prefer explicit enum type when present; otherwise fall back to mimeType.
+    if (record?.type) return record.type === 'FOLDER';
+    return record?.mimeType === 'application/x-directory';
+  }
+
   private mapFileRecord(record: any) {
-    const isFolder = record.mimeType === 'application/x-directory';
+    const isFolder = this.isFolderRecord(record);
 
     return {
       id: record.id,
@@ -247,7 +320,7 @@ export class KnowledgeBaseService {
         throw new BadRequestException('Parent folder is in different workspace');
       }
 
-      if (parent.mimeType !== 'application/x-directory') {
+      if (!this.isFolderRecord(parent)) {
         throw new BadRequestException('Parent must be a folder');
       }
     }
@@ -265,6 +338,8 @@ export class KnowledgeBaseService {
         // @ts-ignore - new field added in Prisma schema
         name,
         parentId: dto.parentId ?? null,
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-ignore - Prisma enum field
       } as any,
     });
 
@@ -304,6 +379,10 @@ export class KnowledgeBaseService {
       if (dto.parentId === null) {
         data.parentId = null;
       } else {
+        if (dto.parentId === item.id) {
+          throw new BadRequestException('Cannot move an item into itself');
+        }
+
         const parent = await this.prisma.knowledgeBaseFile.findUnique({
           where: { id: dto.parentId },
         });
@@ -316,8 +395,14 @@ export class KnowledgeBaseService {
           throw new BadRequestException('Target folder is in different workspace');
         }
 
-        if (parent.mimeType !== 'application/x-directory') {
+        if (!this.isFolderRecord(parent)) {
           throw new BadRequestException('Target must be a folder');
+        }
+
+        // Prevent circular hierarchy: do not move an item into its own descendant.
+        const isDescendant = await this.isDescendant(item.id, dto.parentId);
+        if (isDescendant) {
+          throw new BadRequestException('Cannot move an item into its own descendant');
         }
 
         data.parentId = dto.parentId;
@@ -330,6 +415,163 @@ export class KnowledgeBaseService {
     });
 
     return this.mapFileRecord(updated);
+  }
+
+  async getChildren(
+    workspaceId: string,
+    userId: string,
+    parentId: string | null,
+    limit: number,
+    offset: number,
+  ) {
+    await this.assertPermission(userId, workspaceId, 'KB_VIEW');
+
+    const children = await this.prisma.knowledgeBaseFile.findMany({
+      where: { workspaceId, parentId },
+      select: {
+        id: true,
+        filename: true,
+        name: true,
+        fileSize: true,
+        mimeType: true,
+        parentId: true,
+        uploadedAt: true,
+        uploadedBy: true,
+      },
+      orderBy: { uploadedAt: 'desc' },
+      take: limit,
+      skip: offset,
+    });
+
+    return children.map((child) => this.mapFileRecord(child));
+  }
+
+  async moveKnowledgeBaseItems(
+    itemIds: string[],
+    targetParentId: string | null,
+    userId: string,
+  ) {
+    if (itemIds.length === 0) {
+      throw new BadRequestException('No items provided');
+    }
+
+    const uniqueItemIds = Array.from(new Set(itemIds));
+
+    const items = await this.prisma.knowledgeBaseFile.findMany({
+      where: { id: { in: uniqueItemIds } },
+      select: { id: true, workspaceId: true, mimeType: true, parentId: true },
+    });
+
+    if (items.length !== uniqueItemIds.length) {
+      throw new BadRequestException('One or more items not found');
+    }
+
+    const workspaceId = items[0]?.workspaceId;
+    if (!workspaceId) throw new BadRequestException('Invalid workspace');
+
+    if (items.some((i) => i.workspaceId !== workspaceId)) {
+      throw new BadRequestException('All items must belong to the same workspace');
+    }
+
+    await this.assertPermission(userId, workspaceId, 'KB_EDIT');
+
+    if (targetParentId !== null) {
+      if (items.some((i) => i.id === targetParentId)) {
+        throw new BadRequestException('Cannot move an item into itself');
+      }
+
+      const targetParent = await this.prisma.knowledgeBaseFile.findUnique({
+        where: { id: targetParentId },
+        select: { id: true, workspaceId: true, mimeType: true },
+      });
+
+      if (!targetParent) {
+        throw new BadRequestException('Target folder not found');
+      }
+      if (targetParent.workspaceId !== workspaceId) {
+        throw new BadRequestException('Target folder is in different workspace');
+      }
+      if (!this.isFolderRecord(targetParent)) {
+        throw new BadRequestException('Target must be a folder');
+      }
+
+      // Prevent circular hierarchy.
+      for (const item of items) {
+        const isDescendant = await this.isDescendant(item.id, targetParentId);
+        if (isDescendant) {
+          throw new BadRequestException('Cannot move an item into its own descendant');
+        }
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.knowledgeBaseFile.updateMany({
+        where: { id: { in: uniqueItemIds } },
+        data: { parentId: targetParentId },
+      });
+    });
+
+    const updated = await this.prisma.knowledgeBaseFile.findMany({
+      where: { id: { in: uniqueItemIds } },
+      select: {
+        id: true,
+        filename: true,
+        name: true,
+        fileSize: true,
+        mimeType: true,
+        parentId: true,
+        uploadedAt: true,
+        uploadedBy: true,
+      },
+    });
+
+    return updated.map((u) => this.mapFileRecord(u));
+  }
+
+  private async isDescendant(ancestorId: string, nodeId: string): Promise<boolean> {
+    // True if `nodeId` is inside `ancestorId` subtree by following current parent pointers.
+    const visited = new Set<string>();
+    let current: string | null = nodeId;
+
+    while (current) {
+      if (current === ancestorId) return true;
+      if (visited.has(current)) break; // Protect against corrupted circular data.
+      visited.add(current);
+
+      const currentNode = await this.prisma.knowledgeBaseFile.findUnique({
+        where: { id: current },
+        select: { parentId: true },
+      });
+
+      current = currentNode?.parentId ?? null;
+    }
+
+    return false;
+  }
+
+  private async collectDescendantIds(startId: string, workspaceId: string): Promise<string[]> {
+    // Breadth-first traversal of the adjacency list to collect all descendants (including start).
+    const ids = new Set<string>();
+    const queue: string[] = [startId];
+    let idx = 0;
+
+    while (idx < queue.length) {
+      const currentId = queue[idx++];
+      if (ids.has(currentId)) continue;
+
+      ids.add(currentId);
+
+      const children = await this.prisma.knowledgeBaseFile.findMany({
+        where: { workspaceId, parentId: currentId },
+        select: { id: true },
+      });
+
+      for (const child of children) {
+        if (!ids.has(child.id)) queue.push(child.id);
+      }
+    }
+
+    return Array.from(ids);
   }
 
   private async assertPermission(

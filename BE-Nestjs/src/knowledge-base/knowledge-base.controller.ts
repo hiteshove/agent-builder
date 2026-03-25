@@ -5,6 +5,7 @@ import {
   Get,
   Patch,
   Param,
+  Query,
   UseInterceptors,
   UploadedFiles,
   BadRequestException,
@@ -27,6 +28,8 @@ import {
   FileCountDto,
   CreateFolderDto,
   UpdateKnowledgeBaseItemDto,
+  GetChildrenDto,
+  MoveKnowledgeBaseItemsDto,
 } from './dto';
 
 @Controller('knowledge-base')
@@ -44,15 +47,18 @@ export class KnowledgeBaseController {
   async uploadFiles(
     @UploadedFiles() files: Express.Multer.File[],
     @Param() uploadFileDto: UploadFileDto,
+    @Body() body: { parentId?: string | null },
     @CurrentUser() user: any,
   ) {
     if (!files || files.length === 0) {
       throw new BadRequestException('No files provided');
     }
 
+    const parentId = body?.parentId === '' ? null : (body?.parentId ?? null);
+
     // Handle single file upload
     if (files.length === 1) {
-      return this.knowledgeBaseService.uploadFile(files[0], uploadFileDto.workspaceId, user.id);
+      return this.knowledgeBaseService.uploadFile(files[0], uploadFileDto.workspaceId, user.id, parentId);
     }
 
     // Handle multiple file upload
@@ -60,7 +66,7 @@ export class KnowledgeBaseController {
       throw new BadRequestException('Maximum 5 files can be uploaded at once');
     }
 
-    return this.knowledgeBaseService.uploadMultipleFiles(files, uploadFileDto.workspaceId, user.id);
+    return this.knowledgeBaseService.uploadMultipleFiles(files, uploadFileDto.workspaceId, user.id, parentId);
   }
 
   @Delete('file/:fileId')
@@ -76,6 +82,23 @@ export class KnowledgeBaseController {
   @RequirePermission('KB_VIEW', { type: 'workspace', from: 'param', key: 'workspaceId' })
   async getFiles(@Param() getFilesDto: GetFilesDto, @CurrentUser() user: any) {
     return this.knowledgeBaseService.getFiles(getFilesDto.workspaceId, user.id);
+  }
+
+  @Get('children/:workspaceId')
+  @UseGuards(PermissionGuard)
+  @RequirePermission('KB_VIEW', { type: 'workspace', from: 'param', key: 'workspaceId' })
+  async getChildren(
+    @Param('workspaceId') workspaceId: string,
+    @Query() query: GetChildrenDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.knowledgeBaseService.getChildren(
+      workspaceId,
+      user.id,
+      query.parentId ?? null,
+      query.limit ?? 50,
+      query.offset ?? 0,
+    );
   }
 
   @Get('file/:fileId')
@@ -116,6 +139,14 @@ export class KnowledgeBaseController {
       body,
       user.id,
     );
+  }
+
+  @Patch('items/move')
+  async moveKnowledgeBaseItems(
+    @Body() body: MoveKnowledgeBaseItemsDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.knowledgeBaseService.moveKnowledgeBaseItems(body.itemIds, body.targetParentId ?? null, user.id);
   }
 
 }

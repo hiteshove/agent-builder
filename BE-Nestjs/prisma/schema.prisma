@@ -265,6 +265,7 @@ model KnowledgeBaseFile {
   user           User      @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
 
   @@map("knowledge_base_files")
+  @@index([workspaceId, parentId])
 }
 
 // Workflow Node Types
