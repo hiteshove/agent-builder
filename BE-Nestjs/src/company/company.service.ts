@@ -488,8 +488,8 @@ export class CompanyService {
     currentUserId: string,
     payload: InviteCompanyMemberDto,
   ) {
-    const companyId = await this.getOwnedActiveCompanyId(currentUserId);
-    return this.inviteMember(companyId, currentUserId, payload);
+    const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
+    return this.inviteMember(membership.companyId, currentUserId, payload);
   }
 
   async updateMemberInMyCompany(
