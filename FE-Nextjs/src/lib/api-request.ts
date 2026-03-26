@@ -143,7 +143,8 @@ export const patch = async <T = unknown>(
  */
 export const del = async <T = unknown>(
   endpoint: string,
-  config?: ApiRequestConfig
+  config?: ApiRequestConfig,
+  data?: unknown
 ): Promise<ApiResponse<T>> => {
-  return makeRequest<T>("DELETE", endpoint, undefined, config);
+  return makeRequest<T>("DELETE", endpoint, data, config);
 };

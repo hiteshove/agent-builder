@@ -27,6 +27,7 @@ import type {
   KnowledgeBaseFile,
   KnowledgeBaseUploadResponse,
   KnowledgeBaseDeleteResponse,
+  KnowledgeBaseBulkDeleteResponse,
   Agent,
 } from "@/types/api";
 
@@ -304,6 +305,26 @@ export const api = {
     return del<KnowledgeBaseDeleteResponse>(`/knowledge-base/file/${fileId}`, {
       skipCache: true,
     });
+  },
+
+  /**
+   * Bulk delete knowledge base items
+   */
+  deleteKnowledgeBaseItems: async (
+    itemIds: string[]
+  ): Promise<ApiResponse<KnowledgeBaseBulkDeleteResponse>> => {
+    return del<KnowledgeBaseBulkDeleteResponse>(
+      "/knowledge-base/items",
+      {
+        skipCache: true,
+        headers: {
+          "Content-Type": "application/json",
+        },
+      },
+      {
+        itemIds,
+      }
+    );
   },
 
   /**

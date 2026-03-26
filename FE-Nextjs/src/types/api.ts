@@ -187,6 +187,11 @@ export type KnowledgeBaseDeleteResponse = {
   message: string;
 };
 
+export type KnowledgeBaseBulkDeleteResponse = {
+  deletedCount: number;
+  message: string;
+};
+
 // ============================================================================
 // Agent Types
 // ============================================================================

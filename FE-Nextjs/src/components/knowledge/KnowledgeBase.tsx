@@ -197,16 +197,17 @@ export const KnowledgeBase: React.FC = () => {
       message: `Are you sure you want to delete ${selectedIds.size} item${selectedIds.size > 1 ? 's' : ''}? This action cannot be undone.`,
       confirmLabel: "Yes",
       action: async () => {
-        for (const id of idsToDelete) {
-          const response = await api.deleteKnowledgeBaseFile(id);
-          if (response.error) {
-            toast.error(`Failed to delete item: ${response.error}`);
-          }
+        const response = await api.deleteKnowledgeBaseItems(idsToDelete);
+        if (response.error) {
+          toast.error(`Failed to delete items: ${response.error}`);
+          return;
         }
+
         await refreshDocuments();
         setSelectedIds(new Set());
         setIsSelectionMode(false);
-        toast.success(`Deleted ${idsToDelete.length} items`);
+        const deletedCount = response.data?.deletedCount ?? idsToDelete.length;
+        toast.success(`Deleted ${deletedCount} items`);
       }
     });
   };
