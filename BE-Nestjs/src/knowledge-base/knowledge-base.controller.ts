@@ -11,9 +11,11 @@ import {
   BadRequestException,
   UseGuards,
   Body,
+  Res,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { KnowledgeBaseService } from './knowledge-base.service';
+import { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
@@ -104,6 +106,16 @@ export class KnowledgeBaseController {
   @Get('file/:fileId')
   async getFile(@Param() getFileDto: GetFileDto, @CurrentUser() user: any) {
     return this.knowledgeBaseService.getFileById(getFileDto.fileId, user.id);
+  }
+
+  @Get('download/:fileId')
+  async downloadFile(
+    @Param() getFileDto: GetFileDto,
+    @CurrentUser() user: any,
+    @Res() res: Response,
+  ) {
+    const file = await this.knowledgeBaseService.getDownloadFile(getFileDto.fileId, user.id);
+    return res.download(file.filePath, file.filename);
   }
 
   @Get('count/:workspaceId')

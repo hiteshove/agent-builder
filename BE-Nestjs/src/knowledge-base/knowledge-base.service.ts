@@ -176,6 +176,39 @@ export class KnowledgeBaseService {
     return this.mapFileRecord(file);
   }
 
+  async getDownloadFile(fileId: string, userId: string) {
+    const file = await this.prisma.knowledgeBaseFile.findUnique({
+      where: { id: fileId },
+      select: {
+        id: true,
+        filename: true,
+        name: true,
+        filePath: true,
+        workspaceId: true,
+        mimeType: true,
+      },
+    });
+
+    if (!file) {
+      throw new NotFoundException('File not found');
+    }
+
+    await this.assertPermission(userId, file.workspaceId, 'KB_VIEW');
+
+    if (this.isFolderRecord(file)) {
+      throw new BadRequestException('Folders cannot be downloaded');
+    }
+
+    if (!file.filePath || !fs.existsSync(file.filePath)) {
+      throw new NotFoundException('File content not found on disk');
+    }
+
+    return {
+      filePath: file.filePath,
+      filename: file.filename || file.name || 'download',
+    };
+  }
+
   async getFileCount(workspaceId: string, userId: string) {
     await this.assertPermission(userId, workspaceId, 'KB_VIEW');
 
