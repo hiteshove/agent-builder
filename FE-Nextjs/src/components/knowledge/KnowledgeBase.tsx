@@ -66,7 +66,7 @@ export const KnowledgeBase: React.FC = () => {
   const [newName, setNewName] = useState("");
 
   // Confirm Dialog
-  const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; action: () => void; }>({ isOpen: false, title: "", message: "", action: () => { } });
+  const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; confirmLabel?: string; action: () => void; }>({ isOpen: false, title: "", message: "", confirmLabel: "Confirm", action: () => { } });
 
   const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
   const workspaceId = currentWorkspace?.id;
@@ -205,7 +205,8 @@ export const KnowledgeBase: React.FC = () => {
     const idsToDelete = Array.from(selectedIds);
     setConfirmDialog({
       isOpen: true, title: `Delete ${selectedIds.size} items?`,
-      message: `Are you sure? This action cannot be undone.`,
+      message: `Are you sure you want to delete ${selectedIds.size} item${selectedIds.size > 1 ? 's' : ''}? This action cannot be undone.`,
+      confirmLabel: "Yes",
       action: async () => {
         for (const id of idsToDelete) {
           const response = await api.deleteKnowledgeBaseFile(id);
@@ -253,9 +254,15 @@ export const KnowledgeBase: React.FC = () => {
 
   const handleDelete = (doc: KnowledgeBaseFile) => {
     setOpenMenuId(null);
+    const folderContents = doc.type === 'folder' ? getFolderContents(doc.id) : [];
+    const itemCount = folderContents.length;
     setConfirmDialog({
-      isOpen: true, title: `Delete ${doc.type === 'folder' ? 'Folder' : 'File'}?`,
-      message: doc.type === 'folder' ? `Delete "${doc.name}"? All contents will be permanently deleted.` : `Delete "${doc.name}"?`,
+      isOpen: true,
+      title: `Delete ${doc.type === 'folder' ? 'Folder' : 'File'}?`,
+      message: doc.type === 'folder'
+        ? `Are you sure you want to delete "${doc.name}"?${itemCount > 0 ? ` This folder contains ${itemCount} item${itemCount > 1 ? 's' : ''} that will also be deleted.` : ' This folder is empty.'}`
+        : `Are you sure you want to delete "${doc.name}"?`,
+      confirmLabel: "Yes",
       action: async () => {
         const response = await api.deleteKnowledgeBaseFile(doc.id);
         if (response.error) {
@@ -620,7 +627,7 @@ export const KnowledgeBase: React.FC = () => {
       <RenameDialog isOpen={isRenameDialogOpen} onClose={() => setIsRenameDialogOpen(false)} newName={newName} setNewName={setNewName} onConfirm={confirmRename} />
       <UploadDialog isOpen={isUploadDialogOpen} onClose={handleCloseUploadDialog} dragActive={dragActive} setDragActive={setDragActive} uploadProgress={uploadProgress} onFiles={handleFiles} onFileInputChange={onFileInputChange} fileInputRef={fileInputRef} folderInputRef={folderInputRef} />
       <MoveDialog isOpen={isMoveDialogOpen} onClose={() => setIsMoveDialogOpen(false)} folders={getValidMoveTargets()} selectedTarget={moveTargetFolder} setSelectedTarget={setMoveTargetFolder} onMove={handleBulkMove} selectedCount={selectedIds.size} getFolderPath={getFolderPath} currentParentId={getSelectedParentId()} />
-      <ConfirmationDialog isOpen={confirmDialog.isOpen} title={confirmDialog.title} message={confirmDialog.message} onConfirm={handleConfirmAction} onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))} isLoading={isProcessing} />
+      <ConfirmationDialog isOpen={confirmDialog.isOpen} title={confirmDialog.title} message={confirmDialog.message} confirmLabel={confirmDialog.confirmLabel} onConfirm={handleConfirmAction} onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))} isLoading={isProcessing} />
     </div>
   );
 };
