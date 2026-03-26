@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  ChevronRight, FolderPlus, MessageSquare, Search,
+  ChevronRight, FolderPlus, Search,
   Grid as GridIcon, List as ListIcon, CheckSquare, Move,
-  Folder, Trash2, Loader2,
+  Trash2, Loader2,
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -17,11 +17,9 @@ import Image from "next/image";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 
 // Extracted components
-import { FileIcon } from "./FileIcon";
 import { DocumentGrid } from "./DocumentGrid";
 import { DocumentList } from "./DocumentList";
 import { RightPane } from "./RightPane";
-import { MultiFileChat } from "./MultiFileChat";
 import { RenameDialog, CreateFolderDialog, UploadDialog, MoveDialog } from "./Dialogs";
 
 export const KnowledgeBase: React.FC = () => {
@@ -37,14 +35,6 @@ export const KnowledgeBase: React.FC = () => {
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-
-  // Chat
-  const [isChatActive, setIsChatActive] = useState(false);
-  const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
-  const [chatInput, setChatInput] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
-  const [showFilePreview, setShowFilePreview] = useState(false);
-  const [chatWithMultiple, setChatWithMultiple] = useState(false);
 
   // Dialogs
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -66,7 +56,7 @@ export const KnowledgeBase: React.FC = () => {
   const [newName, setNewName] = useState("");
 
   // Confirm Dialog
-  const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; action: () => void; }>({ isOpen: false, title: "", message: "", action: () => { } });
+  const [confirmDialog, setConfirmDialog] = useState<{ isOpen: boolean; title: string; message: string; confirmLabel?: string; action: () => void; }>({ isOpen: false, title: "", message: "", confirmLabel: "Confirm", action: () => { } });
 
   const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
   const workspaceId = currentWorkspace?.id;
@@ -78,13 +68,6 @@ export const KnowledgeBase: React.FC = () => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
-
-  // Reset chat on file change
-  useEffect(() => {
-    setIsChatActive(false);
-    setShowFilePreview(false);
-    setChatMessages([]);
-  }, [selectedFile]);
 
   // Clear selection
   useEffect(() => {
@@ -98,7 +81,13 @@ export const KnowledgeBase: React.FC = () => {
   });
 
   const allFolders = documents.filter(d => d.type === 'folder');
-  const getFolderCount = useCallback((folderId: string) => documents.filter(d => d.parentId === folderId).length, [documents]);
+  const getFolderCount = useCallback((folderId: string) => {
+    const folder = documents.find(d => d.id === folderId);
+    if (folder?.type === 'folder' && typeof folder.childCount === 'number') {
+      return folder.childCount;
+    }
+    return documents.filter(d => d.parentId === folderId).length;
+  }, [documents]);
   const getFolderContents = useCallback((folderId: string) => documents.filter(d => d.parentId === folderId), [documents]);
 
   // Get folder path for display (e.g., "Home > Parent > Current")
@@ -205,18 +194,20 @@ export const KnowledgeBase: React.FC = () => {
     const idsToDelete = Array.from(selectedIds);
     setConfirmDialog({
       isOpen: true, title: `Delete ${selectedIds.size} items?`,
-      message: `Are you sure? This action cannot be undone.`,
+      message: `Are you sure you want to delete ${selectedIds.size} item${selectedIds.size > 1 ? 's' : ''}? This action cannot be undone.`,
+      confirmLabel: "Yes",
       action: async () => {
-        for (const id of idsToDelete) {
-          const response = await api.deleteKnowledgeBaseFile(id);
-          if (response.error) {
-            toast.error(`Failed to delete item: ${response.error}`);
-          }
+        const response = await api.deleteKnowledgeBaseItems(idsToDelete);
+        if (response.error) {
+          toast.error(`Failed to delete items: ${response.error}`);
+          return;
         }
+
         await refreshDocuments();
         setSelectedIds(new Set());
         setIsSelectionMode(false);
-        toast.success(`Deleted ${idsToDelete.length} items`);
+        const deletedCount = response.data?.deletedCount ?? idsToDelete.length;
+        toast.success(`Deleted ${deletedCount} items`);
       }
     });
   };
@@ -235,9 +226,14 @@ export const KnowledgeBase: React.FC = () => {
     toast.success(`Moved ${selectedIds.size} items`);
   };
 
-  const handleDownload = (filename: string) => {
+  const handleDownload = async (fileId: string, filename: string) => {
     toast.info(`Downloading ${filename}...`);
-    setTimeout(() => toast.success("Download complete"), 500);
+    const result = await api.downloadKnowledgeBaseFile(fileId);
+    if (result.success) {
+      toast.success("Download complete");
+    } else {
+      toast.error(result.error || "Download failed");
+    }
   };
 
   const handleConfirmAction = async () => {
@@ -248,9 +244,15 @@ export const KnowledgeBase: React.FC = () => {
 
   const handleDelete = (doc: KnowledgeBaseFile) => {
     setOpenMenuId(null);
+    const folderContents = doc.type === 'folder' ? getFolderContents(doc.id) : [];
+    const itemCount = folderContents.length;
     setConfirmDialog({
-      isOpen: true, title: `Delete ${doc.type === 'folder' ? 'Folder' : 'File'}?`,
-      message: doc.type === 'folder' ? `Delete "${doc.name}"? All contents will be permanently deleted.` : `Delete "${doc.name}"?`,
+      isOpen: true,
+      title: `Delete ${doc.type === 'folder' ? 'Folder' : 'File'}?`,
+      message: doc.type === 'folder'
+        ? `Are you sure you want to delete "${doc.name}"?${itemCount > 0 ? ` This folder contains ${itemCount} item${itemCount > 1 ? 's' : ''} that will also be deleted.` : ' This folder is empty.'}`
+        : `Are you sure you want to delete "${doc.name}"?`,
+      confirmLabel: "Yes",
       action: async () => {
         const response = await api.deleteKnowledgeBaseFile(doc.id);
         if (response.error) {
@@ -286,21 +288,6 @@ export const KnowledgeBase: React.FC = () => {
     setRenameTarget(null);
     setNewName("");
     toast.success("Renamed successfully");
-  };
-
-  const handleSendMessage = () => {
-    if (!chatInput.trim()) return;
-    const userMsg = chatInput.trim();
-    setChatMessages(prev => [...prev, { role: 'user', content: userMsg }]);
-    setChatInput("");
-    setIsTyping(true);
-    setTimeout(() => {
-      const contextName = chatWithMultiple && selectedIds.size > 0
-        ? Array.from(selectedIds).slice(0, 3).map(id => documents.find(d => d.id === id)?.name || 'Untitled').join(', ')
-        : selectedFile?.name || 'this document';
-      setChatMessages(prev => [...prev, { role: 'assistant', content: `Based on "${contextName}": This is a mock response. In production, this would connect to an AI model.` }]);
-      setIsTyping(false);
-    }, 1500);
   };
 
   // Create folder with duplicate prevention
@@ -550,7 +537,6 @@ export const KnowledgeBase: React.FC = () => {
                 <>
                   <button onClick={handleBulkDelete} className="px-4 py-2 bg-red-500 text-white text-sm font-medium rounded-full hover:bg-red-600 transition-colors flex items-center gap-2"><Trash2 className="w-4 h-4" /> Delete ({selectedIds.size})</button>
                   <button onClick={() => setIsMoveDialogOpen(true)} className="px-4 py-2 bg-zinc-700 text-white text-sm font-medium rounded-full hover:bg-zinc-800 transition-colors flex items-center gap-2"><Move className="w-4 h-4" /> Move ({selectedIds.size})</button>
-                  <button onClick={() => { setChatWithMultiple(true); setSelectedFile(null); }} className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white text-sm font-medium rounded-full hover:opacity-90 transition-colors flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Chat ({selectedIds.size})</button>
                 </>
               )}
               <div className="flex bg-[var(--bg-tertiary)] rounded-lg p-1 border border-[var(--border-primary)]">
@@ -593,7 +579,7 @@ export const KnowledgeBase: React.FC = () => {
           ) : viewMode === "grid" ? (
             <DocumentGrid documents={currentDocuments} selectedFile={selectedFile} isSelectionMode={isSelectionMode} selectedIds={selectedIds} openMenuId={openMenuId} onItemClick={handleItemClick} onToggleSelection={toggleSelection} onMenuToggle={setOpenMenuId} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} onDownload={handleDownload} onRename={openRenameDialog} onDelete={handleDelete} getFolderCount={getFolderCount} formatFileSize={formatFileSize} />
           ) : (
-            <DocumentList documents={currentDocuments} selectedFile={selectedFile} isSelectionMode={isSelectionMode} selectedIds={selectedIds} openMenuId={openMenuId} onItemClick={handleItemClick} onToggleSelection={toggleSelection} onMenuToggle={setOpenMenuId} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} onDelete={handleDelete} getFolderCount={getFolderCount} formatFileSize={formatFileSize} />
+            <DocumentList documents={currentDocuments} selectedFile={selectedFile} isSelectionMode={isSelectionMode} selectedIds={selectedIds} openMenuId={openMenuId} onItemClick={handleItemClick} onToggleSelection={toggleSelection} onMenuToggle={setOpenMenuId} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} onDownload={handleDownload} onDelete={handleDelete} getFolderCount={getFolderCount} formatFileSize={formatFileSize} />
           )}
         </div>
       </div>
@@ -601,13 +587,8 @@ export const KnowledgeBase: React.FC = () => {
       {/* Right Pane */}
       <AnimatePresence>
         {selectedFile && (
-          <RightPane selectedFile={selectedFile} isChatActive={isChatActive} showFilePreview={showFilePreview} chatMessages={chatMessages} chatInput={chatInput} isTyping={isTyping} onClose={() => setSelectedFile(null)} onSetChatActive={setIsChatActive} onSetShowPreview={setShowFilePreview} onChatInputChange={setChatInput} onSendMessage={handleSendMessage} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} getFolderCount={getFolderCount} getFolderContents={getFolderContents} formatFileSize={formatFileSize} />
+          <RightPane selectedFile={selectedFile} onClose={() => setSelectedFile(null)} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} getFolderCount={getFolderCount} getFolderContents={getFolderContents} formatFileSize={formatFileSize} />
         )}
-      </AnimatePresence>
-
-      {/* Multi-File Chat */}
-      <AnimatePresence>
-        <MultiFileChat isOpen={chatWithMultiple} selectedIds={selectedIds} documents={documents} chatMessages={chatMessages} chatInput={chatInput} isTyping={isTyping} onClose={() => setChatWithMultiple(false)} onChatInputChange={setChatInput} onSendMessage={handleSendMessage} />
       </AnimatePresence>
 
       {/* Dialogs */}
@@ -615,7 +596,7 @@ export const KnowledgeBase: React.FC = () => {
       <RenameDialog isOpen={isRenameDialogOpen} onClose={() => setIsRenameDialogOpen(false)} newName={newName} setNewName={setNewName} onConfirm={confirmRename} />
       <UploadDialog isOpen={isUploadDialogOpen} onClose={handleCloseUploadDialog} dragActive={dragActive} setDragActive={setDragActive} uploadProgress={uploadProgress} onFiles={handleFiles} onFileInputChange={onFileInputChange} fileInputRef={fileInputRef} folderInputRef={folderInputRef} />
       <MoveDialog isOpen={isMoveDialogOpen} onClose={() => setIsMoveDialogOpen(false)} folders={getValidMoveTargets()} selectedTarget={moveTargetFolder} setSelectedTarget={setMoveTargetFolder} onMove={handleBulkMove} selectedCount={selectedIds.size} getFolderPath={getFolderPath} currentParentId={getSelectedParentId()} />
-      <ConfirmationDialog isOpen={confirmDialog.isOpen} title={confirmDialog.title} message={confirmDialog.message} onConfirm={handleConfirmAction} onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))} isLoading={isProcessing} />
+      <ConfirmationDialog isOpen={confirmDialog.isOpen} title={confirmDialog.title} message={confirmDialog.message} confirmLabel={confirmDialog.confirmLabel} onConfirm={handleConfirmAction} onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))} isLoading={isProcessing} />
     </div>
   );
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { MoreVertical, Trash2, FolderPlus, MessageSquare, CheckSquare, Square } from "lucide-react";
+import { MoreVertical, Trash2, Download, FolderPlus, Eye, CheckSquare, Square } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
 import { KnowledgeBaseFile } from "@/types/api";
@@ -18,6 +18,7 @@ interface DocumentListProps {
     onMenuToggle: (id: string | null) => void;
     onNavigateFolder: (folder: KnowledgeBaseFile) => void;
     onSelectFile: (file: KnowledgeBaseFile) => void;
+    onDownload: (fileId: string, name: string) => void;
     onDelete: (doc: KnowledgeBaseFile) => void;
     getFolderCount: (id: string) => number;
     formatFileSize: (bytes: number) => string;
@@ -34,6 +35,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
     onMenuToggle,
     onNavigateFolder,
     onSelectFile,
+    onDownload,
     onDelete,
     getFolderCount,
     formatFileSize,
@@ -89,8 +91,13 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                                             </button>
                                         )}
                                         <button onClick={() => { onSelectFile(doc); onMenuToggle(null); }} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
-                                            <MessageSquare className="w-4 h-4" /> Chat / Preview
+                                            <Eye className="w-4 h-4" /> Preview
                                         </button>
+                                        {doc.type !== 'folder' && (
+                                            <button onClick={() => onDownload(doc.id, doc.name || 'file')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
+                                                <Download className="w-4 h-4" /> Download
+                                            </button>
+                                        )}
                                         <button onClick={() => onDelete(doc)} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors">
                                             <Trash2 className="w-4 h-4" /> Delete
                                         </button>

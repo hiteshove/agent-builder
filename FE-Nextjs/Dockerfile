@@ -1,8 +1,8 @@
 # Multi-stage build for NextJS application
-FROM node:18-alpine AS base
+FROM node:18-slim AS base
 
 # Install dependencies for native modules and health check tools
-RUN apk add --no-cache libc6-compat wget
+RUN apt-get update && apt-get install -y wget libc6 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # Dependencies stage

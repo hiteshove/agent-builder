@@ -169,6 +169,7 @@ export type KnowledgeBaseFile = {
   parentId: string | null;
   uploadedAt: string;
   uploadedBy: string;
+  childCount?: number;
 };
 
 export type KnowledgeBaseUploadSummary = {
@@ -183,6 +184,11 @@ export type KnowledgeBaseUploadSummary = {
 export type KnowledgeBaseUploadResponse = KnowledgeBaseFile | KnowledgeBaseUploadSummary;
 
 export type KnowledgeBaseDeleteResponse = {
+  message: string;
+};
+
+export type KnowledgeBaseBulkDeleteResponse = {
+  deletedCount: number;
   message: string;
 };
 
