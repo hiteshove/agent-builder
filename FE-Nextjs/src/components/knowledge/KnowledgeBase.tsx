@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  ChevronRight, FolderPlus, MessageSquare, Search,
+  ChevronRight, FolderPlus, Search,
   Grid as GridIcon, List as ListIcon, CheckSquare, Move,
-  Folder, Trash2, Loader2,
+  Trash2, Loader2,
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -17,11 +17,9 @@ import Image from "next/image";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 
 // Extracted components
-import { FileIcon } from "./FileIcon";
 import { DocumentGrid } from "./DocumentGrid";
 import { DocumentList } from "./DocumentList";
 import { RightPane } from "./RightPane";
-import { MultiFileChat } from "./MultiFileChat";
 import { RenameDialog, CreateFolderDialog, UploadDialog, MoveDialog } from "./Dialogs";
 
 export const KnowledgeBase: React.FC = () => {
@@ -37,14 +35,6 @@ export const KnowledgeBase: React.FC = () => {
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-
-  // Chat
-  const [isChatActive, setIsChatActive] = useState(false);
-  const [chatMessages, setChatMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
-  const [chatInput, setChatInput] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
-  const [showFilePreview, setShowFilePreview] = useState(false);
-  const [chatWithMultiple, setChatWithMultiple] = useState(false);
 
   // Dialogs
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -78,13 +68,6 @@ export const KnowledgeBase: React.FC = () => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
-
-  // Reset chat on file change
-  useEffect(() => {
-    setIsChatActive(false);
-    setShowFilePreview(false);
-    setChatMessages([]);
-  }, [selectedFile]);
 
   // Clear selection
   useEffect(() => {
@@ -298,21 +281,6 @@ export const KnowledgeBase: React.FC = () => {
     setRenameTarget(null);
     setNewName("");
     toast.success("Renamed successfully");
-  };
-
-  const handleSendMessage = () => {
-    if (!chatInput.trim()) return;
-    const userMsg = chatInput.trim();
-    setChatMessages(prev => [...prev, { role: 'user', content: userMsg }]);
-    setChatInput("");
-    setIsTyping(true);
-    setTimeout(() => {
-      const contextName = chatWithMultiple && selectedIds.size > 0
-        ? Array.from(selectedIds).slice(0, 3).map(id => documents.find(d => d.id === id)?.name || 'Untitled').join(', ')
-        : selectedFile?.name || 'this document';
-      setChatMessages(prev => [...prev, { role: 'assistant', content: `Based on "${contextName}": This is a mock response. In production, this would connect to an AI model.` }]);
-      setIsTyping(false);
-    }, 1500);
   };
 
   // Create folder with duplicate prevention
@@ -562,7 +530,6 @@ export const KnowledgeBase: React.FC = () => {
                 <>
                   <button onClick={handleBulkDelete} className="px-4 py-2 bg-red-500 text-white text-sm font-medium rounded-full hover:bg-red-600 transition-colors flex items-center gap-2"><Trash2 className="w-4 h-4" /> Delete ({selectedIds.size})</button>
                   <button onClick={() => setIsMoveDialogOpen(true)} className="px-4 py-2 bg-zinc-700 text-white text-sm font-medium rounded-full hover:bg-zinc-800 transition-colors flex items-center gap-2"><Move className="w-4 h-4" /> Move ({selectedIds.size})</button>
-                  <button onClick={() => { setChatWithMultiple(true); setSelectedFile(null); }} className="px-4 py-2 bg-gradient-to-r from-blue-600 to-purple-600 text-white text-sm font-medium rounded-full hover:opacity-90 transition-colors flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Chat ({selectedIds.size})</button>
                 </>
               )}
               <div className="flex bg-[var(--bg-tertiary)] rounded-lg p-1 border border-[var(--border-primary)]">
@@ -613,13 +580,8 @@ export const KnowledgeBase: React.FC = () => {
       {/* Right Pane */}
       <AnimatePresence>
         {selectedFile && (
-          <RightPane selectedFile={selectedFile} isChatActive={isChatActive} showFilePreview={showFilePreview} chatMessages={chatMessages} chatInput={chatInput} isTyping={isTyping} onClose={() => setSelectedFile(null)} onSetChatActive={setIsChatActive} onSetShowPreview={setShowFilePreview} onChatInputChange={setChatInput} onSendMessage={handleSendMessage} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} getFolderCount={getFolderCount} getFolderContents={getFolderContents} formatFileSize={formatFileSize} />
+          <RightPane selectedFile={selectedFile} onClose={() => setSelectedFile(null)} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} getFolderCount={getFolderCount} getFolderContents={getFolderContents} formatFileSize={formatFileSize} />
         )}
-      </AnimatePresence>
-
-      {/* Multi-File Chat */}
-      <AnimatePresence>
-        <MultiFileChat isOpen={chatWithMultiple} selectedIds={selectedIds} documents={documents} chatMessages={chatMessages} chatInput={chatInput} isTyping={isTyping} onClose={() => setChatWithMultiple(false)} onChatInputChange={setChatInput} onSendMessage={handleSendMessage} />
       </AnimatePresence>
 
       {/* Dialogs */}
