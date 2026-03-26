@@ -368,3 +368,14 @@ model WorkflowExecution {
 
   @@map("workflow_executions")
 }
+
+
+model AgentTemplate {
+  id                   String @id @default(uuid())
+  title                String
+  icon                 String
+  iconBackgroundColor  String
+  prompt               String
+
+  @@map("agent_templates")
+}

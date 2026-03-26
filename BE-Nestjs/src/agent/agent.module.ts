@@ -4,11 +4,12 @@ import { AgentController } from './agent.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 import { PermissionsModule } from '../permissions/permissions.module';
+import { AgentTemplatesSeeder } from './agent-templates.seeder';
 
 @Module({
   imports: [PrismaModule, PermissionsModule],
   controllers: [AgentController],
-  providers: [AgentService, NotSuperAdminGuard],
+  providers: [AgentService, NotSuperAdminGuard, AgentTemplatesSeeder],
   exports: [AgentService],
 })
 export class AgentModule {}
