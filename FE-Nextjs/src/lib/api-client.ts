@@ -29,6 +29,7 @@ import type {
   KnowledgeBaseDeleteResponse,
   KnowledgeBaseBulkDeleteResponse,
   Agent,
+  AgentTemplate,
 } from "@/types/api";
 
 // ============================================================================
@@ -394,6 +395,13 @@ export const api = {
   // ==========================================================================
   // Agent Endpoints
   // ==========================================================================
+
+  /**
+   * Get all agent templates for chat quick-start chips
+   */
+  getAgentTemplates: async (): Promise<ApiResponse<AgentTemplate[]>> => {
+    return get<AgentTemplate[]>('/agent-templates');
+  },
 
   /**
    * Get all agents

@@ -196,6 +196,16 @@ export type KnowledgeBaseBulkDeleteResponse = {
 // Agent Types
 // ============================================================================
 
+export type AgentTemplate = {
+  id?: string;
+  name?: string;
+  title?: string;
+  description?: string | null;
+  icon?: string;
+  iconBackgroundColor?: string;
+  prompt?: string;
+};
+
 export type Agent = {
   id: string;
   name: string;

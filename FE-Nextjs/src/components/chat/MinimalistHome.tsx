@@ -3,7 +3,12 @@ import {
   Plus,
   ArrowRight,
   User,
-  LayoutGrid,
+  Search,
+  Headset,
+  Code2,
+  ChartLine,
+  ScanEye,
+  PackageCheck,
   FileText,
   Sparkles,
   Command,
@@ -13,10 +18,8 @@ import {
   Lightbulb,
   Ellipsis,
   ChevronRight,
-  Package,
   Truck,
   Bell,
-  Shield,
   Target,
   Globe,
   type LucideIcon,
@@ -32,25 +35,67 @@ interface MinimalistHomeProps {
   onNewAgent: () => void;
   onSelectAgent?: (agent: Agent) => void;
   onMoreClick?: () => void; // Added prop for navigation
+  templates?: AgentTemplateChip[];
   userName?: string;
   recentAgents?: Agent[];
   highlightedAgentId?: string | null;
 }
 
+export interface AgentTemplateChip {
+  id: string;
+  title: string;
+  icon?: string;
+  iconBackgroundColor?: string;
+  prompt?: string;
+}
+
 interface ChipItem {
   id: string;
   title: string;
+  iconBackgroundColor?: string;
+  prompt?: string;
   icon: LucideIcon;
   bg: string;
   color: string;
   agent?: Agent;
 }
 
+const API_ICON_MAP: Record<string, LucideIcon> = {
+  'code-2': Code2,
+  'file-text': FileText,
+  globe: Globe,
+  headset: Headset,
+  'package-check': PackageCheck,
+  truck: Truck,
+  search: Search,
+  target: Target,
+  'chart-line': ChartLine,
+  sparkles: Sparkles,
+  'scan-eye': ScanEye,
+};
+
+const CHIP_STYLES: Array<Pick<ChipItem, 'icon' | 'bg' | 'color'>> = [
+  { icon: Bell, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
+  { icon: Truck, bg: 'bg-orange-500/10', color: 'text-orange-500' },
+  { icon: Globe, bg: 'bg-violet-500/10', color: 'text-violet-500' },
+  { icon: User, bg: 'bg-blue-500/10', color: 'text-blue-500' },
+  { icon: Target, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
+  { icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
+  { icon: Plus, bg: 'bg-violet-500/10', color: 'text-violet-500' },
+  { icon: Command, bg: 'bg-zinc-500/10', color: 'text-zinc-500' },
+  { icon: Brain, bg: 'bg-indigo-500/10', color: 'text-indigo-500' },
+  { icon: Sparkles, bg: 'bg-amber-500/10', color: 'text-amber-500' },
+  { icon: Lightbulb, bg: 'bg-rose-500/10', color: 'text-rose-500' },
+  { icon: AudioLines, bg: 'bg-sky-500/10', color: 'text-sky-500' },
+  { icon: FileUp, bg: 'bg-slate-500/10', color: 'text-slate-500' },
+];
+
 export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
   onSearch,
   onNewAgent,
   onSelectAgent,
   onMoreClick,
+  templates = [],
   userName = "Payal",
 }) => {
   const [query, setQuery] = useState('');
@@ -74,26 +119,26 @@ export const MinimalistHome: React.FC<MinimalistHomeProps> = ({
 
   const firstName = getFirstName(userName) || userName.trim() || 'there';
 
-  const templates = [
-    { title: 'Delivery Notification Agent', icon: Bell, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
-    { title: 'Delivery Handling Agent', icon: Truck, bg: 'bg-orange-500/10', color: 'text-orange-500' },
-    { title: 'Crawler', icon: Globe, bg: 'bg-violet-500/10', color: 'text-violet-500' },
-    { title: 'Customer Support', icon: User, bg: 'bg-blue-500/10', color: 'text-blue-500' },
-    { title: 'Outbound Cross-sell Agent', icon: Target, bg: 'bg-emerald-500/10', color: 'text-emerald-500' },
-    { title: 'Content Writer', icon: FileText, bg: 'bg-orange-500/10', color: 'text-orange-500' },
-    { title: 'Sales Agent', icon: Plus, bg: 'bg-violet-500/10', color: 'text-violet-500' },
-    { title: 'Code Reviewer', icon: Command, bg: 'bg-zinc-500/10', color: 'text-zinc-500' },
-    { title: 'Market Researcher', icon: Brain, bg: 'bg-indigo-500/10', color: 'text-indigo-500' },
-    { title: 'SEO Strategist', icon: Sparkles, bg: 'bg-amber-500/10', color: 'text-amber-500' },
-    { title: 'UX Auditor', icon: Lightbulb, bg: 'bg-rose-500/10', color: 'text-rose-500' },
-    { title: 'Social Media Manager', icon: AudioLines, bg: 'bg-sky-500/10', color: 'text-sky-500' },
-    { title: 'Legal Assistant', icon: FileUp, bg: 'bg-slate-500/10', color: 'text-slate-500' },
-  ];
+  // ONLY use API-provided templates, never fall back to hardcoded defaults
+  const cloudItems = (templates && templates.length > 0)
+    ? templates
+        .slice(0, 11)
+        .map((template, index) => {
+          const style = CHIP_STYLES[index % CHIP_STYLES.length];
+          const iconKey = (template.icon || '').trim().toLowerCase();
+          const icon = API_ICON_MAP[iconKey] || style.icon;
+          const iconBackgroundColor = (template.iconBackgroundColor || '').trim();
 
-  // Combine recent agents with templates for a richer cloud
-  const cloudItems = [
-    ...templates.map((t, i) => ({ ...t, id: `template-${i}` }))
-  ].slice(0, 11); // 11 items + 1 "More" chip = 12 items
+          return {
+            id: template.id,
+            title: template.title,
+            prompt: template.prompt,
+            iconBackgroundColor: iconBackgroundColor || undefined,
+            ...style,
+            icon,
+          };
+        })
+    : []; // Empty array if no templates provided
 
   return (
     <div className="flex-1 flex flex-col bg-[var(--bg-primary)] items-center justify-center p-8 relative overflow-hidden">
@@ -225,6 +270,8 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent
   const handleClick = () => {
     if (item.agent) {
       onSelectAgent?.(item.agent);
+    } else if (item.prompt) {
+      onSearch(item.prompt);
     } else if (item.title === 'Delivery Handling Agent') {
       // Send predefined message for Delivery Handling Agent
       onSearch(DELIVERY_HANDLING_PREDEFINED_MESSAGE);
@@ -248,7 +295,13 @@ const Chip = ({ item, onSelectAgent, onSearch }: { item: ChipItem, onSelectAgent
     onClick={handleClick}
     className="flex items-center gap-3 p-1.5 pr-6 rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)] hover:bg-[var(--bg-tertiary)] hover:border-[var(--border-secondary)] transition-all duration-300 group shadow-sm"
   >
-    <div className={cn("w-9 h-9 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 shrink-0", item.bg)}>
+    <div
+      className={cn(
+        "w-9 h-9 rounded-full flex items-center justify-center transition-transform group-hover:scale-110 shrink-0",
+        item.iconBackgroundColor ? undefined : item.bg,
+      )}
+      style={item.iconBackgroundColor ? { backgroundColor: item.iconBackgroundColor } : undefined}
+    >
       <item.icon className={cn("w-4.5 h-4.5", item.color)} />
     </div>
     <span className="text-[14px] font-semibold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] whitespace-nowrap">
