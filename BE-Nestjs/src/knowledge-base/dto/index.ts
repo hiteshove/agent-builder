@@ -116,3 +116,10 @@ export class MoveKnowledgeBaseItemsDto {
   targetParentId?: string | null;
 }
 
+export class DeleteKnowledgeBaseItemsDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('all', { each: true })
+  itemIds: string[];
+}
+

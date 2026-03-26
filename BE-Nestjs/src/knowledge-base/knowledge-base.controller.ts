@@ -32,6 +32,7 @@ import {
   UpdateKnowledgeBaseItemDto,
   GetChildrenDto,
   MoveKnowledgeBaseItemsDto,
+  DeleteKnowledgeBaseItemsDto,
 } from './dto';
 
 @Controller('knowledge-base')
@@ -77,6 +78,14 @@ export class KnowledgeBaseController {
     @CurrentUser() user: any,
   ) {
     return this.knowledgeBaseService.deleteFile(deleteFileDto.fileId, user.id);
+  }
+
+  @Delete('items')
+  async bulkDeleteFiles(
+    @Body() body: DeleteKnowledgeBaseItemsDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.knowledgeBaseService.bulkDeleteFiles(body.itemIds, user.id);
   }
 
   @Get('files/:workspaceId')

@@ -140,6 +140,64 @@ export class KnowledgeBaseService {
     return { message: 'File deleted successfully' };
   }
 
+  async bulkDeleteFiles(itemIds: string[], userId: string) {
+    if (!itemIds || itemIds.length === 0) {
+      throw new BadRequestException('No items provided');
+    }
+
+    const uniqueItemIds = Array.from(new Set(itemIds));
+    const items = await this.prisma.knowledgeBaseFile.findMany({
+      where: { id: { in: uniqueItemIds } },
+      select: { id: true, workspaceId: true },
+    });
+
+    if (items.length !== uniqueItemIds.length) {
+      throw new BadRequestException('One or more items not found');
+    }
+
+    const workspaceId = items[0]?.workspaceId;
+    if (!workspaceId) {
+      throw new BadRequestException('Invalid workspace');
+    }
+
+    if (items.some((item) => item.workspaceId !== workspaceId)) {
+      throw new BadRequestException('All items must belong to the same workspace');
+    }
+
+    await this.assertPermission(userId, workspaceId, 'KB_DELETE');
+
+    // Expand selected items to include descendants (folders), then dedupe.
+    const idsToDeleteSet = new Set<string>();
+    for (const id of uniqueItemIds) {
+      const descendantIds = await this.collectDescendantIds(id, workspaceId);
+      descendantIds.forEach((childId) => idsToDeleteSet.add(childId));
+    }
+
+    const idsToDelete = Array.from(idsToDeleteSet);
+    const recordsToDelete = await this.prisma.knowledgeBaseFile.findMany({
+      where: { id: { in: idsToDelete } },
+      select: { filePath: true, mimeType: true },
+    });
+
+    // Delete file content from disk for non-folder entries.
+    for (const record of recordsToDelete) {
+      if (record.filePath && record.filePath.trim().length > 0 && !this.isFolderRecord(record)) {
+        if (fs.existsSync(record.filePath)) {
+          fs.unlinkSync(record.filePath);
+        }
+      }
+    }
+
+    await this.prisma.knowledgeBaseFile.deleteMany({
+      where: { id: { in: idsToDelete } },
+    });
+
+    return {
+      deletedCount: idsToDelete.length,
+      message: 'Items deleted successfully',
+    };
+  }
+
   async getFiles(workspaceId: string, userId: string) {
     await this.assertPermission(userId, workspaceId, 'KB_VIEW');
 
