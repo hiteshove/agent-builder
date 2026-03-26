@@ -169,6 +169,7 @@ export type KnowledgeBaseFile = {
   parentId: string | null;
   uploadedAt: string;
   uploadedBy: string;
+  childCount?: number;
 };
 
 export type KnowledgeBaseUploadSummary = {

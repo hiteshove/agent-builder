@@ -86,8 +86,13 @@ export const KnowledgeBasePickerModal: React.FC<KnowledgeBasePickerModalProps> =
         onClose();
     };
 
-    const getFolderCount = (folderId: string) =>
-        files.filter(f => f.parentId === folderId).length;
+    const getFolderCount = (folderId: string) => {
+        const folder = files.find(f => f.id === folderId);
+        if (folder?.type === 'folder' && typeof folder.childCount === 'number') {
+            return folder.childCount;
+        }
+        return files.filter(f => f.parentId === folderId).length;
+    };
 
     const formatFileSize = (bytes: number): string => {
         if (!bytes || bytes === 0) return '--';

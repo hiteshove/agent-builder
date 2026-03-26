@@ -81,7 +81,13 @@ export const KnowledgeBase: React.FC = () => {
   });
 
   const allFolders = documents.filter(d => d.type === 'folder');
-  const getFolderCount = useCallback((folderId: string) => documents.filter(d => d.parentId === folderId).length, [documents]);
+  const getFolderCount = useCallback((folderId: string) => {
+    const folder = documents.find(d => d.id === folderId);
+    if (folder?.type === 'folder' && typeof folder.childCount === 'number') {
+      return folder.childCount;
+    }
+    return documents.filter(d => d.parentId === folderId).length;
+  }, [documents]);
   const getFolderContents = useCallback((folderId: string) => documents.filter(d => d.parentId === folderId), [documents]);
 
   // Get folder path for display (e.g., "Home > Parent > Current")
@@ -572,7 +578,7 @@ export const KnowledgeBase: React.FC = () => {
           ) : viewMode === "grid" ? (
             <DocumentGrid documents={currentDocuments} selectedFile={selectedFile} isSelectionMode={isSelectionMode} selectedIds={selectedIds} openMenuId={openMenuId} onItemClick={handleItemClick} onToggleSelection={toggleSelection} onMenuToggle={setOpenMenuId} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} onDownload={handleDownload} onRename={openRenameDialog} onDelete={handleDelete} getFolderCount={getFolderCount} formatFileSize={formatFileSize} />
           ) : (
-            <DocumentList documents={currentDocuments} selectedFile={selectedFile} isSelectionMode={isSelectionMode} selectedIds={selectedIds} openMenuId={openMenuId} onItemClick={handleItemClick} onToggleSelection={toggleSelection} onMenuToggle={setOpenMenuId} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} onDelete={handleDelete} getFolderCount={getFolderCount} formatFileSize={formatFileSize} />
+            <DocumentList documents={currentDocuments} selectedFile={selectedFile} isSelectionMode={isSelectionMode} selectedIds={selectedIds} openMenuId={openMenuId} onItemClick={handleItemClick} onToggleSelection={toggleSelection} onMenuToggle={setOpenMenuId} onNavigateFolder={navigateToFolder} onSelectFile={setSelectedFile} onDownload={handleDownload} onDelete={handleDelete} getFolderCount={getFolderCount} formatFileSize={formatFileSize} />
           )}
         </div>
       </div>
