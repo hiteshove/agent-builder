@@ -8,6 +8,7 @@ import {
   ExecuteAgentDto,
   QueryExecutionDto
 } from './dto/agent.dto';
+import { CreateAgentTemplateDto, UpdateAgentTemplateDto } from './dto/agent-template.dto';
 
 @Injectable()
 export class AgentService {
@@ -553,6 +554,77 @@ export class AgentService {
     });
 
     return executions;
+  }
+
+  /**
+   * Agent Template CRUD
+   */
+  async findAllTemplates() {
+    return (this.prisma as any).agentTemplate.findMany({
+      orderBy: { title: 'asc' },
+    });
+  }
+
+  async findTemplateById(id: string) {
+    const template = await (this.prisma as any).agentTemplate.findUnique({
+      where: { id },
+    });
+
+    if (!template) {
+      throw new NotFoundException('Agent template not found');
+    }
+
+    return template;
+  }
+
+  async createTemplate(dto: CreateAgentTemplateDto) {
+    return (this.prisma as any).agentTemplate.create({
+      data: {
+        title: dto.title.trim(),
+        icon: dto.icon.trim(),
+        iconBackgroundColor: dto.iconBackgroundColor.trim(),
+        prompt: dto.prompt.trim(),
+      },
+    });
+  }
+
+  async updateTemplate(id: string, dto: UpdateAgentTemplateDto) {
+    const existing = await (this.prisma as any).agentTemplate.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Agent template not found');
+    }
+
+    const data: Record<string, string> = {};
+    if (dto.title !== undefined) data.title = dto.title.trim();
+    if (dto.icon !== undefined) data.icon = dto.icon.trim();
+    if (dto.iconBackgroundColor !== undefined) data.iconBackgroundColor = dto.iconBackgroundColor.trim();
+    if (dto.prompt !== undefined) data.prompt = dto.prompt.trim();
+
+    return (this.prisma as any).agentTemplate.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async deleteTemplate(id: string) {
+    const existing = await (this.prisma as any).agentTemplate.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Agent template not found');
+    }
+
+    await (this.prisma as any).agentTemplate.delete({
+      where: { id },
+    });
+
+    return { message: 'Agent template deleted successfully' };
   }
 
   /**
