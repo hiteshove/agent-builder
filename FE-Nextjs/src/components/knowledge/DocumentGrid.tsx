@@ -18,7 +18,7 @@ interface DocumentGridProps {
     onMenuToggle: (id: string | null) => void;
     onNavigateFolder: (folder: KnowledgeBaseFile) => void;
     onSelectFile: (file: KnowledgeBaseFile) => void;
-    onDownload: (name: string) => void;
+    onDownload: (fileId: string, name: string) => void;
     onRename: (id: string, name: string) => void;
     onDelete: (doc: KnowledgeBaseFile) => void;
     getFolderCount: (id: string) => number;
@@ -99,9 +99,11 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                                     <button onClick={() => { onSelectFile(doc); onMenuToggle(null); }} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
                                         <MessageSquare className="w-4 h-4" /> Chat / Preview
                                     </button>
-                                    <button onClick={() => onDownload(doc.name || 'file')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
-                                        <Download className="w-4 h-4" /> Download
-                                    </button>
+                                    {doc.type !== 'folder' && (
+                                        <button onClick={() => onDownload(doc.id, doc.name || 'file')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
+                                            <Download className="w-4 h-4" /> Download
+                                        </button>
+                                    )}
                                     <button onClick={() => onRename(doc.id, doc.name || '')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-zinc-700 hover:bg-zinc-50 transition-colors">
                                         <Edit3 className="w-4 h-4" /> Rename
                                     </button>

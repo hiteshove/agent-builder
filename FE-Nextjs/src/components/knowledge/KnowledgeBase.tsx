@@ -235,9 +235,14 @@ export const KnowledgeBase: React.FC = () => {
     toast.success(`Moved ${selectedIds.size} items`);
   };
 
-  const handleDownload = (filename: string) => {
+  const handleDownload = async (fileId: string, filename: string) => {
     toast.info(`Downloading ${filename}...`);
-    setTimeout(() => toast.success("Download complete"), 500);
+    const result = await api.downloadKnowledgeBaseFile(fileId);
+    if (result.success) {
+      toast.success("Download complete");
+    } else {
+      toast.error(result.error || "Download failed");
+    }
   };
 
   const handleConfirmAction = async () => {

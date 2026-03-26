@@ -319,6 +319,57 @@ export const api = {
     });
   },
 
+  /**
+   * Download a knowledge base file by ID
+   * Returns a blob URL for the downloaded file
+   */
+  downloadKnowledgeBaseFile: async (
+    fileId: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const token = getAuthToken();
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL || '/api'}/knowledge-base/download/${fileId}`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token || ''}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: 'Download failed' }));
+        return { success: false, error: errorData.message || 'Download failed' };
+      }
+
+      // Get the filename from the Content-Disposition header
+      const contentDisposition = response.headers.get('Content-Disposition');
+      let filename = 'download';
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (filenameMatch && filenameMatch[1]) {
+          filename = filenameMatch[1].replace(/['"]/g, '');
+        }
+      }
+
+      // Create blob and download
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Download failed' };
+    }
+  },
+
   // ==========================================================================
   // Agent Endpoints
   // ==========================================================================
