@@ -1169,7 +1169,7 @@ export class CompanyService {
       throw new BadRequestException('You are not a member of this company');
     }
 
-    return (this.prisma as any).userCompany.findMany({
+    const members = await (this.prisma as any).userCompany.findMany({
       where: { companyId },
       include: {
         user: {
@@ -1177,11 +1177,23 @@ export class CompanyService {
             id: true,
             email: true,
             name: true,
+            provider: true,
+            passwordHash: true,
           },
         },
       },
       orderBy: { joinedAt: 'asc' },
     });
+
+    return members.map((member: any) => ({
+      ...member,
+      joinedAt: member.user?.provider === 'LOCAL' && !member.user?.passwordHash ? null : member.joinedAt,
+      user: {
+        id: member.user?.id,
+        email: member.user?.email,
+        name: member.user?.name,
+      },
+    }));
   }
 
   async listMembersForMyCompany(currentUserId: string) {
@@ -1198,7 +1210,7 @@ export class CompanyService {
       throw new NotFoundException('Company not found');
     }
 
-    return (this.prisma as any).userCompany.findMany({
+    const members = await (this.prisma as any).userCompany.findMany({
       where: { companyId },
       include: {
         user: {
@@ -1206,11 +1218,23 @@ export class CompanyService {
             id: true,
             email: true,
             name: true,
+            provider: true,
+            passwordHash: true,
           },
         },
       },
       orderBy: { joinedAt: 'asc' },
     });
+
+    return members.map((member: any) => ({
+      ...member,
+      joinedAt: member.user?.provider === 'LOCAL' && !member.user?.passwordHash ? null : member.joinedAt,
+      user: {
+        id: member.user?.id,
+        email: member.user?.email,
+        name: member.user?.name,
+      },
+    }));
   }
 
   async suspendCompany(companyId: string) {
