@@ -208,7 +208,8 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
     }
   };
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
+    if (!dateString) return '';
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
@@ -459,9 +460,16 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
                       </span>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="text-sm text-[var(--text-muted)]">
-                        {formatDate(member.joinedAt)}
-                      </span>
+                      {member.joinedAt ? (
+                        <span className="text-sm text-[var(--text-muted)]">
+                          {formatDate(member.joinedAt)}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
+                          <Mail className="w-3 h-3" />
+                          Pending collaborators
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
