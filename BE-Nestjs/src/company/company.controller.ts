@@ -176,6 +176,30 @@ export class CompanyController {
     );
   }
 
+  @Get('invites/pending')
+  @UseGuards(NotSuperAdminGuard)
+  listPendingInvitesInMyCompany(@CurrentUser() user: any) {
+    return this.companyService.listPendingInvitesInMyCompany(user.id);
+  }
+
+  @Post('invites/:inviteId/resend')
+  @UseGuards(NotSuperAdminGuard)
+  resendInviteInMyCompany(
+    @Param('inviteId') inviteId: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.resendInviteInMyCompany(user.id, inviteId);
+  }
+
+  @Post('invites/:inviteId/revoke')
+  @UseGuards(NotSuperAdminGuard)
+  revokeInviteInMyCompany(
+    @Param('inviteId') inviteId: string,
+    @CurrentUser() user: any,
+  ) {
+    return this.companyService.revokeInviteInMyCompany(user.id, inviteId);
+  }
+
   /**
    * List members of the current owner/admin's company (no companyId required).
    */
@@ -194,6 +218,30 @@ export class CompanyController {
   @UseGuards(SuperAdminGuard)
   listMembers(@Param('id') companyId: string) {
     return this.companyService.listMembersAsSuperAdmin(companyId);
+  }
+
+  @Get(':id/invites/pending')
+  @UseGuards(SuperAdminGuard)
+  listPendingInvitesAsSuperAdmin(@Param('id') companyId: string) {
+    return this.companyService.listPendingInvitesAsSuperAdmin(companyId);
+  }
+
+  @Post(':id/invites/:inviteId/resend')
+  @UseGuards(SuperAdminGuard)
+  resendInviteAsSuperAdmin(
+    @Param('id') companyId: string,
+    @Param('inviteId') inviteId: string,
+  ) {
+    return this.companyService.resendInviteAsSuperAdmin(companyId, inviteId);
+  }
+
+  @Post(':id/invites/:inviteId/revoke')
+  @UseGuards(SuperAdminGuard)
+  revokeInviteAsSuperAdmin(
+    @Param('id') companyId: string,
+    @Param('inviteId') inviteId: string,
+  ) {
+    return this.companyService.revokeInviteAsSuperAdmin(companyId, inviteId);
   }
 
   /**

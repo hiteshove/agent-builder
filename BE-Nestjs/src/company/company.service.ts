@@ -158,13 +158,41 @@ export class CompanyService {
     if (!email) {
       throw new BadRequestException('Owner email is required');
     }
+    const ownerDomain = this.getEmailDomain(email);
+
+    // Keep company identity unique by domain:
+    // - If company already has a domain, owner email must match it.
+    // - If missing domain, set it from owner email only when no other company owns it.
+    if (company.domain) {
+      if (ownerDomain !== company.domain) {
+        throw new BadRequestException(
+          `Owner email domain must match company domain (${company.domain})`,
+        );
+      }
+    } else {
+      const existingCompanyWithDomain = await (this.prisma as any).company.findFirst({
+        where: {
+          domain: ownerDomain,
+          id: { not: companyId },
+        },
+        select: { id: true, name: true },
+      });
+      if (existingCompanyWithDomain) {
+        throw new BadRequestException(
+          `A company is already registered with domain ${ownerDomain}`,
+        );
+      }
+      await (this.prisma as any).company.update({
+        where: { id: companyId },
+        data: { domain: ownerDomain },
+      });
+    }
 
     let user = await this.prisma.user.findUnique({
       where: { email },
     });
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-    let passwordSetupLink: string | null = null;
 
     if (!user) {
       user = await this.prisma.user.create({
@@ -172,12 +200,17 @@ export class CompanyService {
           email,
           name: email.split('@')[0],
           provider: 'LOCAL',
+          isActive: false,
         },
       });
-
-      const setupToken = this.authService.generateInvitePasswordSetupToken(user.id, user.email);
-      passwordSetupLink = `${frontendUrl}/set-password?token=${encodeURIComponent(setupToken)}`;
     }
+    const passwordSetupLink = await this.buildPasswordSetupLinkForInvite({
+      userId: user.id,
+      email: user.email,
+      frontendUrl,
+      companyId,
+      role: 'owner',
+    });
 
     // Enforce single-owner: demote any existing owners first, then set the new owner.
     const membership = await this.prisma.$transaction(async (tx) => {
@@ -376,7 +409,6 @@ export class CompanyService {
     });
 
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-    let passwordSetupLink: string | null = null;
 
     if (!user) {
       user = await this.prisma.user.create({
@@ -384,12 +416,18 @@ export class CompanyService {
           email,
           name: email.split('@')[0],
           provider: 'LOCAL',
+          isActive: false,
         },
       });
-
-      const setupToken = this.authService.generateInvitePasswordSetupToken(user.id, user.email);
-      passwordSetupLink = `${frontendUrl}/set-password?token=${encodeURIComponent(setupToken)}`;
     }
+    const passwordSetupLink = await this.buildPasswordSetupLinkForInvite({
+      userId: user.id,
+      email: user.email,
+      frontendUrl,
+      invitedByUserId: currentUserId,
+      companyId,
+      role,
+    });
 
     const membership = await (this.prisma as any).userCompany.upsert({
       where: {
@@ -630,6 +668,299 @@ export class CompanyService {
     return { message: 'Permission override removed', companyId, userId: targetUserId, permission };
   }
 
+  async listPendingInvitesInMyCompany(currentUserId: string) {
+    const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: membership.companyId },
+      select: { id: true, name: true },
+    });
+
+    const now = new Date();
+    const pendingInvites = await (this.prisma as any).invite.findMany({
+      where: {
+        companyId: membership.companyId,
+        purpose: 'invite_password_setup',
+        status: 'PENDING',
+        expiresAt: { gt: now },
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        createdAt: true,
+        expiresAt: true,
+        invitedByUserId: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      company,
+      invites: pendingInvites,
+    };
+  }
+
+  async revokeInviteInMyCompany(currentUserId: string, inviteId: string) {
+    const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
+
+    const invite = await (this.prisma as any).invite.findFirst({
+      where: {
+        id: inviteId,
+        companyId: membership.companyId,
+        purpose: 'invite_password_setup',
+      },
+    });
+
+    if (!invite) {
+      throw new NotFoundException('Invite not found');
+    }
+
+    if (invite.status !== 'PENDING' || invite.usedAt || invite.revokedAt) {
+      throw new BadRequestException('Invite is not pending');
+    }
+
+    if (invite.expiresAt <= new Date()) {
+      await (this.prisma as any).invite.update({
+        where: { id: invite.id },
+        data: { status: 'EXPIRED' },
+      });
+      throw new BadRequestException('Invite has already expired');
+    }
+
+    await (this.prisma as any).invite.update({
+      where: { id: invite.id },
+      data: {
+        status: 'REVOKED',
+        revokedAt: new Date(),
+      },
+    });
+
+    return { message: 'Invite revoked successfully', inviteId: invite.id };
+  }
+
+  async resendInviteInMyCompany(currentUserId: string, inviteId: string) {
+    const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: membership.companyId },
+      select: { id: true, name: true },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const invite = await (this.prisma as any).invite.findFirst({
+      where: {
+        id: inviteId,
+        companyId: membership.companyId,
+        purpose: 'invite_password_setup',
+      },
+    });
+
+    if (!invite) {
+      throw new NotFoundException('Invite not found');
+    }
+
+    if (invite.status !== 'PENDING' || invite.usedAt || invite.revokedAt) {
+      throw new BadRequestException('Only pending invites can be resent');
+    }
+
+    if (invite.expiresAt <= new Date()) {
+      await (this.prisma as any).invite.update({
+        where: { id: invite.id },
+        data: { status: 'EXPIRED' },
+      });
+      throw new BadRequestException('Invite has already expired');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: invite.userId },
+      select: { id: true, email: true, name: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Invited user not found');
+    }
+
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const passwordSetupLink = await this.buildPasswordSetupLinkForInvite({
+      userId: user.id,
+      email: user.email,
+      frontendUrl,
+      invitedByUserId: currentUserId,
+      companyId: membership.companyId,
+      role: invite.role ?? 'member',
+    });
+
+    const memberInviteSubject = `You have been invited to company "${company.name}"`;
+    const memberInviteMail = this.buildCompanyInviteEmail({
+      recipientName: user.name,
+      companyName: company.name,
+      role: (invite.role as 'owner' | 'admin' | 'member') ?? 'member',
+      passwordSetupLink,
+      frontendUrl,
+      title: `You are invited as ${(invite.role as 'owner' | 'admin' | 'member') ?? 'member'}`,
+    });
+    await this.mailService.sendMail({
+      to: user.email,
+      subject: memberInviteSubject,
+      text: memberInviteMail.text,
+      html: memberInviteMail.html,
+    });
+
+    return { message: 'Invite resent successfully', inviteId: invite.id };
+  }
+
+  async listPendingInvitesAsSuperAdmin(companyId: string) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+      select: { id: true, name: true },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const now = new Date();
+    const pendingInvites = await (this.prisma as any).invite.findMany({
+      where: {
+        companyId,
+        purpose: 'invite_password_setup',
+        status: 'PENDING',
+        expiresAt: { gt: now },
+      },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        createdAt: true,
+        expiresAt: true,
+        invitedByUserId: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      company,
+      invites: pendingInvites,
+    };
+  }
+
+  async revokeInviteAsSuperAdmin(companyId: string, inviteId: string) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+      select: { id: true },
+    });
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const invite = await (this.prisma as any).invite.findFirst({
+      where: {
+        id: inviteId,
+        companyId,
+        purpose: 'invite_password_setup',
+      },
+    });
+
+    if (!invite) {
+      throw new NotFoundException('Invite not found');
+    }
+
+    if (invite.status !== 'PENDING' || invite.usedAt || invite.revokedAt) {
+      throw new BadRequestException('Invite is not pending');
+    }
+
+    if (invite.expiresAt <= new Date()) {
+      await (this.prisma as any).invite.update({
+        where: { id: invite.id },
+        data: { status: 'EXPIRED' },
+      });
+      throw new BadRequestException('Invite has already expired');
+    }
+
+    await (this.prisma as any).invite.update({
+      where: { id: invite.id },
+      data: {
+        status: 'REVOKED',
+        revokedAt: new Date(),
+      },
+    });
+
+    return { message: 'Invite revoked successfully', inviteId: invite.id };
+  }
+
+  async resendInviteAsSuperAdmin(companyId: string, inviteId: string) {
+    const company = await (this.prisma as any).company.findUnique({
+      where: { id: companyId },
+      select: { id: true, name: true },
+    });
+
+    if (!company) {
+      throw new NotFoundException('Company not found');
+    }
+
+    const invite = await (this.prisma as any).invite.findFirst({
+      where: {
+        id: inviteId,
+        companyId,
+        purpose: 'invite_password_setup',
+      },
+    });
+
+    if (!invite) {
+      throw new NotFoundException('Invite not found');
+    }
+
+    if (invite.status !== 'PENDING' || invite.usedAt || invite.revokedAt) {
+      throw new BadRequestException('Only pending invites can be resent');
+    }
+
+    if (invite.expiresAt <= new Date()) {
+      await (this.prisma as any).invite.update({
+        where: { id: invite.id },
+        data: { status: 'EXPIRED' },
+      });
+      throw new BadRequestException('Invite has already expired');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: invite.userId },
+      select: { id: true, email: true, name: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Invited user not found');
+    }
+
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const passwordSetupLink = await this.buildPasswordSetupLinkForInvite({
+      userId: user.id,
+      email: user.email,
+      frontendUrl,
+      companyId,
+      role: invite.role ?? 'member',
+    });
+
+    const memberInviteSubject = `You have been invited to company "${company.name}"`;
+    const memberInviteMail = this.buildCompanyInviteEmail({
+      recipientName: user.name,
+      companyName: company.name,
+      role: (invite.role as 'owner' | 'admin' | 'member') ?? 'member',
+      passwordSetupLink,
+      frontendUrl,
+      title: `You are invited as ${(invite.role as 'owner' | 'admin' | 'member') ?? 'member'}`,
+    });
+    await this.mailService.sendMail({
+      to: user.email,
+      subject: memberInviteSubject,
+      text: memberInviteMail.text,
+      html: memberInviteMail.html,
+    });
+
+    return { message: 'Invite resent successfully', inviteId: invite.id };
+  }
+
   private getEmailDomain(email: string): string {
     const at = email.lastIndexOf('@');
     if (at <= 0 || at === email.length - 1) {
@@ -742,6 +1073,48 @@ export class CompanyService {
     `;
 
     return { text, html };
+  }
+
+  private async buildPasswordSetupLinkForInvite(params: {
+    userId: string;
+    email: string;
+    frontendUrl: string;
+    invitedByUserId?: string;
+    companyId?: string;
+    role?: 'owner' | 'admin' | 'member';
+  }): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: params.userId },
+      select: {
+        provider: true,
+        passwordHash: true,
+      },
+    });
+
+    if (!user || user.provider !== 'LOCAL' || user.passwordHash) {
+      return null;
+    }
+
+    await (this.prisma as any).invite.updateMany({
+      where: {
+        userId: params.userId,
+        purpose: 'invite_password_setup',
+        status: 'PENDING',
+      },
+      data: {
+        status: 'REVOKED',
+        revokedAt: new Date(),
+      },
+    });
+
+    const setupToken = await this.authService.generateInvitePasswordSetupToken({
+      userId: params.userId,
+      email: params.email,
+      invitedByUserId: params.invitedByUserId,
+      companyId: params.companyId,
+      role: params.role,
+    });
+    return `${params.frontendUrl}/set-password?token=${encodeURIComponent(setupToken)}`;
   }
 
   private async getOwnedActiveCompanyId(currentUserId: string): Promise<string> {

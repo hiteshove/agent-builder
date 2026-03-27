@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcryptjs';
 import { PermissionsService } from '../permissions/permissions.service';
 import { PERMISSIONS } from '../permissions/permissions.types';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -286,18 +287,41 @@ export class AuthService {
     return this.jwtService.sign(payload);
   }
 
-  generateInvitePasswordSetupToken(userId: string, email: string): string {
+  async generateInvitePasswordSetupToken(params: {
+    userId: string;
+    email: string;
+    invitedByUserId?: string;
+    companyId?: string;
+    role?: 'owner' | 'admin' | 'member';
+  }): Promise<string> {
+    const tokenId = randomUUID();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await (this.prisma as any).invite.create({
+      data: {
+        userId: params.userId,
+        email: params.email.toLowerCase(),
+        purpose: 'invite_password_setup',
+        tokenId,
+        expiresAt,
+        invitedByUserId: params.invitedByUserId,
+        companyId: params.companyId,
+        role: params.role,
+      },
+    });
+
     return this.jwtService.sign(
       {
-        sub: userId,
-        email,
+        sub: params.userId,
+        email: params.email.toLowerCase(),
         purpose: 'invite_password_setup',
+        tokenId,
       },
       { expiresIn: '7d' },
     );
   }
 
-  async setPasswordFromInviteToken(token: string, newPassword: string) {
+  async validateInvitePasswordSetupToken(token: string) {
     let payload: any;
     try {
       payload = this.jwtService.verify(token);
@@ -305,19 +329,67 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired invite link');
     }
 
-    if (!payload?.sub || payload?.purpose !== 'invite_password_setup') {
+    if (!payload?.sub || !payload?.email || !payload?.tokenId || payload?.purpose !== 'invite_password_setup') {
       throw new BadRequestException('Invalid invite link');
     }
 
-    const user = await this.userService.findByEmail(payload.email);
+    const invite = await (this.prisma as any).invite.findUnique({
+      where: { tokenId: payload.tokenId },
+    });
+
+    if (!invite) {
+      throw new BadRequestException('Invite not found');
+    }
+
+    const now = new Date();
+    if (invite.status !== 'PENDING' || invite.usedAt || invite.revokedAt) {
+      throw new BadRequestException('Invite link has already been used or revoked');
+    }
+    if (invite.expiresAt <= now) {
+      await (this.prisma as any).invite.update({
+        where: { id: invite.id },
+        data: { status: 'EXPIRED' },
+      });
+      throw new BadRequestException('Invite link has expired');
+    }
+
+    if (invite.userId !== payload.sub || invite.email !== payload.email.toLowerCase() || invite.purpose !== payload.purpose) {
+      throw new BadRequestException('Invalid invite link');
+    }
+
+    const user = await this.userService.findByEmail(payload.email.toLowerCase());
     if (!user || user.id !== payload.sub) {
       throw new BadRequestException('Invalid invite link');
     }
 
+    return {
+      inviteId: invite.id,
+      email: invite.email,
+      userId: invite.userId,
+      companyId: invite.companyId,
+      role: invite.role,
+      expiresAt: invite.expiresAt,
+      status: invite.status,
+    };
+  }
+
+  async setPasswordFromInviteToken(token: string, newPassword: string) {
+    const validated = await this.validateInvitePasswordSetupToken(token);
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: validated.userId },
+        data: { passwordHash, isActive: true },
+      });
+
+      await (tx as any).invite.update({
+        where: { id: validated.inviteId },
+        data: {
+          status: 'USED',
+          usedAt: new Date(),
+        },
+      });
     });
 
     return { message: 'Password set successfully' };

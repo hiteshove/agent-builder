@@ -6,6 +6,7 @@ import { RegisterDto } from './dto/register.dto';
 import { SignupCompanyDto } from './dto/signup-company.dto';
 import { OAuthVerifyDto, RefreshTokenDto } from './dto/oauth.dto';
 import { SetPasswordFromInviteDto } from './dto/set-password-from-invite.dto';
+import { ValidateInviteTokenDto } from './dto/validate-invite-token.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { SuperAdminGuard } from './guards/super-admin.guard';
@@ -106,6 +107,11 @@ export class AuthController {
     @Post('invite/set-password')
     async setPasswordFromInvite(@Body() dto: SetPasswordFromInviteDto) {
         return this.authService.setPasswordFromInviteToken(dto.token, dto.password);
+    }
+
+    @Post('invite/validate')
+    async validateInvite(@Body() dto: ValidateInviteTokenDto) {
+        return this.authService.validateInvitePasswordSetupToken(dto.token);
     }
 
     /**

@@ -64,6 +64,13 @@ enum CompanyStatus {
   SUSPENDED
 }
 
+enum InviteStatus {
+  PENDING
+  USED
+  REVOKED
+  EXPIRED
+}
+
 model User {
   id           String      @id @default(uuid())
   email        String      @unique
@@ -82,8 +89,35 @@ model User {
   createdCompanies Company[] @relation("UserCreatedCompanies")
   permissionOverrides UserPermissionOverride[]
   globalRole   GlobalRole  @default(USER)
+  invites      Invite[]    @relation("InviteRecipient")
+  sentInvites  Invite[]    @relation("InviteSender")
 
   @@map("users")
+}
+
+model Invite {
+  id              String      @id @default(uuid())
+  userId          String
+  email           String
+  purpose         String
+  tokenId         String      @unique
+  status          InviteStatus @default(PENDING)
+  expiresAt       DateTime
+  usedAt          DateTime?
+  revokedAt       DateTime?
+  invitedByUserId String?
+  companyId       String?
+  role            CompanyRole?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  user            User        @relation("InviteRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy       User?       @relation("InviteSender", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+  company         Company?    @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, expiresAt])
+  @@index([email, status])
+  @@map("invites")
 }
 
 model Company {
@@ -100,6 +134,7 @@ model Company {
   creator    User      @relation("UserCreatedCompanies", fields: [createdBy], references: [id], onDelete: Cascade)
   members    UserCompany[]
   permissionOverrides UserPermissionOverride[]
+  invites    Invite[]
 
   @@map("companies")
 }
