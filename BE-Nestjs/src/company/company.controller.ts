@@ -182,22 +182,22 @@ export class CompanyController {
     return this.companyService.listPendingInvitesInMyCompany(user.id);
   }
 
-  @Post('invites/:inviteId/resend')
+  @Post('invites/resend')
   @UseGuards(NotSuperAdminGuard)
   resendInviteInMyCompany(
-    @Param('inviteId') inviteId: string,
+    @Body() body: { inviteId: string },
     @CurrentUser() user: any,
   ) {
-    return this.companyService.resendInviteInMyCompany(user.id, inviteId);
+    return this.companyService.resendInviteInMyCompany(user.id, body.inviteId);
   }
 
-  @Post('invites/:inviteId/revoke')
+  @Post('invites/revoke')
   @UseGuards(NotSuperAdminGuard)
   revokeInviteInMyCompany(
-    @Param('inviteId') inviteId: string,
+    @Body() body: { inviteId: string },
     @CurrentUser() user: any,
   ) {
-    return this.companyService.revokeInviteInMyCompany(user.id, inviteId);
+    return this.companyService.revokeInviteInMyCompany(user.id, body.inviteId);
   }
 
   /**
