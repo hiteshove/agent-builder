@@ -291,7 +291,7 @@ export type PermissionOverride = {
 export type CompanyMember = {
   id: string;
   role: CompanyMemberRole;
-  joinedAt: string;
+  joinedAt: string | null;
   user: {
     id: string;
     email: string;
