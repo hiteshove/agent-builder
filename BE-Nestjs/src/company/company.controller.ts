@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Body, Param, UseGuards, Patch, Delete } from '@nestjs/common';
-import { IsEmail, IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
+import { Controller, Get, Post, Body, Param, UseGuards, Patch, Delete, BadRequestException } from '@nestjs/common';
+import { IsString, MinLength } from 'class-validator';
 import { CompanyService } from './company.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -7,38 +7,16 @@ import { SuperAdminGuard } from '../auth/guards/super-admin.guard';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
 import { InviteCompanyMemberDto } from './dto/invite-company-member.dto';
 import { UpdateCompanyMemberDto } from './dto/update-company-member.dto';
+import { CreateCompanyDto } from './dto/create-company.dto';
+import { InviteOwnerDto } from './dto/invite-owner.dto';
+import { TransferOwnerDto } from './dto/transfer-owner.dto';
+import { InviteMemberSuperAdminDto } from './dto/invite-member-super-admin.dto';
+import { SuperAdminInviteActionDto } from './dto/super-admin-invite-action.dto';
 
-/**
- * DTO for creating a company
- */
-class CreateCompanyDto {
+class InviteActionDto {
   @IsString()
   @MinLength(1)
-  name: string;
-
-  @IsOptional()
-  @IsUrl()
-  profilePictureUrl?: string;
-
-  @IsOptional()
-  @IsEmail()
-  ownerEmail?: string;
-}
-
-/**
- * DTO for inviting a company owner
- */
-class InviteOwnerDto {
-  @IsEmail()
-  email: string;
-}
-
-/**
- * DTO for transferring company ownership
- */
-class TransferOwnerDto {
-  @IsEmail()
-  email: string;
+  inviteId: string;
 }
 
 /**
@@ -49,8 +27,7 @@ class TransferOwnerDto {
 @Controller('companies')
 @UseGuards(JwtAuthGuard)
 export class CompanyController {
-  constructor(private readonly companyService: CompanyService) {}
-
+  constructor(private readonly companyService: CompanyService) { }
   /**
    * Get the current user's companies.
    * Returns all companies the user is a member of.
@@ -80,13 +57,12 @@ export class CompanyController {
    * @param companyId - Company ID
    * @param inviteOwnerDto - Owner's email
    */
-  @Post(':id/owners')
+  @Post('owners')
   @UseGuards(SuperAdminGuard)
   inviteOwner(
-    @Param('id') companyId: string,
     @Body() inviteOwnerDto: InviteOwnerDto,
   ) {
-    return this.companyService.inviteOwner(companyId, inviteOwnerDto);
+    return this.companyService.inviteOwner(inviteOwnerDto.companyId, inviteOwnerDto);
   }
 
   /**
@@ -96,19 +72,18 @@ export class CompanyController {
    * @param body - New owner's email (must already be a company member)
    * @param user - Current user
    */
-  @Post(':id/owners/transfer')
+  @Post('owners/transfer')
   transferOwner(
-    @Param('id') companyId: string,
     @Body() body: TransferOwnerDto,
     @CurrentUser() user: any,
   ) {
-    return this.companyService.transferOwnership(companyId, user.id, body.email);
+    return this.companyService.transferOwnership(body.companyId, user.id, body.email);
   }
-  
-    /**
-   * Get all companies.
-   * Only accessible by Super Admin.
-   */
+
+  /**
+ * Get all companies.
+ * Only accessible by Super Admin.
+ */
   @Get()
   @UseGuards(SuperAdminGuard)
   findAll() {
@@ -121,13 +96,13 @@ export class CompanyController {
    * @param body - Member's email and optional role
    * @param user - Current user
    */
-  @Post(':id/members')
+  @Post('admin/members')
+  @UseGuards(SuperAdminGuard)
   inviteMember(
-    @Param('id') companyId: string,
-    @Body() body: { email: string; role?: 'admin' | 'member' },
+    @Body() body: InviteMemberSuperAdminDto,
     @CurrentUser() user: any,
   ) {
-    return this.companyService.inviteMember(companyId, user.id, body);
+    return this.companyService.inviteMember(body.companyId, user.id, body);
   }
 
   /**
@@ -185,18 +160,24 @@ export class CompanyController {
   @Post('invites/resend')
   @UseGuards(NotSuperAdminGuard)
   resendInviteInMyCompany(
-    @Body() body: { inviteId: string },
+    @Body() body: InviteActionDto,
     @CurrentUser() user: any,
   ) {
+    if (!body?.inviteId) {
+      throw new BadRequestException('inviteId is required');
+    }
     return this.companyService.resendInviteInMyCompany(user.id, body.inviteId);
   }
 
   @Post('invites/revoke')
   @UseGuards(NotSuperAdminGuard)
   revokeInviteInMyCompany(
-    @Body() body: { inviteId: string },
+    @Body() body: InviteActionDto,
     @CurrentUser() user: any,
   ) {
+    if (!body?.inviteId) {
+      throw new BadRequestException('inviteId is required');
+    }
     return this.companyService.revokeInviteInMyCompany(user.id, body.inviteId);
   }
 
@@ -226,22 +207,20 @@ export class CompanyController {
     return this.companyService.listPendingInvitesAsSuperAdmin(companyId);
   }
 
-  @Post(':id/invites/:inviteId/resend')
+  @Post('admin/invites/resend')
   @UseGuards(SuperAdminGuard)
   resendInviteAsSuperAdmin(
-    @Param('id') companyId: string,
-    @Param('inviteId') inviteId: string,
+    @Body() body: SuperAdminInviteActionDto,
   ) {
-    return this.companyService.resendInviteAsSuperAdmin(companyId, inviteId);
+    return this.companyService.resendInviteAsSuperAdmin(body.companyId, body.inviteId);
   }
 
-  @Post(':id/invites/:inviteId/revoke')
+  @Post('admin/invites/revoke')
   @UseGuards(SuperAdminGuard)
   revokeInviteAsSuperAdmin(
-    @Param('id') companyId: string,
-    @Param('inviteId') inviteId: string,
+    @Body() body: SuperAdminInviteActionDto,
   ) {
-    return this.companyService.revokeInviteAsSuperAdmin(companyId, inviteId);
+    return this.companyService.revokeInviteAsSuperAdmin(body.companyId, body.inviteId);
   }
 
   /**
