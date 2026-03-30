@@ -11,6 +11,7 @@ import { CreateCompanyDto } from './dto/create-company.dto';
 import { InviteOwnerDto } from './dto/invite-owner.dto';
 import { TransferOwnerDto } from './dto/transfer-owner.dto';
 import { InviteMemberSuperAdminDto } from './dto/invite-member-super-admin.dto';
+import { ResendCompanyInviteDto } from './dto/resend-company-invite.dto';
 import { SuperAdminInviteActionDto } from './dto/super-admin-invite-action.dto';
 
 class InviteActionDto {
@@ -160,13 +161,13 @@ export class CompanyController {
   @Post('invites/resend')
   @UseGuards(NotSuperAdminGuard)
   resendInviteInMyCompany(
-    @Body() body: InviteActionDto,
+    @Body() body: ResendCompanyInviteDto,
     @CurrentUser() user: any,
   ) {
-    if (!body?.inviteId) {
-      throw new BadRequestException('inviteId is required');
+    if (!body?.inviteId && !body?.userId) {
+      throw new BadRequestException('inviteId or userId is required');
     }
-    return this.companyService.resendInviteInMyCompany(user.id, body.inviteId);
+    return this.companyService.resendInviteInMyCompany(user.id, body);
   }
 
   @Post('invites/revoke')

@@ -738,7 +738,10 @@ export class CompanyService {
     return { message: 'Invite revoked successfully', inviteId: invite.id };
   }
 
-  async resendInviteInMyCompany(currentUserId: string, inviteId: string) {
+  async resendInviteInMyCompany(
+    currentUserId: string,
+    inviteLookup: { inviteId?: string; userId?: string },
+  ) {
     const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
     const company = await (this.prisma as any).company.findUnique({
       where: { id: membership.companyId },
@@ -749,13 +752,22 @@ export class CompanyService {
       throw new NotFoundException('Company not found');
     }
 
-    const invite = await (this.prisma as any).invite.findFirst({
-      where: {
-        id: inviteId,
-        companyId: membership.companyId,
-        purpose: 'invite_password_setup',
-      },
-    });
+    const invite = inviteLookup.inviteId
+      ? await (this.prisma as any).invite.findFirst({
+          where: {
+            id: inviteLookup.inviteId,
+            companyId: membership.companyId,
+            purpose: 'invite_password_setup',
+          },
+        })
+      : await (this.prisma as any).invite.findFirst({
+          where: {
+            userId: inviteLookup.userId,
+            companyId: membership.companyId,
+            purpose: 'invite_password_setup',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
 
     if (!invite) {
       throw new NotFoundException('Invite not found');
@@ -1186,7 +1198,8 @@ export class CompanyService {
     });
 
     return members.map((member: any) => ({
-      ...member,
+      id: member.id,
+      role: member.role,
       joinedAt: member.user?.provider === 'LOCAL' && !member.user?.passwordHash ? null : member.joinedAt,
       user: {
         id: member.user?.id,
@@ -1198,7 +1211,33 @@ export class CompanyService {
 
   async listMembersForMyCompany(currentUserId: string) {
     const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
-    return this.listMembersAsSuperAdmin(membership.companyId);
+    const members = await this.listMembersAsSuperAdmin(membership.companyId);
+
+    // Fetch the latest invite for each member in this company
+    const invites = await (this.prisma as any).invite.findMany({
+      where: {
+        companyId: membership.companyId,
+        userId: { in: members.map((m: any) => m.user.id) },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        userId: true,
+        status: true,
+      },
+    });
+
+    // Build a map of userId -> latest invite status
+    const inviteStatusMap = new Map<string, string>();
+    for (const invite of invites) {
+      if (!inviteStatusMap.has(invite.userId)) {
+        inviteStatusMap.set(invite.userId, invite.status);
+      }
+    }
+
+    return members.map((member: any) => ({
+      ...member,
+      inviteStatus: inviteStatusMap.get(member.user.id) ?? null,
+    }));
   }
 
   async listMembersAsSuperAdmin(companyId: string) {
@@ -1227,7 +1266,8 @@ export class CompanyService {
     });
 
     return members.map((member: any) => ({
-      ...member,
+      id: member.id,
+      role: member.role,
       joinedAt: member.user?.provider === 'LOCAL' && !member.user?.passwordHash ? null : member.joinedAt,
       user: {
         id: member.user?.id,
