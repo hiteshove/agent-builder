@@ -1,10 +1,16 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Users, UserPlus, Mail, Shield, Crown, Loader2, Settings2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Users, UserPlus, Mail, Shield, Crown, Loader2, Settings2, ChevronDown, ChevronUp, RefreshCw, UserX, MoreHorizontal } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
-import type { CompanyMember, CompanyMemberRole, Permission, PermissionEffect } from '@/types/api';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import type { CompanyMember, CompanyMemberRole, InviteStatus, Permission, PermissionEffect } from '@/types/api';
 
 // Available permissions for override
 const AVAILABLE_PERMISSIONS: { key: Permission; label: string; category: string }[] = [
@@ -42,6 +48,9 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
   const [showOverrides, setShowOverrides] = useState(false);
   const [permissionOverrides, setPermissionOverrides] = useState<PermissionOverrideState>({});
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const canInviteByRole = userRole === 'owner' || userRole === 'admin';
   const canInvite = canInviteMembers ?? canInviteByRole;
@@ -186,6 +195,44 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
     setPermissionOverrides({});
   };
 
+  const handleResendInvite = async (memberId: string) => {
+    setActionLoading(`resend-${memberId}`);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const response = await api.resendInvite(memberId);
+      if (response.data) {
+        setActionSuccess(response.data.message || 'Invite resent successfully!');
+        fetchMembers();
+      } else {
+        setActionError(response.error || 'Failed to resend invite');
+      }
+    } catch {
+      setActionError('Failed to resend invite. Please try again.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRevokeAccess = async (memberId: string) => {
+    setActionLoading(`revoke-${memberId}`);
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      const response = await api.revokeInvite(memberId);
+      if (response.data) {
+        setActionSuccess(response.data.message || 'Access revoked successfully!');
+        fetchMembers();
+      } else {
+        setActionError(response.error || 'Failed to revoke access');
+      }
+    } catch {
+      setActionError('Failed to revoke access. Please try again.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const getRoleIcon = (role: CompanyMemberRole) => {
     switch (role) {
       case 'owner':
@@ -208,13 +255,44 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
     }
   };
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return '';
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+  type EffectiveInviteStatus = InviteStatus | 'NO_INVITE';
+
+  const getEffectiveInviteStatus = (member: CompanyMember): EffectiveInviteStatus => {
+    if (member.inviteStatus) {
+      return member.inviteStatus;
+    }
+
+    return member.joinedAt ? 'USED' : 'NO_INVITE';
+  };
+
+  const getInviteStatusLabel = (status: EffectiveInviteStatus) => {
+    switch (status) {
+      case 'PENDING':
+        return 'Pending';
+      case 'USED':
+        return 'Joined';
+      case 'REVOKED':
+        return 'Revoked';
+      case 'EXPIRED':
+        return 'Expired';
+      default:
+        return 'No Invite';
+    }
+  };
+
+  const getInviteStatusBadgeColor = (status: EffectiveInviteStatus) => {
+    switch (status) {
+      case 'PENDING':
+        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400';
+      case 'USED':
+        return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
+      case 'REVOKED':
+        return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400';
+      case 'EXPIRED':
+        return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300';
+      default:
+        return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+    }
   };
 
   if (loading) {
@@ -421,6 +499,18 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
         </p>
       )}
 
+      {/* Action feedback */}
+      {actionError && (
+        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+          <p className="text-sm text-red-600 dark:text-red-400">{actionError}</p>
+        </div>
+      )}
+      {actionSuccess && (
+        <div className="p-4 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
+          <p className="text-sm text-green-600 dark:text-green-400">{actionSuccess}</p>
+        </div>
+      )}
+
       {/* Members List */}
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -428,54 +518,106 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
         </h4>
         
         <div className="rounded-[24px] bg-[var(--bg-tertiary)] border border-[var(--border-secondary)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-[var(--border-secondary)]">
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--text-primary)]">Member</th>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--text-primary)]">Role</th>
-                  <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--text-primary)]">Joined</th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.map((member) => (
-                  <tr key={member.id} className="border-b border-[var(--border-secondary)] last:border-b-0 hover:bg-[var(--bg-card)]/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--border-secondary)] flex items-center justify-center">
-                          <span className="text-sm font-medium text-[var(--text-primary)]">
-                            {member.user.name?.charAt(0).toUpperCase() || member.user.email.charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-[var(--text-primary)]">{member.user.name || 'No name'}</p>
-                          <p className="text-xs text-[var(--text-muted)]">{member.user.email}</p>
-                        </div>
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-[var(--border-secondary)]">
+                <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--text-primary)]">Member</th>
+                <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--text-primary)]">Role</th>
+                <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--text-primary)]">Status</th>
+                {canInvite && <th className="w-12 px-6 py-4" />}
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => (
+                <tr key={member.id} className="border-b border-[var(--border-secondary)] last:border-b-0 hover:bg-[var(--bg-card)]/50 transition-colors">
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[var(--bg-card)] border border-[var(--border-secondary)] flex items-center justify-center shrink-0">
+                        <span className="text-sm font-medium text-[var(--text-primary)]">
+                          {member.user.name?.charAt(0).toUpperCase() || member.user.email.charAt(0).toUpperCase()}
+                        </span>
                       </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${getRoleBadgeColor(member.role)}`}>
-                        {getRoleIcon(member.role)}
-                        {member.role.charAt(0).toUpperCase() + member.role.slice(1)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      {member.joinedAt ? (
-                        <span className="text-sm text-[var(--text-muted)]">
-                          {formatDate(member.joinedAt)}
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--text-primary)] truncate">{member.user.name || 'No name'}</p>
+                        <p className="text-xs text-[var(--text-muted)] truncate">{member.user.email}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${getRoleBadgeColor(member.role)}`}>
+                      {getRoleIcon(member.role)}
+                      {member.role.charAt(0).toUpperCase() + member.role.slice(1)}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4">
+                    {(() => {
+                      const effectiveInviteStatus = getEffectiveInviteStatus(member);
+
+                      return (
+                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-medium ${getInviteStatusBadgeColor(effectiveInviteStatus)}`}>
+                          {getInviteStatusLabel(effectiveInviteStatus)}
                         </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
-                          <Mail className="w-3 h-3" />
-                          Pending collaborators
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      );
+                    })()}
+                  </td>
+                  {canInvite && (
+                    <td className="px-4 py-4">
+                      {member.role !== 'owner' && (() => {
+                        const effectiveInviteStatus = getEffectiveInviteStatus(member);
+                        const canResendInvite =
+                          effectiveInviteStatus === 'PENDING' ||
+                          effectiveInviteStatus === 'REVOKED' ||
+                          effectiveInviteStatus === 'EXPIRED';
+                        const canRevokeInvite = effectiveInviteStatus === 'PENDING';
+                        const hasActions = canResendInvite || canRevokeInvite;
+
+                        if (!hasActions) {
+                          return null;
+                        }
+
+                        return (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              className="p-1.5 rounded-lg hover:bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                              disabled={actionLoading === `resend-${member.user.id}` || actionLoading === `revoke-${member.user.id}`}
+                            >
+                              {(actionLoading === `resend-${member.user.id}` || actionLoading === `revoke-${member.user.id}`) ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <MoreHorizontal className="w-4 h-4" />
+                              )}
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canResendInvite && (
+                              <DropdownMenuItem
+                                onClick={() => handleResendInvite(member.user.id)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <RefreshCw className="w-4 h-4" />
+                                Resend Invite
+                              </DropdownMenuItem>
+                            )}
+                            {canRevokeInvite && (
+                              <DropdownMenuItem
+                                onClick={() => handleRevokeAccess(member.user.id)}
+                                className="gap-2 cursor-pointer text-red-600 dark:text-red-400 focus:text-red-600 dark:focus:text-red-400"
+                              >
+                                <UserX className="w-4 h-4" />
+                                Revoke Access
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        );
+                      })()}
+                  </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

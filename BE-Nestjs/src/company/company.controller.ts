@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Param, UseGuards, Patch, Delete, BadRequestException } from '@nestjs/common';
-import { IsString, MinLength } from 'class-validator';
+import { IsOptional, IsString, MinLength } from 'class-validator';
 import { CompanyService } from './company.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -15,9 +15,15 @@ import { ResendCompanyInviteDto } from './dto/resend-company-invite.dto';
 import { SuperAdminInviteActionDto } from './dto/super-admin-invite-action.dto';
 
 class InviteActionDto {
+  @IsOptional()
   @IsString()
   @MinLength(1)
-  inviteId: string;
+  inviteId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  userId?: string;
 }
 
 /**
@@ -176,10 +182,10 @@ export class CompanyController {
     @Body() body: InviteActionDto,
     @CurrentUser() user: any,
   ) {
-    if (!body?.inviteId) {
-      throw new BadRequestException('inviteId is required');
+    if (!body?.inviteId && !body?.userId) {
+      throw new BadRequestException('inviteId or userId is required');
     }
-    return this.companyService.revokeInviteInMyCompany(user.id, body.inviteId);
+    return this.companyService.revokeInviteInMyCompany(user.id, body);
   }
 
   /**

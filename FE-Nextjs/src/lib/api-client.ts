@@ -217,6 +217,20 @@ export const api = {
     return get<CompanyMember[]>(`/companies/members`);
   },
 
+  /**
+   * Resend an invite to a pending member
+   */
+  resendInvite: async (userId: string): Promise<ApiResponse<{ message: string }>> => {
+    return post<{ message: string }>('/companies/invites/resend', { userId });
+  },
+
+  /**
+   * Revoke an invite or member access
+   */
+  revokeInvite: async (userId: string): Promise<ApiResponse<{ message: string }>> => {
+    return post<{ message: string }>('/companies/invites/revoke', { userId });
+  },
+
   // ==========================================================================
   // Knowledge Base Endpoints
   // ==========================================================================

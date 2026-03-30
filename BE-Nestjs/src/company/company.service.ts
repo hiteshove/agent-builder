@@ -733,16 +733,28 @@ export class CompanyService {
     };
   }
 
-  async revokeInviteInMyCompany(currentUserId: string, inviteId: string) {
+  async revokeInviteInMyCompany(
+    currentUserId: string,
+    inviteLookup: { inviteId?: string; userId?: string },
+  ) {
     const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
 
-    const invite = await (this.prisma as any).invite.findFirst({
-      where: {
-        id: inviteId,
-        companyId: membership.companyId,
-        purpose: 'invite_password_setup',
-      },
-    });
+    const invite = inviteLookup.inviteId
+      ? await (this.prisma as any).invite.findFirst({
+          where: {
+            id: inviteLookup.inviteId,
+            companyId: membership.companyId,
+            purpose: 'invite_password_setup',
+          },
+        })
+      : await (this.prisma as any).invite.findFirst({
+          where: {
+            userId: inviteLookup.userId,
+            companyId: membership.companyId,
+            purpose: 'invite_password_setup',
+          },
+          orderBy: { createdAt: 'desc' },
+        });
 
     if (!invite) {
       throw new NotFoundException('Invite not found');
@@ -806,16 +818,19 @@ export class CompanyService {
       throw new NotFoundException('Invite not found');
     }
 
-    if (invite.status !== 'PENDING' || invite.usedAt || invite.revokedAt) {
-      throw new BadRequestException('Only pending invites can be resent');
+    if (invite.status === 'USED' || invite.usedAt) {
+      throw new BadRequestException('Invite is already used');
     }
 
-    if (invite.expiresAt <= new Date()) {
+    if (!['PENDING', 'REVOKED', 'EXPIRED'].includes(invite.status)) {
+      throw new BadRequestException('Invite cannot be resent in its current status');
+    }
+
+    if (invite.status === 'PENDING' && invite.expiresAt <= new Date()) {
       await (this.prisma as any).invite.update({
         where: { id: invite.id },
         data: { status: 'EXPIRED' },
       });
-      throw new BadRequestException('Invite has already expired');
     }
 
     const user = await this.prisma.user.findUnique({

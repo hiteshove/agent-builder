@@ -266,6 +266,7 @@ export type Agent = {
 // ============================================================================
 
 export type CompanyMemberRole = 'owner' | 'admin' | 'member';
+export type InviteStatus = 'PENDING' | 'USED' | 'REVOKED' | 'EXPIRED';
 
 export type Permission = 
   | 'AGENT_CREATE'
@@ -292,6 +293,7 @@ export type CompanyMember = {
   id: string;
   role: CompanyMemberRole;
   joinedAt: string | null;
+  inviteStatus?: InviteStatus | null;
   user: {
     id: string;
     email: string;
