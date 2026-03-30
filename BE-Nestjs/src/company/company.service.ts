@@ -668,6 +668,39 @@ export class CompanyService {
     return { message: 'Permission override removed', companyId, userId: targetUserId, permission };
   }
 
+  async remove(companyId: string, userId: string) {
+    const companyOwnerId = await this.getOwnedActiveCompanyId(userId);
+
+    if (companyOwnerId !== companyId) {
+      throw new BadRequestException('You can only delete your own company');
+    }
+
+    // Find all workspaces belonging to this company
+    const workspaces = await (this.prisma as any).workspace.findMany({
+      where: { companyId },
+      select: { id: true },
+    });
+    const workspaceIds = workspaces.map((w: any) => w.id);
+
+    if (workspaceIds.length > 0) {
+      // Cascade soft-delete workspace children
+      await this.prisma.softDeleteMany('agent', { workspaceId: { in: workspaceIds } });
+      await this.prisma.softDeleteMany('knowledgeBase', { workspaceId: { in: workspaceIds } });
+      await this.prisma.softDeleteMany('knowledgeBaseFile', { workspaceId: { in: workspaceIds } });
+
+      // Soft-delete workspaces
+      await this.prisma.softDeleteMany('workspace', { companyId });
+    }
+
+    // Soft-delete invites for this company
+    await this.prisma.softDeleteMany('invite', { companyId });
+
+    // Soft-delete the company itself
+    await this.prisma.softDelete('company', { id: companyId });
+
+    return { message: 'Company deleted successfully' };
+  }
+
   async listPendingInvitesInMyCompany(currentUserId: string) {
     const membership = await this.getOwnerOrAdminActiveCompanyMembership(currentUserId);
     const company = await (this.prisma as any).company.findUnique({

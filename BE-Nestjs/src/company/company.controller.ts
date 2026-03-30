@@ -254,4 +254,10 @@ export class CompanyController {
   activate(@Param('id') companyId: string) {
     return this.companyService.activateCompany(companyId);
   }
+
+  @Delete(':id')
+  @UseGuards(NotSuperAdminGuard)
+  remove(@Param('id') companyId: string, @CurrentUser() user: any) {
+    return this.companyService.remove(companyId, user.id);
+  }
 }

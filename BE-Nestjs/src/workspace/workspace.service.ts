@@ -186,9 +186,15 @@ export class WorkspaceService {
       throw new ForbiddenException('Only workspace owners can delete workspaces');
     }
 
-    await this.prisma.workspace.delete({
-      where: { id },
-    });
+    const now = new Date();
+
+    // Cascade soft-delete children first
+    await this.prisma.softDeleteMany('agent', { workspaceId: id });
+    await this.prisma.softDeleteMany('knowledgeBase', { workspaceId: id });
+    await this.prisma.softDeleteMany('knowledgeBaseFile', { workspaceId: id });
+
+    // Soft-delete the workspace itself
+    await this.prisma.softDelete('workspace', { id });
 
     return { message: 'Workspace deleted successfully' };
   }

@@ -139,8 +139,9 @@ export class UserService {
   }
 
   async remove(id: string) {
-    return this.prisma.user.delete({
+    return this.prisma.user.update({
       where: { id },
+      data: { deletedAt: new Date(), isActive: false },
     });
   }
 

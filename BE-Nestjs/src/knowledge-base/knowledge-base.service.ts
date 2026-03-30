@@ -118,24 +118,8 @@ export class KnowledgeBaseService {
 
     const idsToDelete = await this.collectDescendantIds(fileId, fileRecord.workspaceId);
 
-    const recordsToDelete = await this.prisma.knowledgeBaseFile.findMany({
-      where: { id: { in: idsToDelete } },
-      select: { id: true, filePath: true, mimeType: true },
-    });
-
-    // Delete associated disk files for non-folder items.
-    for (const record of recordsToDelete) {
-      if (record.filePath && record.filePath.trim().length > 0 && !this.isFolderRecord(record)) {
-        if (fs.existsSync(record.filePath)) {
-          fs.unlinkSync(record.filePath);
-        }
-      }
-    }
-
-    // Delete the database records (children first not required due to FK behavior / deleteMany).
-    await this.prisma.knowledgeBaseFile.deleteMany({
-      where: { id: { in: idsToDelete } },
-    });
+    // Soft-delete the database records (disk files will be cleaned up by scheduled cleanup job).
+    await this.prisma.softDeleteMany('knowledgeBaseFile', { id: { in: idsToDelete } });
 
     return { message: 'File deleted successfully' };
   }
@@ -174,23 +158,9 @@ export class KnowledgeBaseService {
     }
 
     const idsToDelete = Array.from(idsToDeleteSet);
-    const recordsToDelete = await this.prisma.knowledgeBaseFile.findMany({
-      where: { id: { in: idsToDelete } },
-      select: { filePath: true, mimeType: true },
-    });
 
-    // Delete file content from disk for non-folder entries.
-    for (const record of recordsToDelete) {
-      if (record.filePath && record.filePath.trim().length > 0 && !this.isFolderRecord(record)) {
-        if (fs.existsSync(record.filePath)) {
-          fs.unlinkSync(record.filePath);
-        }
-      }
-    }
-
-    await this.prisma.knowledgeBaseFile.deleteMany({
-      where: { id: { in: idsToDelete } },
-    });
+    // Soft-delete records (disk files will be cleaned up by scheduled cleanup job).
+    await this.prisma.softDeleteMany('knowledgeBaseFile', { id: { in: idsToDelete } });
 
     return {
       deletedCount: idsToDelete.length,

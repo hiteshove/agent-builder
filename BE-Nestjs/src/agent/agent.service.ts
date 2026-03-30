@@ -396,9 +396,7 @@ export class AgentService {
       throw new ForbiddenException('You do not have permission to delete this agent');
     }
 
-    await this.prisma.agent.delete({
-      where: { id },
-    });
+    await this.prisma.softDelete('agent', { id });
 
     return { message: 'Agent deleted successfully' };
   }
@@ -620,9 +618,7 @@ export class AgentService {
       throw new NotFoundException('Agent template not found');
     }
 
-    await (this.prisma as any).agentTemplate.delete({
-      where: { id },
-    });
+    await this.prisma.softDelete('agentTemplate', { id });
 
     return { message: 'Agent template deleted successfully' };
   }

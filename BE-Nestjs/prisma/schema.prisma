@@ -82,6 +82,9 @@ model User {
   providerId   String?
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
+  lastLoginAt  DateTime?
+  lastLoginIp  String?
   termsAcceptedAt DateTime?
   workspaces   UserWorkspace[]
   uploadedFiles KnowledgeBaseFile[]
@@ -92,6 +95,7 @@ model User {
   invites      Invite[]    @relation("InviteRecipient")
   sentInvites  Invite[]    @relation("InviteSender")
 
+  @@index([deletedAt])
   @@map("users")
 }
 
@@ -110,6 +114,7 @@ model Invite {
   role            CompanyRole?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+  deletedAt       DateTime?
 
   user            User        @relation("InviteRecipient", fields: [userId], references: [id], onDelete: Cascade)
   invitedBy       User?       @relation("InviteSender", fields: [invitedByUserId], references: [id], onDelete: SetNull)
@@ -117,6 +122,7 @@ model Invite {
 
   @@index([userId, status, expiresAt])
   @@index([email, status])
+  @@index([deletedAt])
   @@map("invites")
 }
 
@@ -128,6 +134,7 @@ model Company {
   createdBy String
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
   status    CompanyStatus @default(ACTIVE)
 
   workspaces Workspace[]
@@ -136,6 +143,7 @@ model Company {
   permissionOverrides UserPermissionOverride[]
   invites    Invite[]
 
+  @@index([deletedAt])
   @@map("companies")
 }
 
@@ -145,6 +153,7 @@ model Workspace {
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
 
   companyId   String
   company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -155,6 +164,7 @@ model Workspace {
   knowledgeBases KnowledgeBase[]
   permissionOverrides UserPermissionOverride[]
 
+  @@index([deletedAt])
   @@map("workspaces")
 }
 
@@ -224,12 +234,14 @@ model Agent {
   isActive      Boolean        @default(true)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
   workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   nodes         WorkflowNode[]
   connectors    AgentConnector[]
   executions    WorkflowExecution[]
   connections   WorkflowConnection[]
 
+  @@index([deletedAt])
   @@map("agents")
 }
 
@@ -240,10 +252,12 @@ model KnowledgeBase {
   workspaceId String
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
 
   workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   dataSources DataSource[]
 
+  @@index([deletedAt])
   @@map("knowledge_bases")
 }
 
@@ -255,10 +269,12 @@ model DataSource {
   knowledgeBaseId String
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  deletedAt       DateTime?
 
   knowledgeBase   KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
   files           DataSourceFile[]
 
+  @@index([deletedAt])
   @@map("data_sources")
 }
 
@@ -271,9 +287,11 @@ model DataSourceFile {
   size         Int
   path         String
   createdAt    DateTime @default(now())
+  deletedAt    DateTime?
 
   dataSource   DataSource @relation(fields: [dataSourceId], references: [id], onDelete: Cascade)
 
+  @@index([deletedAt])
   @@map("files")
 }
 
@@ -299,8 +317,11 @@ model KnowledgeBaseFile {
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user           User      @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
 
+  deletedAt      DateTime?
+
   @@map("knowledge_base_files")
   @@index([workspaceId, parentId])
+  @@index([deletedAt])
 }
 
 // Workflow Node Types
@@ -411,6 +432,8 @@ model AgentTemplate {
   icon                 String
   iconBackgroundColor  String
   prompt               String
+  deletedAt            DateTime?
 
+  @@index([deletedAt])
   @@map("agent_templates")
 }
