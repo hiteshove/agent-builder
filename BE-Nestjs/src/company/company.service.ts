@@ -212,6 +212,13 @@ export class CompanyService {
       role: 'owner',
     });
 
+    // Keep company/workspace ownership aligned on owner invite.
+    const defaultWorkspace = await (this.prisma as any).workspace.findFirst({
+      where: { companyId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+
     // Enforce single-owner: demote any existing owners first, then set the new owner.
     const membership = await this.prisma.$transaction(async (tx) => {
       await (tx as any).userCompany.updateMany({
@@ -224,7 +231,7 @@ export class CompanyService {
         },
       });
 
-      return (tx as any).userCompany.upsert({
+      const ownerMembership = await (tx as any).userCompany.upsert({
         where: {
           userId_companyId: {
             userId: user.id,
@@ -240,6 +247,37 @@ export class CompanyService {
           role: 'owner',
         },
       });
+
+      if (defaultWorkspace?.id) {
+        await (tx as any).userWorkspace.updateMany({
+          where: {
+            workspaceId: defaultWorkspace.id,
+            role: 'owner',
+          },
+          data: {
+            role: 'admin',
+          },
+        });
+
+        await (tx as any).userWorkspace.upsert({
+          where: {
+            userId_workspaceId: {
+              userId: user.id,
+              workspaceId: defaultWorkspace.id,
+            },
+          },
+          update: {
+            role: 'owner',
+          },
+          create: {
+            userId: user.id,
+            workspaceId: defaultWorkspace.id,
+            role: 'owner',
+          },
+        });
+      }
+
+      return ownerMembership;
     });
 
     const ownerInviteSubject = `You have been made owner of company "${company.name}"`;
