@@ -1,66 +1,138 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState, useRef, use, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
-import { removeAgent } from '@/store/slices/agentSlice';
+import { removeAgent, setCurrentAgent } from '@/store/slices/agentSlice';
 import { ChatInterface } from '@/components/chat/ChatInterface';
 import { VoiceAgentView } from '@/components/agent/VoiceAgentView';
 import { IframeAgentView } from '@/components/agent/IframeAgentView';
 import { ApiAgentView } from '@/components/agent/ApiAgentView';
-import { MockApi } from '@/app/api/mock';
 import { toast } from 'sonner';
 import { Agent } from '@/types/api';
-import { ArrowLeft, Trash2, Share2 } from 'lucide-react';
+import { ArrowLeft, Trash2, Share2, Loader2 } from 'lucide-react';
 import { AgentDashboardView } from '@/components/agent/AgentDashboardView';
+import { api } from '@/lib/api-client';
+import { MOCK_AGENTS } from '@/lib/mock-data/agents';
+import { normalizeAgent } from '@/lib/agent-contract';
 
-export default function AgentPage({ params }: { params: Promise<{ id: string }> }) {
+function AgentPageContent({ id }: { id: string }) {
     const router = useRouter();
-    const { id } = use(params);
+    const searchParams = useSearchParams();
+    const isMock = searchParams.get('mock') === 'true';
     const dispatch = useDispatch();
     const agents = useSelector((state: RootState) => state.agent.agents);
     const [agent, setAgent] = useState<Agent | null>(null);
+    const [loading, setLoading] = useState(true);
+    const fetchAttempted = useRef(false);
 
     useEffect(() => {
-        const found = agents.find(a => a.id === id);
-        if (found) {
-            setAgent(found);
-        } else {
-            router.push('/dashboard');
-        }
-    }, [id, agents, router]);
+        if (fetchAttempted.current) return;
+        fetchAttempted.current = true;
 
-    const handleDelete = async (id: string) => {
-        if (confirm("Are you sure you want to delete this agent?")) {
-            const success = await MockApi.deleteAgent(id);
-            if (success) {
-                dispatch(removeAgent(id));
-                toast.success("Agent deleted");
-                router.push('/dashboard');
+        const fetchAgent = async () => {
+            setLoading(true);
+
+            // Mock mode — look up in mock data
+            if (isMock) {
+                const found = MOCK_AGENTS.find(a => a.id === id) || agents.find(a => a.id === id);
+                if (found) {
+                    setAgent(found);
+                    dispatch(setCurrentAgent(found));
+                } else {
+                    toast.error('Agent not found');
+                    router.push('/dashboard?mock=true');
+                }
+                setLoading(false);
+                return;
             }
+
+            // Try Redux store first (cached from dashboard)
+            const found = agents.find(a => a.id === id);
+            if (found) {
+                setAgent(found);
+                dispatch(setCurrentAgent(found));
+                setLoading(false);
+                return;
+            }
+
+            // Fetch from API
+            try {
+                const response = await api.getAgentById(id);
+                if (response.data) {
+                    const agentData = normalizeAgent(response.data);
+                    setAgent(agentData);
+                    dispatch(setCurrentAgent(agentData));
+                } else {
+                    toast.error('Agent not found');
+                    router.push('/dashboard');
+                }
+            } catch (err) {
+                console.error('Failed to fetch agent:', err);
+                toast.error('Failed to load agent details');
+                router.push('/dashboard');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchAgent();
+    }, [id, agents, router, dispatch, isMock]);
+
+    const handleDelete = async (agentId: string) => {
+        if (!confirm("Are you sure you want to delete this agent?")) return;
+
+        if (isMock) {
+            dispatch(removeAgent(agentId));
+            toast.success("Agent deleted");
+            router.push('/dashboard?mock=true');
+            return;
+        }
+
+        try {
+            await api.deleteAgent(agentId);
+            dispatch(removeAgent(agentId));
+            toast.success("Agent deleted");
+            router.push('/dashboard');
+        } catch {
+            toast.error("Failed to delete agent");
         }
     };
 
-    const handleShare = async (id: string) => {
-        const { link } = await MockApi.shareAgent(id);
-        navigator.clipboard.writeText(link);
-        toast.success("Share link copied to clipboard!");
+    const handleShare = async (agentId: string) => {
+        const shareUrl = `${window.location.origin}/share/${agentId}`;
+        try {
+            await navigator.clipboard.writeText(shareUrl);
+            toast.success("Share link copied to clipboard!");
+        } catch {
+            toast.error("Failed to copy share link");
+        }
     };
 
     const handleSwitchAgent = (newAgent: Agent) => {
-        router.push(`/agent/${newAgent.id}`);
+        router.push(`/agent/${newAgent.id}${isMock ? '?mock=true' : ''}`);
     };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center h-full bg-[var(--bg-primary)]">
+                <div className="flex flex-col items-center gap-4">
+                    <Loader2 className="w-8 h-8 text-[var(--accent-primary)] animate-spin" />
+                    <p className="text-sm text-[var(--text-muted)] font-medium">Loading agent...</p>
+                </div>
+            </div>
+        );
+    }
 
     if (!agent) return null;
 
-    // Chat Interface handles its own header/layout usually, but we want to wrap others
     if (agent.type === 'chat' || !agent.type) {
         return (
             <ChatInterface
                 agent={agent}
-                allAgents={agents} // Pass all agents for switching
-                onBack={() => router.push('/dashboard')}
+                allAgents={agents}
+                onBack={() => router.push(`/dashboard${isMock ? '?mock=true' : ''}`)}
                 onDelete={handleDelete}
                 onShare={handleShare}
                 onSwitchAgent={handleSwitchAgent}
@@ -68,14 +140,12 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
         );
     }
 
-    // Common Layout for other types
     return (
         <div className="flex flex-col h-full bg-[var(--bg-primary)]">
-            {/* Header */}
             <div className="flex items-center justify-between px-10 py-5 border-b border-[var(--border-primary)] bg-[var(--bg-card)] z-10 sticky top-0">
                 <div className="flex items-center gap-6">
                     <button
-                        onClick={() => router.push('/dashboard')}
+                        onClick={() => router.push(`/dashboard${isMock ? '?mock=true' : ''}`)}
                         className="p-3 hover:bg-[var(--bg-tertiary)] rounded-2xl transition-all text-[var(--text-muted)] hover:text-[var(--text-primary)] active:scale-95"
                     >
                         <ArrowLeft className="w-5 h-5" />
@@ -114,7 +184,6 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
                 </div>
             </div>
 
-            {/* Content View */}
             <div className="flex-1 overflow-hidden relative">
                 {agent.type === 'voice' && <VoiceAgentView agent={agent} />}
                 {agent.type === 'iframe' && <IframeAgentView agent={agent} />}
@@ -122,5 +191,18 @@ export default function AgentPage({ params }: { params: Promise<{ id: string }> 
                 {agent.type === 'dashboard' && <AgentDashboardView agent={agent} />}
             </div>
         </div>
+    );
+}
+
+export default function AgentPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = use(params);
+    return (
+        <Suspense fallback={
+            <div className="flex items-center justify-center h-full bg-[var(--bg-primary)]">
+                <Loader2 className="w-8 h-8 text-[var(--accent-primary)] animate-spin" />
+            </div>
+        }>
+            <AgentPageContent id={id} />
+        </Suspense>
     );
 }

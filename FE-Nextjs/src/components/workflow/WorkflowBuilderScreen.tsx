@@ -25,6 +25,7 @@ import { ArrowLeft, Save, Play, Settings, Loader2, GitBranch } from 'lucide-reac
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { getMockWorkflowInitialEdges, getMockWorkflowInitialNodes } from '@/lib/mock-data/workflow';
 
 import { NodePanel } from './NodePanel';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -48,83 +49,6 @@ interface WorkflowBuilderScreenProps {
     initialNodes?: Node[];
     initialEdges?: Edge[];
 }
-
-// Sample initial nodes for demo
-const getInitialNodes = (mode: BuilderMode, initialNodes?: Node[]): Node[] => {
-    if (initialNodes && initialNodes.length > 0) {
-        return initialNodes;
-    }
-
-    if (mode === 'create') {
-        return [
-            {
-                id: 'trigger-1',
-                type: 'trigger',
-                position: { x: 100, y: 200 },
-                data: { label: 'Start', description: 'Workflow trigger' },
-            },
-        ];
-    }
-
-    // For edit/run mode, return sample workflow
-    return [
-        {
-            id: 'trigger-1',
-            type: 'trigger',
-            position: { x: 100, y: 200 },
-            data: { label: 'Webhook', description: 'On new request' },
-        },
-        {
-            id: 'action-1',
-            type: 'action',
-            position: { x: 400, y: 150 },
-            data: { label: 'Validate Data', description: 'Check input format' },
-        },
-        {
-            id: 'logic-1',
-            type: 'logic',
-            position: { x: 700, y: 200 },
-            data: { label: 'Check Status', condition: 'status === "active"' },
-        },
-        {
-            id: 'integration-1',
-            type: 'integration',
-            position: { x: 1000, y: 100 },
-            data: { label: 'Slack Notify', service: 'Slack', endpoint: '/messages' },
-        },
-        {
-            id: 'action-2',
-            type: 'action',
-            position: { x: 1000, y: 300 },
-            data: { label: 'Log Error', description: 'Write to log' },
-        },
-        {
-            id: 'end-1',
-            type: 'end',
-            position: { x: 1300, y: 200 },
-            data: { label: 'Complete' },
-        },
-    ];
-};
-
-const getInitialEdges = (mode: BuilderMode, initialEdges?: Edge[]): Edge[] => {
-    if (initialEdges && initialEdges.length > 0) {
-        return initialEdges;
-    }
-
-    if (mode === 'create') {
-        return [];
-    }
-
-    return [
-        { id: 'e1', source: 'trigger-1', target: 'action-1', animated: false },
-        { id: 'e2', source: 'action-1', target: 'logic-1', animated: false },
-        { id: 'e3', source: 'logic-1', sourceHandle: 'true', target: 'integration-1', animated: false },
-        { id: 'e4', source: 'logic-1', sourceHandle: 'false', target: 'action-2', animated: false },
-        { id: 'e5', source: 'integration-1', target: 'end-1', animated: false },
-        { id: 'e6', source: 'action-2', target: 'end-1', animated: false },
-    ];
-};
 
 const FlowCanvas: React.FC<{
     mode: BuilderMode;
@@ -284,11 +208,10 @@ export const WorkflowBuilderScreen: React.FC<WorkflowBuilderScreenProps> = ({
     const [showPropertiesPanel, setShowPropertiesPanel] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isRunning, setIsRunning] = useState(mode === 'run');
-    const [isCompleting, setIsCompleting] = useState(false);
     const [workflowName, setWorkflowName] = useState(workflow?.name || 'New Workflow');
 
-    const [nodes, setNodes] = useState<Node[]>(() => getInitialNodes(mode, initialNodes));
-    const [edges, setEdges] = useState<Edge[]>(() => getInitialEdges(mode, initialEdges));
+    const [nodes, setNodes] = useState<Node[]>(() => getMockWorkflowInitialNodes(mode, initialNodes));
+    const [edges, setEdges] = useState<Edge[]>(() => getMockWorkflowInitialEdges(mode, initialEdges));
 
     const handleNodeSelect = useCallback((node: Node | null) => {
         setSelectedNode(node);
