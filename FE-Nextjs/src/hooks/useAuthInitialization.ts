@@ -34,6 +34,7 @@ export const useAuthInitialization = () => {
   const { isLoading, token: storedToken, user, workspaces } = useAppSelector((state) => state.auth);
   const [isInitialized, setIsInitialized] = useState(false);
   const activeTokenRef = useRef<string | null>(null);
+  const authAttemptsRef = useRef(0);
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -89,14 +90,21 @@ export const useAuthInitialization = () => {
           return;
         }
 
+        if (authAttemptsRef.current >= 2) {
+          console.warn('Max auth intialization attempts reached, stopping.');
+          setIsInitialized(true);
+          return;
+        }
+
         activeTokenRef.current = token;
+        authAttemptsRef.current += 1;
 
         try {
           dispatch(setLoading(true));
 
           const userResponse = await api.getAboutMe();
           if (!userResponse.data || userResponse.error) {
-            console.warn('Failed to fetch user profile:', userResponse.error);
+            console.warn(`Failed to fetch user profile (Attempt ${authAttemptsRef.current}/2):`, userResponse.error);
             // If API call fails due to invalid token, clear all auth state
             if (userResponse.status === 401) {
               clearAllAuthState(dispatch);
@@ -116,7 +124,7 @@ export const useAuthInitialization = () => {
           }
 
         } catch (error) {
-          console.error('Auth initialization failed:', error);
+          console.error(`Auth initialization failed (Attempt ${authAttemptsRef.current}/2):`, error);
           clearAllAuthState(dispatch);
         } finally {
           dispatch(setLoading(false));
