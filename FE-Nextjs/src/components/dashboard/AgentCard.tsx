@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2 } from 'lucide-react';
+import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from "@/lib/utils";
 
 import { Agent } from "@/types/api";
+import { getQueuedAgentEtaLabel } from '@/lib/agent-contract';
 import { ImageWithFallback } from '@/components/ui/image-with-fallback';
 import {
   DropdownMenu,
@@ -43,6 +44,7 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [editName, setEditName] = useState(agent.name);
   const [editDescription, setEditDescription] = useState(agent.description);
+  const queuedEtaLabel = getQueuedAgentEtaLabel(agent);
 
   const getTypeIcon = () => {
     switch (agent.type) {
@@ -104,28 +106,32 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
           transition: { duration: 0.3, ease: [0.16, 1, 0.3, 1] }
         }}
         className={cn(
-          "relative flex items-center gap-4 overflow-hidden cursor-pointer group",
+          "relative flex items-center gap-4 overflow-hidden group",
           "bg-[var(--bg-surface-variant)] rounded-[16px] px-5 py-4",
           "border-none",
-          "hover:bg-[var(--bg-tertiary)] hover:shadow-[0_8px_20px_var(--shadow-color)]",
+          agent.status === 'queued' ? "cursor-not-allowed opacity-75 ring-1 ring-[var(--accent-primary)]/20" : "cursor-pointer hover:bg-[var(--bg-tertiary)] hover:shadow-[0_8px_20px_var(--shadow-color)]",
           "transition-all duration-300",
           agent.status === 'draft' && "bg-[var(--bg-tertiary)]/60 border-dashed border"
         )}
-        onClick={() => onClick(agent)}
+        onClick={() => agent.status !== 'queued' && onClick(agent)}
       >
         <div className="relative shrink-0">
           <div className="w-12 h-12 rounded-full overflow-hidden bg-[var(--bg-card)] shadow-sm flex items-center justify-center">
             <ImageWithFallback src={agent.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.name}`} alt={agent.name} className="w-full h-full object-cover" />
           </div>
           {/* Status indicator - only show for running or paused */}
-          {(isRunning || agent.status === 'paused') && (
+          {(isRunning || agent.status === 'paused' || agent.status === 'queued') && (
             <div className={cn(
               "absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-[2px] border-[var(--bg-surface-variant)] group-hover:border-[var(--bg-tertiary)] transition-colors",
               isRunning && "bg-green-500",
-              agent.status === 'paused' && "bg-red-500"
+              agent.status === 'paused' && "bg-red-500",
+              agent.status === 'queued' && "bg-amber-500"
             )}>
-              {isRunning && (
-                <span className="absolute inset-0 rounded-full bg-green-500 animate-ping opacity-75" />
+              {(isRunning || agent.status === 'queued') && (
+                <span className={cn(
+                  "absolute inset-0 rounded-full animate-ping opacity-75",
+                  isRunning ? "bg-green-500" : "bg-amber-500"
+                )} />
               )}
             </div>
           )}
@@ -192,7 +198,19 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
           </div>
           <div className="flex items-center justify-between gap-2 w-full mt-1">
             <p className="text-[13px] text-[var(--text-secondary)] font-medium leading-tight truncate opacity-80">
-              {agent.description}
+              {agent.status === 'queued' ? (
+                <span className="flex flex-col gap-1">
+                  <span className="flex items-center gap-1.5 text-amber-500 font-bold uppercase tracking-wider text-[10px]">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Creating agent...
+                  </span>
+                  {queuedEtaLabel && (
+                    <span className="text-[11px] font-medium text-amber-600/90 normal-case tracking-normal">
+                      ETA: {queuedEtaLabel}
+                    </span>
+                  )}
+                </span>
+              ) : agent.description}
             </p>
           </div>
         </div>
