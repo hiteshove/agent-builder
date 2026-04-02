@@ -30,6 +30,11 @@ import type {
   KnowledgeBaseBulkDeleteResponse,
   Agent,
   AgentTemplate,
+  CreateAgentRequest,
+  DashboardResponse,
+  DeleteAgentResponse,
+  ExecuteAgentResponse,
+  UpdateAgentResponse,
 } from "@/types/api";
 
 // ============================================================================
@@ -260,6 +265,18 @@ export const api = {
   },
 
   /**
+   * Get the full knowledge base tree for a workspace.
+   * Used by selection flows that need all files/folders, not a paginated slice.
+   */
+  getKnowledgeBaseFiles: async (
+    workspaceId: string,
+  ): Promise<ApiResponse<KnowledgeBaseFile[]>> => {
+    return get<KnowledgeBaseFile[]>(`/knowledge-base/files/${workspaceId}`, {
+      skipCache: true,
+    });
+  },
+
+  /**
    * Upload one or more knowledge base files for a workspace
    */
   uploadKnowledgeBaseFiles: async (
@@ -418,11 +435,11 @@ export const api = {
   },
 
   /**
-   * Get all agents
+   * Get dashboard stats and agents for a workspace
    */
-  getAgents: async (workspaceId?: string): Promise<ApiResponse<Agent[]>> => {
+  getAgents: async (workspaceId?: string): Promise<ApiResponse<DashboardResponse>> => {
     const url = workspaceId ? `/agents?workspaceId=${workspaceId}` : '/agents';
-    return get<Agent[]>(url);
+    return get<DashboardResponse>(url);
   },
 
   /**
@@ -435,22 +452,40 @@ export const api = {
   /**
    * Create a new agent
    */
-  createAgent: async (agentData: Partial<Agent>): Promise<ApiResponse<Agent>> => {
+  createAgent: async (agentData: CreateAgentRequest): Promise<ApiResponse<Agent>> => {
     return post<Agent>("/agents", agentData);
   },
 
   /**
    * Update an agent
    */
-  updateAgent: async (agentId: string, agentData: Partial<Agent>): Promise<ApiResponse<Agent>> => {
-    return patch<Agent>(`/agents/${agentId}`, agentData);
+  updateAgent: async (
+    agentId: string,
+    agentData: Partial<Agent>,
+  ): Promise<ApiResponse<Agent | UpdateAgentResponse>> => {
+    return patch<Agent | UpdateAgentResponse>(`/agents/${agentId}`, agentData);
   },
 
   /**
    * Delete an agent
    */
-  deleteAgent: async (agentId: string): Promise<ApiResponse<void>> => {
-    return del<void>(`/agents/${agentId}`);
+  deleteAgent: async (agentId: string): Promise<ApiResponse<void | DeleteAgentResponse>> => {
+    return del<void | DeleteAgentResponse>(`/agents/${agentId}`);
+  },
+
+  /**
+   * Execute an agent (send input, get AI response)
+   */
+  executeAgent: async (agentId: string, input: string): Promise<ApiResponse<ExecuteAgentResponse>> => {
+    return post<ExecuteAgentResponse>(`/agents/${agentId}/execute`, { input });
+  },
+
+  /**
+   * Get execution history for an agent
+   */
+  getAgentExecutions: async (agentId: string, status?: string): Promise<ApiResponse<ExecuteAgentResponse[]>> => {
+    const params = status ? `?status=${status}` : '';
+    return get<ExecuteAgentResponse[]>(`/agents/${agentId}/executions${params}`);
   },
 
   /**
