@@ -42,6 +42,8 @@ export const syncFrequencyOptions = [
 ];
 
 export const decisionTreeOptions = [
+    'RAG',
+    'Page Index',
     'Priority-based Routing',
     'Sentiment Analysis',
     'Intent Classification',
@@ -74,8 +76,8 @@ export const workflowSteps: StepConfig[] = [
         title: 'Identity & persona',
         description: 'Define who your agent is and its core personality.',
         guidance: 'A clear persona helps the AI stay consistent in its tone and decision-making style.',
-        fieldNames: ['Agent name', 'Role description', 'Tone of voice'],
-        bestExample: 'Agent Name: Zenith Strategy | Role: High-level corporate consultant | Tone: Professional'
+        fieldNames: ['Agent name', 'description', 'Tone of voice'],
+        bestExample: 'Agent Name: Zenith Strategy | description: High-level corporate consultant | Tone: Professional'
     },
     {
         id: 2,

@@ -206,22 +206,93 @@ export type AgentTemplate = {
   prompt?: string;
 };
 
+export type AgentType = 'voice' | 'chat' | 'iframe' | 'api' | 'dashboard';
+
+export type AgentStatus =
+  | 'idle'
+  | 'running'
+  | 'paused'
+  | 'draft'
+  | 'queued'
+  | 'stopped';
+
+export type AgentCreationQueueStatus = 'creating' | 'queued' | 'completed' | 'failed';
+
+export type AgentCreationQueueItem = {
+  id: string;
+  name: string;
+  status: AgentCreationQueueStatus;
+  createdAt: number;
+  agentId?: string;
+  estimatedCompletionAt?: string;
+  estimatedQueueSeconds?: number;
+  estimatedDurationSeconds?: number;
+};
+
+export type WorkflowConfig = {
+  identity?: {
+    name?: string;
+    description?: string;
+    toneOfVoice?: string;
+  };
+  knowledgeBase?: {
+    dataSource?: string;
+    sourceUrl?: string;
+    syncFrequency?: string;
+    files?: string[];
+  };
+  logic?: {
+    decisionTree?: string;
+    apiConnectors?: string;
+    safetyGuardrails?: string;
+  };
+  output?: {
+    format?: string;
+    webhookConfig?: string;
+  };
+};
+
+export type AgentTypeConfig = {
+  websiteUrl?: string;
+  iframeUrl?: string;
+  sourcesType?: string;
+  sourcesDetail?: string;
+  estimatedCompletionAt?: string;
+  estimatedDurationSeconds?: number;
+  estimatedQueueSeconds?: number;
+  title?: string;
+  description?: string;
+  tags?: string[];
+  recentExecutions?: AgentExecution[];
+  voiceId?: string;
+  phoneNumber?: string;
+  endpointUrl?: string;
+  shareId?: string;
+};
+
 export type Agent = {
   id: string;
   name: string;
   description: string;
   role?: string;
-  type?: 'voice' | 'chat' | 'iframe' | 'api' | 'dashboard';
+  type?: AgentType;
   avatar?: string;
-  status?: 'idle' | 'running' | 'paused' | 'draft';
+  status?: AgentStatus;
   model?: string;
   tasksCompleted?: number;
   lastActive?: string;
   lastActiveTimestamp?: number; // For sorting
   stepsCompleted?: number;
   workspaceId?: string;
-  websiteUrl?: string;
   outputChannel?: 'email' | 'sms' | 'call' | 'chat';
+  prompt?: string; // Backend: processPrompt
+  isActive?: boolean;
+  executionCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  workspace?: { id: string; name: string };
+  workflowConfig?: WorkflowConfig;
+  typeConfig?: AgentTypeConfig;
   dashboardData?: {
     email?: {
       stats: { sent: number; pending: number; failed: number };
@@ -259,6 +330,143 @@ export type Agent = {
     budget?: number;          // Optional budget limit
     currency?: string;        // Currency code (default: USD)
   };
+};
+
+// ============================================================================
+// Agent Execution Types
+// ============================================================================
+
+export type AgentExecution = {
+  id: string;
+  inputData?: string;
+  outputData?: string;
+  status: 'running' | 'completed' | 'failed' | 'cancelled';
+  startedAt: string;
+  completedAt?: string;
+  errorMessage?: string;
+};
+
+export type ExecuteAgentRequest = {
+  input: string;
+};
+
+export type ExecuteAgentResponse = {
+  executionId: string;
+  status: string;
+  input: string;
+  output: string;
+  startedAt: string;
+  completedAt: string;
+};
+
+// ============================================================================
+// AI Service Chat Types (Separate AI service - endpoints provided by AI team)
+// ============================================================================
+
+export type ChatSession = {
+  sessionId: string;
+  agentId: string;
+  createdAt: string;
+  status: 'active' | 'closed';
+};
+
+export type CreateChatSessionRequest = {
+  agentId: string;
+};
+
+export type ChatSuggestion = {
+  id?: string;
+  text: string;
+  category?: string;
+};
+
+export type ChatSource = {
+  title: string;
+  url?: string;
+};
+
+export type ChatProduct = {
+  name: string;
+  price: string;
+  url: string;
+  imageUrl?: string;
+  brand?: string;
+  partNumber?: string;
+  condition?: string;
+  warranty?: string;
+};
+
+export type ChatHistoryItem = {
+  messageId: string;
+  sessionId: string;
+  role: 'bot' | 'user';
+  response: string;
+  timestamp: string;
+  sources?: ChatSource[];
+  suggestions?: ChatSuggestion[];
+  products?: ChatProduct[];
+  categoryLabel?: string;
+  categoryUrl?: string;
+};
+
+export type CreateChatSessionResponse = {
+  sessionId: string;
+  agentId: string;
+  createdAt: string;
+  status: 'active';
+  welcomeMessage: string;
+  suggestions?: ChatSuggestion[];
+};
+
+export type GetChatSessionResponse = CreateChatSessionResponse & {
+  history: ChatHistoryItem[];
+};
+
+export type ChatMessageRequest = {
+  sessionId: string;
+  message: string;
+};
+
+export type ChatMessageResponse = {
+  messageId: string;
+  sessionId: string;
+  response: string;
+  timestamp: string;
+  sources?: ChatSource[];
+  suggestions?: ChatSuggestion[];
+  products?: ChatProduct[];
+  categoryLabel?: string;
+  categoryUrl?: string;
+  role?: 'bot' | 'user'; // For history mapping
+};
+
+// ============================================================================
+// Dashboard & Agent specific payload Types
+// ============================================================================
+
+export type DashboardStats = {
+  totalAgents: number;
+  activeTasks: number;
+  storageUsedMb: number;
+};
+
+export type DashboardResponse = {
+  stats: DashboardStats;
+  agents: Agent[];
+};
+
+export type CreateAgentRequest = {
+  workspaceId: string;
+  workflowConfig: WorkflowConfig;
+};
+
+export type UpdateAgentResponse = {
+  success: boolean;
+  agent: Agent;
+};
+
+export type DeleteAgentResponse = {
+  success: boolean;
 };
 
 // ============================================================================
