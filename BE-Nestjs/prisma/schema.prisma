@@ -231,7 +231,11 @@ model Agent {
   aiModel       String?        // gpt-3.5-turbo, gpt-4, etc
   // Complex workflow (for future)
   workflowConfig Json?         // Store workflow configuration
-  isActive      Boolean        @default(true)
+  // Frontend-facing fields
+  status        AgentStatus    @default(stopped)
+  type          String?        // iframe | chat | api
+  role          String?        // toneOfVoice label
+  isActive      Boolean        @default(false)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   deletedAt     DateTime?
@@ -240,6 +244,9 @@ model Agent {
   connectors    AgentConnector[]
   executions    WorkflowExecution[]
   connections   WorkflowConnection[]
+  kbFiles       AgentKnowledgeBaseFile[]
+  queueJob      AgentQueueJob?
+  typeConfig    AgentTypeConfig?
 
   @@index([deletedAt])
   @@map("agents")
@@ -316,6 +323,7 @@ model KnowledgeBaseFile {
 
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user           User      @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  agentFiles     AgentKnowledgeBaseFile[]
 
   deletedAt      DateTime?
 
@@ -347,6 +355,13 @@ enum ConnectorType {
   GOOGLE_SHEETS
   NOTION
   TRELLO
+}
+
+enum AgentStatus {
+  queued
+  running
+  stopped
+  error
 }
 
 model WorkflowNode {
@@ -436,4 +451,48 @@ model AgentTemplate {
 
   @@index([deletedAt])
   @@map("agent_templates")
+}
+
+model AgentKnowledgeBaseFile {
+  id                  String            @id @default(uuid())
+  agentId             String
+  knowledgeBaseFileId String
+  createdAt           DateTime          @default(now())
+
+  agent               Agent             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  knowledgeBaseFile   KnowledgeBaseFile @relation(fields: [knowledgeBaseFileId], references: [id], onDelete: Cascade)
+
+  @@unique([agentId, knowledgeBaseFileId])
+  @@map("agent_knowledge_base_files")
+}
+
+model AgentQueueJob {
+  id                    String    @id @default(uuid())
+  agentId               String    @unique
+  estimatedCompletionAt DateTime?
+  estimatedQueueSeconds Int?
+  startedAt             DateTime  @default(now())
+  completedAt           DateTime?
+
+  agent                 Agent     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("agent_queue_jobs")
+}
+
+model AgentTypeConfig {
+  id            String   @id @default(uuid())
+  agentId       String   @unique
+  iframeUrl     String?
+  sourcesType   String?
+  sourcesDetail String?
+  title         String?
+  description   String?
+  tags          Json?
+  webhookUrl    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  agent         Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("agent_type_configs")
 }

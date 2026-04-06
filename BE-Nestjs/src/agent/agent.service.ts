@@ -17,129 +17,193 @@ export class AgentService {
     private permissionsService: PermissionsService,
   ) {}
 
+  private readonly FORMAT_TO_TYPE: Record<string, string> = {
+    'Embedded Iframe': 'iframe',
+    'Chat Widget': 'chat',
+    'API': 'api',
+  };
+
   /**
-   * Create a new agent
+   * Creates a new agent from the 4-step workflow builder payload.
+   * Persists the full workflowConfig, creates a linked AgentQueueJob with
+   * estimated completion time, initialises an AgentTypeConfig, and associates
+   * any supplied KnowledgeBaseFile IDs via the join table.
+   *
+   * @param createAgentDto - Validated payload containing workspaceId and workflowConfig
+   * @param userId - ID of the authenticated user performing the creation
+   * @returns Slim agent record including status, type, and queue typeConfig
+   * @throws ForbiddenException if the user lacks AGENT_CREATE permission or workspace access
    */
   async create(createAgentDto: CreateAgentDto, userId: string) {
+    const { workspaceId, workflowConfig } = createAgentDto;
+    const { identity, knowledgeBase, output } = workflowConfig;
+
     const decision = await this.permissionsService.check({
       userId,
       permission: 'AGENT_CREATE' as any,
-      scope: { type: 'workspace', workspaceId: createAgentDto.workspaceId },
+      scope: { type: 'workspace', workspaceId },
     });
     if (!decision.allowed) {
       throw new ForbiddenException('You do not have permission to create agents in this workspace');
     }
 
-    // Verify user has access to workspace
     const userWorkspace = await this.prisma.userWorkspace.findFirst({
-      where: {
-        workspaceId: createAgentDto.workspaceId,
-        userId,
-      },
+      where: { workspaceId, userId },
     });
-
     if (!userWorkspace) {
       throw new ForbiddenException('You do not have access to this workspace');
     }
 
-    const agent = await this.prisma.agent.create({
+    const agentType = this.FORMAT_TO_TYPE[output?.format ?? ''] ?? 'chat';
+    const estimatedQueueSeconds = 240;
+    const estimatedCompletionAt = new Date(Date.now() + estimatedQueueSeconds * 1000);
+
+    const agent = await (this.prisma as any).agent.create({
       data: {
-        name: createAgentDto.name,
-        description: createAgentDto.description,
-        workspaceId: createAgentDto.workspaceId,
-        processPrompt: createAgentDto.prompt,
-        // Set default values for fields we're not using in MVP
+        name: identity.name,
+        description: identity.description,
+        workspaceId,
+        workflowConfig: workflowConfig as any,
+        status: 'queued',
+        type: agentType,
+        role: identity.toneOfVoice,
+        isActive: false,
         triggerType: 'MANUAL',
         actionType: 'RESPONSE',
         aiModel: 'gpt-3.5-turbo',
-      },
-      include: {
-        workspace: {
-          select: {
-            id: true,
-            name: true,
+        queueJob: {
+          create: {
+            estimatedCompletionAt,
+            estimatedQueueSeconds,
           },
         },
-        _count: {
-          select: {
-            executions: true,
+        typeConfig: {
+          create: {
+            sourcesType: knowledgeBase?.dataSource,
+            sourcesDetail: knowledgeBase?.sourceUrl,
+            webhookUrl: output?.webhookConfig,
           },
         },
       },
     });
+
+    if (knowledgeBase?.files?.length) {
+      await (this.prisma as any).agentKnowledgeBaseFile.createMany({
+        data: knowledgeBase.files.map((fileId: string) => ({
+          agentId: agent.id,
+          knowledgeBaseFileId: fileId,
+        })),
+        skipDuplicates: true,
+      });
+    }
 
     return {
       id: agent.id,
       name: agent.name,
       description: agent.description,
-      prompt: agent.processPrompt,
-      workspaceId: agent.workspaceId,
       isActive: agent.isActive,
+      status: agent.status,
+      type: agent.type,
       createdAt: agent.createdAt,
-      updatedAt: agent.updatedAt,
-      workspace: agent.workspace,
-      executionCount: agent._count.executions,
+      typeConfig: {
+        estimatedCompletionAt,
+        estimatedQueueSeconds,
+      },
     };
   }
 
   /**
-   * Get all agents with optional filters
+   * Returns the full dashboard payload for a workspace: system-level stats and
+   * the agent list. Queued agents include a `typeConfig` block with ETA fields.
+   *
+   * @param userId - ID of the authenticated user; used to scope workspace access
+   * @param queryAgentDto - Optional filters: workspaceId, isActive
+   * @returns Object with `stats` (totalAgents, activeTasks, storageUsedMb) and
+   *          `agents` array shaped for direct dashboard rendering
    */
   async findAll(userId: string, queryAgentDto?: QueryAgentDto) {
     const whereClause: any = {
+      deletedAt: null,
       workspace: {
-        users: {
-          some: {
-            userId,
-          },
-        },
+        users: { some: { userId } },
       },
     };
 
     if (queryAgentDto?.workspaceId) {
       whereClause.workspaceId = queryAgentDto.workspaceId;
     }
-
     if (queryAgentDto?.isActive !== undefined) {
       whereClause.isActive = queryAgentDto.isActive;
     }
 
-    const agents = await this.prisma.agent.findMany({
-      where: whereClause,
-      include: {
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-          },
+    const [agents, totalExecutions, kbFiles] = await Promise.all([
+      (this.prisma as any).agent.findMany({
+        where: whereClause,
+        include: {
+          queueJob: true,
+          _count: { select: { executions: true } },
         },
-        _count: {
-          select: {
-            executions: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.workflowExecution.count({
+        where: queryAgentDto?.workspaceId
+          ? { agent: { workspaceId: queryAgentDto.workspaceId } }
+          : {},
+      }),
+      queryAgentDto?.workspaceId
+        ? this.prisma.knowledgeBaseFile.findMany({
+            where: { workspaceId: queryAgentDto.workspaceId, deletedAt: null },
+            select: { fileSize: true },
+          })
+        : Promise.resolve([] as { fileSize: number }[]),
+    ]);
 
-    return agents.map(agent => ({
-      id: agent.id,
-      name: agent.name,
-      description: agent.description,
-      prompt: agent.processPrompt,
-      workspaceId: agent.workspaceId,
-      isActive: agent.isActive,
-      createdAt: agent.createdAt,
-      updatedAt: agent.updatedAt,
-      workspace: agent.workspace,
-      executionCount: agent._count.executions,
-    }));
+    const storageBytes = (kbFiles as { fileSize: number }[]).reduce(
+      (sum, f) => sum + f.fileSize,
+      0,
+    );
+
+    return {
+      stats: {
+        totalAgents: agents.length,
+        activeTasks: totalExecutions,
+        storageUsedMb: Math.round(storageBytes / (1024 * 1024)),
+      },
+      agents: agents.map((agent: any) => {
+        const base = {
+          id: agent.id,
+          name: agent.name,
+          description: agent.description,
+          type: agent.type,
+          role: agent.role,
+          isActive: agent.isActive,
+          status: agent.status,
+          executionCount: agent._count.executions,
+          updatedAt: agent.updatedAt,
+        };
+        if (agent.status === 'queued' && agent.queueJob) {
+          return {
+            ...base,
+            createdAt: agent.createdAt,
+            typeConfig: {
+              estimatedCompletionAt: agent.queueJob.estimatedCompletionAt,
+              estimatedQueueSeconds: agent.queueJob.estimatedQueueSeconds,
+            },
+          };
+        }
+        return base;
+      }),
+    };
   }
 
   /**
-   * Get agents by workspace ID
+   * Returns the dashboard payload scoped to a single workspace.
+   * Delegates to `findAll` after verifying the caller holds AGENT_VIEW permission.
+   *
+   * @param workspaceId - UUID of the target workspace
+   * @param userId - ID of the authenticated user
+   * @returns Same shape as `findAll` but always filtered to the given workspace
+   * @throws ForbiddenException if the user lacks AGENT_VIEW permission
    */
   async findByWorkspace(workspaceId: string, userId: string) {
     const decision = await this.permissionsService.check({
@@ -150,66 +214,26 @@ export class AgentService {
     if (!decision.allowed) {
       throw new ForbiddenException('You do not have permission to view agents in this workspace');
     }
-
-    // Verify user has access to workspace
-    const userWorkspace = await this.prisma.userWorkspace.findFirst({
-      where: {
-        workspaceId,
-        userId,
-      },
-    });
-
-    if (!userWorkspace) {
-      throw new ForbiddenException('You do not have access to this workspace');
-    }
-
-    const agents = await this.prisma.agent.findMany({
-      where: {
-        workspaceId,
-      },
-      include: {
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-        _count: {
-          select: {
-            executions: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
-
-    return agents.map(agent => ({
-      id: agent.id,
-      name: agent.name,
-      description: agent.description,
-      prompt: agent.processPrompt,
-      workspaceId: agent.workspaceId,
-      isActive: agent.isActive,
-      createdAt: agent.createdAt,
-      updatedAt: agent.updatedAt,
-      workspace: agent.workspace,
-      executionCount: agent._count.executions,
-    }));
+    return this.findAll(userId, { workspaceId });
   }
 
   /**
-   * Get a single agent by ID
+   * Returns full details for a single agent shaped for its specific view UI.
+   * Response structure varies by `type` (e.g. iframe agents include `iframeUrl`).
+   * Queued agents additionally receive queue ETA fields inside `typeConfig`.
+   *
+   * @param id - UUID of the agent to retrieve
+   * @param userId - ID of the authenticated user
+   * @returns Type-specific agent object including `typeConfig` and optional `iframeUrl`
+   * @throws NotFoundException if the agent does not exist or is soft-deleted
+   * @throws ForbiddenException if the user lacks AGENT_VIEW permission
    */
   async findOne(id: string, userId: string) {
     const agentForScope = await this.prisma.agent.findUnique({
       where: { id },
       select: { workspaceId: true },
     });
-    if (!agentForScope) {
-      throw new NotFoundException('Agent not found');
-    }
+    if (!agentForScope) throw new NotFoundException('Agent not found');
 
     const decision = await this.permissionsService.check({
       userId,
@@ -220,77 +244,69 @@ export class AgentService {
       throw new ForbiddenException('You do not have permission to view this agent');
     }
 
-    const agent = await this.prisma.agent.findFirst({
+    const agent = await (this.prisma as any).agent.findFirst({
       where: {
         id,
-        workspace: {
-          users: {
-            some: {
-              userId,
-            },
-          },
-        },
+        deletedAt: null,
+        workspace: { users: { some: { userId } } },
       },
       include: {
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-        executions: {
-          take: 10,
-          orderBy: {
-            startedAt: 'desc',
-          },
-          select: {
-            id: true,
-            inputData: true,
-            outputData: true,
-            status: true,
-            startedAt: true,
-            completedAt: true,
-            errorMessage: true,
-          },
-        },
-        _count: {
-          select: {
-            executions: true,
-          },
-        },
+        typeConfig: true,
+        queueJob: true,
+        _count: { select: { executions: true } },
       },
     });
+    if (!agent) throw new NotFoundException('Agent not found');
 
-    if (!agent) {
-      throw new NotFoundException('Agent not found');
-    }
-
-    return {
+    const response: any = {
       id: agent.id,
       name: agent.name,
       description: agent.description,
-      prompt: agent.processPrompt,
-      workspaceId: agent.workspaceId,
       isActive: agent.isActive,
-      createdAt: agent.createdAt,
-      updatedAt: agent.updatedAt,
-      workspace: agent.workspace,
-      recentExecutions: agent.executions,
-      executionCount: agent._count.executions,
+      status: agent.status,
+      type: agent.type,
     };
+
+    if (agent.typeConfig) {
+      response.iframeUrl = agent.typeConfig.iframeUrl;
+      response.typeConfig = {
+        sourcesType: agent.typeConfig.sourcesType,
+        sourcesDetail: agent.typeConfig.sourcesDetail,
+        title: agent.typeConfig.title,
+        description: agent.typeConfig.description,
+        tags: agent.typeConfig.tags ?? [],
+      };
+    }
+
+    if (agent.status === 'queued' && agent.queueJob) {
+      response.typeConfig = {
+        ...(response.typeConfig ?? {}),
+        estimatedCompletionAt: agent.queueJob.estimatedCompletionAt,
+        estimatedQueueSeconds: agent.queueJob.estimatedQueueSeconds,
+      };
+    }
+
+    return response;
   }
 
   /**
-   * Update an agent
+   * Updates basic agent fields and/or toggles the active state.
+   * When `isActive` is toggled, `status` is automatically synchronised:
+   * `true` → `running`, `false` → `stopped`.
+   *
+   * @param id - UUID of the agent to update
+   * @param updateAgentDto - Partial payload: name, description, isActive
+   * @param userId - ID of the authenticated user
+   * @returns `{ success: true, agent: { id, isActive, status, name } }`
+   * @throws NotFoundException if the agent does not exist
+   * @throws ForbiddenException if the user lacks AGENT_EDIT permission
    */
   async update(id: string, updateAgentDto: UpdateAgentDto, userId: string) {
     const agentForScope = await this.prisma.agent.findUnique({
       where: { id },
       select: { workspaceId: true },
     });
-    if (!agentForScope) {
-      throw new NotFoundException('Agent not found');
-    }
+    if (!agentForScope) throw new NotFoundException('Agent not found');
 
     const decision = await this.permissionsService.check({
       userId,
@@ -301,76 +317,54 @@ export class AgentService {
       throw new ForbiddenException('You do not have permission to edit this agent');
     }
 
-    // Verify agent exists and user has access
-    const existingAgent = await this.prisma.agent.findFirst({
-      where: {
-        id,
-        workspace: {
-          users: {
-            some: {
-              userId,
-            },
-          },
-        },
-      },
+    const existing = await this.prisma.agent.findFirst({
+      where: { id, workspace: { users: { some: { userId } } } },
     });
-
-    if (!existingAgent) {
-      throw new NotFoundException('Agent not found');
-    }
+    if (!existing) throw new NotFoundException('Agent not found');
 
     const updateData: any = {};
     if (updateAgentDto.name !== undefined) updateData.name = updateAgentDto.name;
     if (updateAgentDto.description !== undefined) updateData.description = updateAgentDto.description;
-    if (updateAgentDto.prompt !== undefined) updateData.processPrompt = updateAgentDto.prompt;
-    if (updateAgentDto.isActive !== undefined) updateData.isActive = updateAgentDto.isActive;
+    if (updateAgentDto.isActive !== undefined) {
+      updateData.isActive = updateAgentDto.isActive;
+      updateData.status = updateAgentDto.isActive ? 'running' : 'stopped';
+    }
 
-    const agent = await this.prisma.agent.update({
+    const agent = await (this.prisma as any).agent.update({
       where: { id },
       data: updateData,
-      include: {
-        workspace: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-        _count: {
-          select: {
-            executions: true,
-          },
-        },
-      },
+      select: { id: true, name: true, isActive: true, status: true },
     });
 
     return {
-      id: agent.id,
-      name: agent.name,
-      description: agent.description,
-      prompt: agent.processPrompt,
-      workspaceId: agent.workspaceId,
-      isActive: agent.isActive,
-      createdAt: agent.createdAt,
-      updatedAt: agent.updatedAt,
-      workspace: agent.workspace,
-      executionCount: agent._count.executions,
+      success: true,
+      agent: {
+        id: agent.id,
+        isActive: agent.isActive,
+        status: agent.status,
+        name: agent.name,
+      },
     };
   }
 
   /**
-   * Delete an agent
+   * Soft-deletes an agent and all cascade-deleted nested entities
+   * (AgentQueueJob, AgentTypeConfig, AgentKnowledgeBaseFile, executions).
+   * Caller must hold the `admin` or `owner` workspace role in addition to
+   * the AGENT_DELETE permission.
+   *
+   * @param id - UUID of the agent to delete
+   * @param userId - ID of the authenticated user
+   * @returns `{ success: true }`
+   * @throws NotFoundException if the agent does not exist
+   * @throws ForbiddenException if the user lacks AGENT_DELETE permission or the required role
    */
   async remove(id: string, userId: string) {
     const agent = await this.prisma.agent.findUnique({
       where: { id },
-      include: {
-        workspace: true,
-      },
+      select: { workspaceId: true },
     });
-
-    if (!agent) {
-      throw new NotFoundException('Agent not found');
-    }
+    if (!agent) throw new NotFoundException('Agent not found');
 
     const decision = await this.permissionsService.check({
       userId,
@@ -381,28 +375,34 @@ export class AgentService {
       throw new ForbiddenException('You do not have permission to delete this agent');
     }
 
-    // Verify user has admin or owner role in the workspace
     const userWorkspace = await this.prisma.userWorkspace.findFirst({
       where: {
         workspaceId: agent.workspaceId,
         userId,
-        role: {
-          in: ['admin', 'owner'],
-        },
+        role: { in: ['admin', 'owner'] },
       },
     });
-
     if (!userWorkspace) {
       throw new ForbiddenException('You do not have permission to delete this agent');
     }
 
     await this.prisma.softDelete('agent', { id });
 
-    return { message: 'Agent deleted successfully' };
+    return { success: true };
   }
 
   /**
-   * Execute an agent - simple input -> AI processing -> output
+   * Executes an agent synchronously: records a WorkflowExecution, calls the AI
+   * processor, then finalises the execution record with the result or error.
+   * The agent must be active (`isActive: true`) to accept execution requests.
+   *
+   * @param id - UUID of the agent to execute
+   * @param executeAgentDto - Payload containing the user `input` string
+   * @param userId - ID of the authenticated user
+   * @returns Execution summary: executionId, status, input, output, timestamps
+   * @throws NotFoundException if the agent does not exist
+   * @throws ForbiddenException if the user lacks AGENT_VIEW permission
+   * @throws BadRequestException if the agent is inactive
    */
   async execute(id: string, executeAgentDto: ExecuteAgentDto, userId: string) {
     const agentForScope = await this.prisma.agent.findUnique({
@@ -494,7 +494,15 @@ export class AgentService {
   }
 
   /**
-   * Get execution history for an agent
+   * Returns the 50 most recent WorkflowExecution records for a given agent,
+   * optionally filtered by execution status.
+   *
+   * @param agentId - UUID of the agent whose executions to retrieve
+   * @param userId - ID of the authenticated user
+   * @param queryDto - Optional filter: status (running | completed | failed | cancelled)
+   * @returns Array of execution records ordered by startedAt descending
+   * @throws NotFoundException if the agent does not exist
+   * @throws ForbiddenException if the user lacks AGENT_VIEW permission
    */
   async getExecutions(agentId: string, userId: string, queryDto?: QueryExecutionDto) {
     const agentForScope = await this.prisma.agent.findUnique({
@@ -555,7 +563,9 @@ export class AgentService {
   }
 
   /**
-   * Agent Template CRUD
+   * Returns all non-deleted AgentTemplate records ordered alphabetically by title.
+   *
+   * @returns Array of AgentTemplate records
    */
   async findAllTemplates() {
     return (this.prisma as any).agentTemplate.findMany({
@@ -563,6 +573,13 @@ export class AgentService {
     });
   }
 
+  /**
+   * Returns a single AgentTemplate by its UUID.
+   *
+   * @param id - UUID of the template
+   * @returns The matching AgentTemplate record
+   * @throws NotFoundException if no template exists with the given id
+   */
   async findTemplateById(id: string) {
     const template = await (this.prisma as any).agentTemplate.findUnique({
       where: { id },
@@ -575,6 +592,12 @@ export class AgentService {
     return template;
   }
 
+  /**
+   * Creates a new AgentTemplate.
+   *
+   * @param dto - Template data: title, icon, iconBackgroundColor, prompt
+   * @returns The newly created AgentTemplate record
+   */
   async createTemplate(dto: CreateAgentTemplateDto) {
     return (this.prisma as any).agentTemplate.create({
       data: {
@@ -586,6 +609,14 @@ export class AgentService {
     });
   }
 
+  /**
+   * Partially updates an existing AgentTemplate. Only supplied fields are changed.
+   *
+   * @param id - UUID of the template to update
+   * @param dto - Partial template data: title, icon, iconBackgroundColor, prompt
+   * @returns The updated AgentTemplate record
+   * @throws NotFoundException if no template exists with the given id
+   */
   async updateTemplate(id: string, dto: UpdateAgentTemplateDto) {
     const existing = await (this.prisma as any).agentTemplate.findUnique({
       where: { id },
@@ -608,6 +639,13 @@ export class AgentService {
     });
   }
 
+  /**
+   * Soft-deletes an AgentTemplate by setting its `deletedAt` timestamp.
+   *
+   * @param id - UUID of the template to delete
+   * @returns `{ message: 'Agent template deleted successfully' }`
+   * @throws NotFoundException if no template exists with the given id
+   */
   async deleteTemplate(id: string) {
     const existing = await (this.prisma as any).agentTemplate.findUnique({
       where: { id },
@@ -624,8 +662,13 @@ export class AgentService {
   }
 
   /**
-   * Private helper: Process input with AI
-   * TODO: Replace with actual OpenAI API call in production
+   * Sends user input to the AI model using the agent's system prompt.
+   * Currently returns a mock response; replace with a real OpenAI API call
+   * before going to production.
+   *
+   * @param input - The raw user message to process
+   * @param prompt - The agent's system prompt that frames the AI behaviour
+   * @returns The AI-generated response string
    */
   private async processWithAI(input: string, prompt: string): Promise<string> {
     // Mock AI processing for MVP

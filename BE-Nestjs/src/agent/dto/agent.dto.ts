@@ -1,7 +1,10 @@
-import { IsString, IsOptional, MinLength, MaxLength, IsUUID, IsBoolean } from 'class-validator';
+import {
+  IsString, IsOptional, MinLength, MaxLength,
+  IsUUID, IsBoolean, ValidateNested, IsArray,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
-// Simple Agent DTOs for MVP
-export class CreateAgentDto {
+export class WorkflowIdentityDto {
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -12,12 +15,82 @@ export class CreateAgentDto {
   @MaxLength(500)
   description?: string;
 
+  @IsOptional()
+  @IsString()
+  toneOfVoice?: string;
+}
+
+export class WorkflowKnowledgeBaseDto {
+  @IsOptional()
+  @IsString()
+  dataSource?: string;
+
+  @IsOptional()
+  @IsString()
+  sourceUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  syncFrequency?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  files?: string[];
+}
+
+export class WorkflowLogicDto {
+  @IsOptional()
+  @IsString()
+  decisionTree?: string;
+
+  @IsOptional()
+  @IsString()
+  apiConnectors?: string;
+
+  @IsOptional()
+  @IsString()
+  safetyGuardrails?: string;
+}
+
+export class WorkflowOutputDto {
+  @IsOptional()
+  @IsString()
+  format?: string;
+
+  @IsOptional()
+  @IsString()
+  webhookConfig?: string;
+}
+
+export class WorkflowConfigDto {
+  @ValidateNested()
+  @Type(() => WorkflowIdentityDto)
+  identity: WorkflowIdentityDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkflowKnowledgeBaseDto)
+  knowledgeBase?: WorkflowKnowledgeBaseDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkflowLogicDto)
+  logic?: WorkflowLogicDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkflowOutputDto)
+  output?: WorkflowOutputDto;
+}
+
+export class CreateAgentDto {
   @IsUUID()
   workspaceId: string;
 
-  @IsString()
-  @MinLength(10)
-  prompt: string; // What the agent should do - single unified prompt
+  @ValidateNested()
+  @Type(() => WorkflowConfigDto)
+  workflowConfig: WorkflowConfigDto;
 }
 
 export class UpdateAgentDto {
@@ -31,11 +104,6 @@ export class UpdateAgentDto {
   @IsString()
   @MaxLength(500)
   description?: string;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(10)
-  prompt?: string;
 
   @IsOptional()
   @IsBoolean()
@@ -54,9 +122,12 @@ export class QueryAgentDto {
 
 // Execution DTOs
 export class ExecuteAgentDto {
+  @IsUUID()
+  agentId: string;
+
   @IsString()
   @MinLength(1)
-  input: string; // User input for the agent
+  input: string;
 }
 
 export class QueryExecutionDto {
