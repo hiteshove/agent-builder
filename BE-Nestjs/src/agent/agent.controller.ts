@@ -93,15 +93,14 @@ export class AgentController {
 
   /**
    * Execute an agent
-   * POST /agents/:id/execute
+   * POST /agents/execute
    */
-  @Post(':id/execute')
+  @Post('execute')
   execute(
-    @Param('id') id: string,
     @Body() executeAgentDto: ExecuteAgentDto,
     @CurrentUser() user: any,
   ) {
-    return this.agentService.execute(id, executeAgentDto, user.id);
+    return this.agentService.execute(executeAgentDto.agentId, executeAgentDto, user.id);
   }
 
   /**
