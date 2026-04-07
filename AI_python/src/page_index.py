@@ -1,0 +1,528 @@
+"""
+Page Index Service - ChromaDB Vector Storage
+- Stores crawled pages with embeddings
+- Semantic search for RAG retrieval
+- Supports multiple collections (per user/tenant)
+- Per-user data isolation
+"""
+
+import os
+import json
+import logging
+from typing import List, Dict, Any, Optional
+from dataclasses import dataclass, asdict
+from datetime import datetime
+import hashlib
+
+import chromadb
+from chromadb.config import Settings
+from chromadb.utils import embedding_functions
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class IndexedPage:
+    """A page stored in the index"""
+    page_id: str
+    url: str
+    title: str
+    content: str
+    chunk_index: int = 0
+    total_chunks: int = 1
+    metadata: Dict[str, Any] = None
+    
+    def to_dict(self) -> Dict:
+        return asdict(self)
+
+
+@dataclass
+class SearchResult:
+    """A search result from the index"""
+    page_id: str
+    url: str
+    title: str
+    content: str
+    score: float
+    metadata: Dict[str, Any]
+    
+    def to_dict(self) -> Dict:
+        return asdict(self)
+
+
+class PageIndex:
+    """ChromaDB-based Page Index for semantic search"""
+    
+    def __init__(self, 
+                 persist_directory: str = "./chroma_db",
+                 collection_name: str = "crawled_pages",
+                 embedding_model: str = "all-MiniLM-L6-v2",
+                 chunk_size: int = 1000,
+                 chunk_overlap: int = 200):
+        """
+        Initialize Page Index
+        
+        Args:
+            persist_directory: Directory to persist ChromaDB
+            collection_name: Name of the collection
+            embedding_model: Sentence transformer model for embeddings
+            chunk_size: Maximum characters per chunk
+            chunk_overlap: Overlap between chunks
+        """
+        self.persist_directory = persist_directory
+        self.collection_name = collection_name
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+        
+        # Initialize ChromaDB
+        self.client = chromadb.PersistentClient(
+            path=persist_directory,
+            settings=Settings(
+                anonymized_telemetry=False,
+                allow_reset=True
+            )
+        )
+        
+        # Use sentence-transformers for embeddings (free, local)
+        self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+            model_name=embedding_model
+        )
+        
+        # Get or create collection
+        self.collection = self.client.get_or_create_collection(
+            name=collection_name,
+            embedding_function=self.embedding_fn,
+            metadata={"description": "Crawled web pages for RAG"}
+        )
+        
+        logger.info(f"PageIndex initialized: {collection_name} ({self.collection.count()} documents)")
+    
+    def _chunk_text(self, text: str) -> List[str]:
+        """Split text into overlapping chunks"""
+        if len(text) <= self.chunk_size:
+            return [text]
+        
+        chunks = []
+        start = 0
+        
+        while start < len(text):
+            end = start + self.chunk_size
+            
+            # Try to break at sentence boundary
+            if end < len(text):
+                # Look for sentence ending
+                for sep in ['. ', '! ', '? ', '\n\n', '\n']:
+                    last_sep = text[start:end].rfind(sep)
+                    if last_sep > self.chunk_size // 2:
+                        end = start + last_sep + len(sep)
+                        break
+            
+            chunk = text[start:end].strip()
+            if chunk:
+                chunks.append(chunk)
+            
+            start = end - self.chunk_overlap
+            if start >= len(text):
+                break
+        
+        return chunks
+    
+    def add_page(self, 
+                 page_id: str,
+                 url: str,
+                 title: str,
+                 content: str,
+                 metadata: Dict[str, Any] = None) -> int:
+        """
+        Add a page to the index
+        
+        Args:
+            page_id: Unique identifier for the page
+            url: Page URL
+            title: Page title
+            content: Page text content
+            metadata: Additional metadata
+            
+        Returns:
+            Number of chunks added
+        """
+        if not content or not content.strip():
+            logger.warning(f"Skipping empty content for {url}")
+            return 0
+        
+        # Chunk the content
+        chunks = self._chunk_text(content)
+        total_chunks = len(chunks)
+        
+        ids = []
+        documents = []
+        metadatas = []
+        
+        for i, chunk in enumerate(chunks):
+            chunk_id = f"{page_id}_chunk_{i}"
+            
+            # Prepare metadata
+            chunk_metadata = {
+                "page_id": page_id,
+                "url": url,
+                "title": title,
+                "chunk_index": i,
+                "total_chunks": total_chunks,
+                "indexed_at": datetime.now().isoformat(),
+                **(metadata or {})
+            }
+            
+            # ChromaDB requires string values in metadata
+            chunk_metadata = {k: str(v) if not isinstance(v, (str, int, float, bool)) else v 
+                           for k, v in chunk_metadata.items()}
+            
+            ids.append(chunk_id)
+            documents.append(chunk)
+            metadatas.append(chunk_metadata)
+        
+        # Add to collection
+        self.collection.add(
+            ids=ids,
+            documents=documents,
+            metadatas=metadatas
+        )
+        
+        logger.info(f"Indexed page: {url} ({total_chunks} chunks)")
+        return total_chunks
+    
+    def search(self, 
+               query: str, 
+               n_results: int = 5,
+               filter_metadata: Dict[str, Any] = None) -> List[SearchResult]:
+        """
+        Search for relevant pages
+        
+        Args:
+            query: Search query
+            n_results: Number of results to return
+            filter_metadata: Optional metadata filter
+            
+        Returns:
+            List of search results
+        """
+        # Build where clause for filtering
+        where = None
+        if filter_metadata:
+            where = filter_metadata
+        
+        # Query the collection
+        results = self.collection.query(
+            query_texts=[query],
+            n_results=n_results,
+            where=where,
+            include=["documents", "metadatas", "distances"]
+        )
+        
+        # Convert to SearchResult objects
+        search_results = []
+        
+        if results["ids"] and results["ids"][0]:
+            for i, doc_id in enumerate(results["ids"][0]):
+                metadata = results["metadatas"][0][i] if results["metadatas"] else {}
+                distance = results["distances"][0][i] if results["distances"] else 0
+                
+                # Convert distance to similarity score (ChromaDB uses L2 distance)
+                # Lower distance = higher similarity
+                score = 1 / (1 + distance)
+                
+                search_results.append(SearchResult(
+                    page_id=metadata.get("page_id", doc_id),
+                    url=metadata.get("url", ""),
+                    title=metadata.get("title", ""),
+                    content=results["documents"][0][i],
+                    score=score,
+                    metadata=metadata
+                ))
+        
+        return search_results
+    
+    def get_page(self, page_id: str) -> Optional[Dict]:
+        """Get all chunks for a specific page"""
+        results = self.collection.get(
+            where={"page_id": page_id},
+            include=["documents", "metadatas"]
+        )
+        
+        if not results["ids"]:
+            return None
+        
+        # Combine chunks
+        chunks = []
+        for i, doc_id in enumerate(results["ids"]):
+            chunks.append({
+                "chunk_id": doc_id,
+                "content": results["documents"][i],
+                "metadata": results["metadatas"][i]
+            })
+        
+        # Sort by chunk index
+        chunks.sort(key=lambda x: int(x["metadata"].get("chunk_index", 0)))
+        
+        # Get first chunk's metadata as page metadata
+        page_metadata = chunks[0]["metadata"] if chunks else {}
+        
+        return {
+            "page_id": page_id,
+            "url": page_metadata.get("url", ""),
+            "title": page_metadata.get("title", ""),
+            "chunks": chunks,
+            "total_chunks": len(chunks)
+        }
+    
+    def delete_page(self, page_id: str) -> bool:
+        """Delete all chunks for a page"""
+        try:
+            # Get all chunk IDs for this page
+            results = self.collection.get(
+                where={"page_id": page_id}
+            )
+            
+            if results["ids"]:
+                self.collection.delete(ids=results["ids"])
+                logger.info(f"Deleted page: {page_id} ({len(results['ids'])} chunks)")
+                return True
+            return False
+        except Exception as e:
+            logger.error(f"Error deleting page {page_id}: {e}")
+            return False
+    
+    def delete_by_job(self, job_id: str) -> int:
+        """Delete all pages for a crawl job"""
+        try:
+            results = self.collection.get(
+                where={"job_id": job_id}
+            )
+            
+            if results["ids"]:
+                self.collection.delete(ids=results["ids"])
+                count = len(results["ids"])
+                logger.info(f"Deleted {count} chunks for job: {job_id}")
+                return count
+            return 0
+        except Exception as e:
+            logger.error(f"Error deleting job {job_id}: {e}")
+            return 0
+    
+    def get_stats(self) -> Dict[str, Any]:
+        """Get index statistics"""
+        total_docs = self.collection.count()
+        
+        # Get unique pages
+        try:
+            results = self.collection.get(include=["metadatas"])
+            unique_pages = len(set(
+                m.get("page_id", "") for m in results["metadatas"]
+            )) if results["metadatas"] else 0
+            unique_jobs = len(set(
+                m.get("job_id", "") for m in results["metadatas"]
+            )) if results["metadatas"] else 0
+        except:
+            unique_pages = 0
+            unique_jobs = 0
+        
+        return {
+            "collection_name": self.collection_name,
+            "total_chunks": total_docs,
+            "unique_pages": unique_pages,
+            "unique_jobs": unique_jobs,
+            "persist_directory": self.persist_directory
+        }
+    
+    def clear(self) -> bool:
+        """Clear all documents from the collection"""
+        try:
+            self.client.delete_collection(self.collection_name)
+            self.collection = self.client.get_or_create_collection(
+                name=self.collection_name,
+                embedding_function=self.embedding_fn,
+                metadata={"description": "Crawled web pages for RAG"}
+            )
+            logger.info("Cleared all documents from index")
+            return True
+        except Exception as e:
+            logger.error(f"Error clearing index: {e}")
+            return False
+    
+    def list_pages(self, limit: int = 100, job_id: str = None) -> List[Dict]:
+        """List indexed pages"""
+        where = {"job_id": job_id} if job_id else None
+        
+        try:
+            results = self.collection.get(
+                where=where,
+                limit=limit,
+                include=["metadatas"]
+            )
+            
+            # Group by page_id
+            pages = {}
+            for metadata in results["metadatas"]:
+                page_id = metadata.get("page_id", "")
+                if page_id not in pages:
+                    pages[page_id] = {
+                        "page_id": page_id,
+                        "url": metadata.get("url", ""),
+                        "title": metadata.get("title", ""),
+                        "job_id": metadata.get("job_id", ""),
+                        "job_name": metadata.get("job_name", ""),
+                        "indexed_at": metadata.get("indexed_at", ""),
+                        "chunk_count": 0
+                    }
+                pages[page_id]["chunk_count"] += 1
+            
+            return list(pages.values())
+        except Exception as e:
+            logger.error(f"Error listing pages: {e}")
+            return []
+
+
+# Factory function
+def create_page_index(persist_directory: str = "./chroma_db",
+                     collection_name: str = "crawled_pages") -> PageIndex:
+    return PageIndex(persist_directory, collection_name)
+
+
+class MultiTenantPageIndex:
+    """
+    Multi-tenant Page Index Manager
+    - Creates separate collections per user
+    - Provides isolated data access
+    - Manages user-specific indices
+    """
+    
+    def __init__(self, 
+                 persist_directory: str = "./chroma_db",
+                 embedding_model: str = "all-MiniLM-L6-v2"):
+        self.persist_directory = persist_directory
+        self.embedding_model = embedding_model
+        
+        # Initialize ChromaDB client
+        self.client = chromadb.PersistentClient(
+            path=persist_directory,
+            settings=Settings(
+                anonymized_telemetry=False,
+                allow_reset=True
+            )
+        )
+        
+        # Embedding function (shared across collections)
+        self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+            model_name=embedding_model
+        )
+        
+        # Cache of user indices
+        self._user_indices: Dict[str, PageIndex] = {}
+        
+        logger.info(f"MultiTenantPageIndex initialized at {persist_directory}")
+    
+    def _get_collection_name(self, user_id: str) -> str:
+        """Generate collection name for user"""
+        return f"user_{user_id}_pages"
+    
+    def get_user_index(self, user_id: str) -> PageIndex:
+        """Get or create a PageIndex for a specific user"""
+        if user_id not in self._user_indices:
+            collection_name = self._get_collection_name(user_id)
+            
+            # Create a PageIndex for this user
+            index = PageIndex(
+                persist_directory=self.persist_directory,
+                collection_name=collection_name,
+                embedding_model=self.embedding_model
+            )
+            
+            self._user_indices[user_id] = index
+            logger.info(f"Created index for user: {user_id}")
+        
+        return self._user_indices[user_id]
+    
+    def add_page(self, user_id: str, page_id: str, url: str, title: str, 
+                 content: str, metadata: Dict[str, Any] = None) -> int:
+        """Add a page to user's index"""
+        index = self.get_user_index(user_id)
+        return index.add_page(page_id, url, title, content, metadata)
+    
+    def search(self, user_id: str, query: str, n_results: int = 5,
+               filter_metadata: Dict[str, Any] = None) -> List[SearchResult]:
+        """Search in user's index"""
+        index = self.get_user_index(user_id)
+        return index.search(query, n_results, filter_metadata)
+    
+    def delete_page(self, user_id: str, page_id: str) -> bool:
+        """Delete a page from user's index"""
+        index = self.get_user_index(user_id)
+        return index.delete_page(page_id)
+    
+    def clear_user_index(self, user_id: str) -> bool:
+        """Clear all data for a user"""
+        index = self.get_user_index(user_id)
+        result = index.clear()
+        
+        # Remove from cache
+        if user_id in self._user_indices:
+            del self._user_indices[user_id]
+        
+        return result
+    
+    def get_user_stats(self, user_id: str) -> Dict[str, Any]:
+        """Get index statistics for a user"""
+        index = self.get_user_index(user_id)
+        return index.get_stats()
+    
+    def list_user_pages(self, user_id: str, limit: int = 100) -> List[Dict]:
+        """List pages in user's index"""
+        index = self.get_user_index(user_id)
+        return index.list_pages(limit=limit)
+    
+    def get_all_users_stats(self) -> Dict[str, Any]:
+        """Get stats for all users"""
+        # List all collections
+        collections = self.client.list_collections()
+        
+        user_stats = []
+        total_chunks = 0
+        
+        for col in collections:
+            if col.name.startswith("user_") and col.name.endswith("_pages"):
+                user_id = col.name[5:-6]  # Extract user_id from "user_XXX_pages"
+                count = col.count()
+                total_chunks += count
+                user_stats.append({
+                    "user_id": user_id,
+                    "collection": col.name,
+                    "chunks": count
+                })
+        
+        return {
+            "total_users": len(user_stats),
+            "total_chunks": total_chunks,
+            "users": user_stats
+        }
+    
+    def delete_user_data(self, user_id: str) -> bool:
+        """Completely delete a user's collection"""
+        collection_name = self._get_collection_name(user_id)
+        
+        try:
+            self.client.delete_collection(collection_name)
+            
+            if user_id in self._user_indices:
+                del self._user_indices[user_id]
+            
+            logger.info(f"Deleted all data for user: {user_id}")
+            return True
+        except Exception as e:
+            logger.error(f"Error deleting user data: {e}")
+            return False
+
+
+# Factory function for multi-tenant
+def create_multi_tenant_index(persist_directory: str = "./chroma_db") -> MultiTenantPageIndex:
+    return MultiTenantPageIndex(persist_directory)
+
