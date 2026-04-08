@@ -878,62 +878,130 @@ async def get_embed_code(user: User = Depends(get_current_user)):
 
 
 # ============================================================================
-# CHATBOT API ENDPOINTS
+# CHATBOT API ENDPOINTS (Frontend Contract - camelCase)
 # ============================================================================
 
-# Chat Request/Response Models
+# Product model matching frontend contract
+class ProductItem(BaseModel):
+    name: str
+    price: str
+    url: str
+    brand: Optional[str] = None
+    partNumber: Optional[str] = None
+    condition: Optional[str] = None
+    warranty: Optional[str] = None
+
+    class Config:
+        populate_by_name = True
+
+# Suggestion model matching frontend contract
+class SuggestionItem(BaseModel):
+    id: str
+    text: str
+    category: Optional[str] = None
+
+# Chat Request/Response Models (camelCase for frontend)
 class StartSessionRequest(BaseModel):
-    agent_id: str = Field(..., description="Agent/bot ID")
+    agentId: str = Field(..., description="Agent/bot ID")
     metadata: Optional[Dict[str, Any]] = Field(default=None, description="Optional session metadata")
 
+    class Config:
+        populate_by_name = True
+
 class StartSessionResponse(BaseModel):
-    session_id: str
-    agent_id: str
-    welcome_message: str
-    suggestions: List[str]
-    created_at: str
+    sessionId: str
+    agentId: str
+    welcomeMessage: str
+    suggestions: List[SuggestionItem]
+    createdAt: str
     status: str
 
+    class Config:
+        populate_by_name = True
+
 class MessageHistoryItem(BaseModel):
-    message_id: str
+    messageId: str
     role: str
     content: str
     timestamp: str
-    products: Optional[List[Dict]] = None
-    suggestions: Optional[List[str]] = None
-    category_label: Optional[str] = None
-    category_url: Optional[str] = None
+    products: Optional[List[ProductItem]] = None
+    suggestions: Optional[List[SuggestionItem]] = None
+    categoryLabel: Optional[str] = None
+    categoryUrl: Optional[str] = None
+
+    class Config:
+        populate_by_name = True
 
 class SessionHistoryResponse(BaseModel):
-    session_id: str
-    agent_id: str
+    sessionId: str
+    agentId: str
     status: str
-    created_at: str
-    message_count: int
+    createdAt: str
+    messageCount: int
     history: List[MessageHistoryItem]
 
+    class Config:
+        populate_by_name = True
+
 class SendMessageRequest(BaseModel):
-    session_id: str = Field(..., description="Session ID")
+    sessionId: str = Field(..., description="Session ID")
     message: str = Field(..., min_length=1, description="User message")
 
+    class Config:
+        populate_by_name = True
+
 class SendMessageResponse(BaseModel):
-    message_id: str
-    session_id: str
+    messageId: str
+    sessionId: str
     response: str
-    products: List[Dict]
-    suggestions: List[str]
-    category_label: Optional[str] = None
-    category_url: Optional[str] = None
+    products: List[ProductItem]
+    suggestions: List[SuggestionItem]
+    categoryLabel: Optional[str] = None
+    categoryUrl: Optional[str] = None
     timestamp: str
-    tokens_used: int
-    latency_ms: int
+    tokensUsed: Optional[int] = None
+    latencyMs: Optional[int] = None
+
+    class Config:
+        populate_by_name = True
 
 class RegisterAgentRequest(BaseModel):
-    agent_id: str = Field(..., description="Unique agent ID")
+    agentId: str = Field(..., description="Unique agent ID")
     name: str = Field(default="AI Assistant", description="Agent display name")
-    welcome_message: Optional[str] = Field(default=None, description="Custom welcome message")
+    welcomeMessage: Optional[str] = Field(default=None, description="Custom welcome message")
     suggestions: Optional[List[str]] = Field(default=None, description="Default suggestions")
     context: Optional[str] = Field(default="", description="Agent context/instructions")
+
+    class Config:
+        populate_by_name = True
+
+
+# Helper functions to convert response formats
+def format_suggestions(suggestions: List[str]) -> List[SuggestionItem]:
+    """Convert simple string suggestions to SuggestionItem format"""
+    return [
+        SuggestionItem(
+            id=f"sugg-{i+1}",
+            text=s,
+            category="General"
+        )
+        for i, s in enumerate(suggestions or [])
+    ]
+
+def format_products(products: List[Dict]) -> List[ProductItem]:
+    """Convert product dicts to ProductItem format"""
+    return [
+        ProductItem(
+            name=p.get("name", "Product"),
+            price=f"${p.get('price', 0):.2f}" if isinstance(p.get('price'), (int, float)) else str(p.get('price', 'N/A')),
+            url=p.get("url", "#"),
+            brand=p.get("brand"),
+            partNumber=p.get("partNumber") or p.get("part_number"),
+            condition=p.get("condition", "New"),
+            warranty=p.get("warranty", "1 Year")
+        )
+        for p in (products or [])
+    ]
 
 
 # Endpoint 1: Start Session
@@ -955,16 +1023,16 @@ async def start_chat_session(
     try:
         result = chat_service.start_session(
             db=db,
-            agent_id=request.agent_id,
+            agent_id=request.agentId,
             metadata=request.metadata
         )
         
         return StartSessionResponse(
-            session_id=result.session_id,
-            agent_id=result.agent_id,
-            welcome_message=result.welcome_message,
-            suggestions=result.suggestions,
-            created_at=result.created_at,
+            sessionId=result.session_id,
+            agentId=result.agent_id,
+            welcomeMessage=result.welcome_message,
+            suggestions=format_suggestions(result.suggestions),
+            createdAt=result.created_at,
             status=result.status
         )
     except Exception as e:
@@ -997,13 +1065,27 @@ async def get_chat_session_history(
     if not result:
         raise HTTPException(status_code=404, detail=f"Session not found: {session_id}")
     
+    # Convert history items to camelCase format
+    history_items = []
+    for h in result.history:
+        history_items.append(MessageHistoryItem(
+            messageId=h.get("message_id", ""),
+            role=h.get("role", ""),
+            content=h.get("content", ""),
+            timestamp=h.get("timestamp", ""),
+            products=format_products(h.get("products")) if h.get("products") else None,
+            suggestions=format_suggestions(h.get("suggestions")) if h.get("suggestions") else None,
+            categoryLabel=h.get("category_label"),
+            categoryUrl=h.get("category_url")
+        ))
+    
     return SessionHistoryResponse(
-        session_id=result.session_id,
-        agent_id=result.agent_id,
+        sessionId=result.session_id,
+        agentId=result.agent_id,
         status=result.status,
-        created_at=result.created_at,
-        message_count=result.message_count,
-        history=[MessageHistoryItem(**h) for h in result.history]
+        createdAt=result.created_at,
+        messageCount=result.message_count,
+        history=history_items
     )
 
 
@@ -1028,24 +1110,24 @@ async def send_chat_message(
     
     result = chat_service.send_message(
         db=db,
-        session_id=request.session_id,
+        session_id=request.sessionId,
         message=request.message
     )
     
     if not result:
-        raise HTTPException(status_code=404, detail=f"Session not found or closed: {request.session_id}")
+        raise HTTPException(status_code=404, detail=f"Session not found or closed: {request.sessionId}")
     
     return SendMessageResponse(
-        message_id=result.message_id,
-        session_id=result.session_id,
+        messageId=result.message_id,
+        sessionId=result.session_id,
         response=result.response,
-        products=result.products,
-        suggestions=result.suggestions,
-        category_label=result.category_label,
-        category_url=result.category_url,
+        products=format_products(result.products),
+        suggestions=format_suggestions(result.suggestions),
+        categoryLabel=result.category_label,
+        categoryUrl=result.category_url,
         timestamp=result.timestamp,
-        tokens_used=result.tokens_used,
-        latency_ms=result.latency_ms
+        tokensUsed=result.tokens_used,
+        latencyMs=result.latency_ms
     )
 
 
@@ -1060,7 +1142,7 @@ async def close_chat_session(
     success = chat_service.close_session(db, session_id)
     if not success:
         raise HTTPException(status_code=404, detail=f"Session not found: {session_id}")
-    return {"session_id": session_id, "status": "closed", "message": "Session closed successfully"}
+    return {"sessionId": session_id, "status": "closed", "message": "Session closed successfully"}
 
 
 @app.post("/api/chat/agent/register", tags=["Chat API"])
@@ -1073,15 +1155,15 @@ async def register_chat_agent(request: RegisterAgentRequest):
     - Sets agent context/instructions
     """
     chat_service.register_agent(
-        agent_id=request.agent_id,
+        agent_id=request.agentId,
         name=request.name,
-        welcome_message=request.welcome_message,
+        welcome_message=request.welcomeMessage,
         suggestions=request.suggestions,
         context=request.context
     )
     
     return {
-        "agent_id": request.agent_id,
+        "agentId": request.agentId,
         "name": request.name,
         "message": "Agent registered successfully"
     }
@@ -1092,7 +1174,7 @@ async def get_chat_agent_config(agent_id: str):
     """Get agent configuration"""
     config = chat_service.get_agent_config(agent_id)
     return {
-        "agent_id": agent_id,
+        "agentId": agent_id,
         **config
     }
 
