@@ -65,6 +65,39 @@ services:
     networks:
       - app-network
 
+  # AI Python Service (Chat API + RAG)
+  ai-service:
+    build:
+      context: ./AI_python
+      dockerfile: Dockerfile
+    container_name: agent-builder-ai
+    restart: unless-stopped
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - HOST=0.0.0.0
+      - PORT=8001
+      - DATABASE_URL=sqlite:///./chat.db
+      - AI_MODEL=claude-sonnet-4-20250514
+      - AI_MAX_TOKENS=500
+      - CACHE_ENABLED=true
+      - CACHE_TTL_SECONDS=86400
+      - LOG_LEVEL=INFO
+      - CORS_ORIGINS=http://localhost:3000,${NEXT_PUBLIC_FRONTEND_URL}
+    ports:
+      - "8001:8001"
+    volumes:
+      - ai_chroma_data:/app/chroma_db
+      - ai_cache_data:/app/rag_cache
+      - ai_user_data:/app/user_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - app-network
+
   # pgAdmin for database management
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -105,6 +138,7 @@ services:
         - SMTP_USER=${SMTP_USER}
         - SMTP_PASSWORD=${SMTP_PASSWORD}
         - NEXT_PUBLIC_USER_EMAIL=${NEXT_PUBLIC_USER_EMAIL}
+        - AI_SERVICE_URL=http://ai-service:8001
     container_name: agent-builder-frontend
     restart: unless-stopped
     ports:
@@ -125,6 +159,10 @@ services:
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - NEXT_PUBLIC_USER_EMAIL=${NEXT_PUBLIC_USER_EMAIL}
+      - AI_SERVICE_URL=http://ai-service:8001
+    depends_on:
+      ai-service:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -170,6 +208,9 @@ services:
 volumes:
   postgres_data:
   pgadmin_data:
+  ai_chroma_data:
+  ai_cache_data:
+  ai_user_data:
 
 networks:
   app-network:
