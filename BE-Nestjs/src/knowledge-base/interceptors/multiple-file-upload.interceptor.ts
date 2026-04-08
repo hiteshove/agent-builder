@@ -9,7 +9,7 @@ export class MultipleFileUploadInterceptor implements NestInterceptor {
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
     const maxFileSize = this.configService.get<number>('MAX_FILE_UPLOAD', 10 * 1024 * 1024);
-    const maxFiles = 5; // Maximum files per batch upload
+    const maxFiles = 20; // Files are queued via BullMQ — allow up to 20 per request
     
     const filesInterceptor = new (FilesInterceptor('files', maxFiles, {
       limits: {

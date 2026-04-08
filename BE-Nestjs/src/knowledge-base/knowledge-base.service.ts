@@ -84,7 +84,7 @@ export class KnowledgeBaseService {
     return this.mapFileRecord(fileRecord);
   }
 
-  private validateFile(file: Express.Multer.File): void {
+  validateFile(file: Express.Multer.File): void {
     // Check file size
     if (file.size > this.maxFileUpload) {
       const maxSizeMB = Math.round(this.maxFileUpload / (1024 * 1024));
@@ -96,6 +96,51 @@ export class KnowledgeBaseService {
     if (!this.allowedFileTypes.includes(fileExtension)) {
       throw new BadRequestException(`File type .${fileExtension} not allowed. Allowed: ${this.allowedFileTypes.join(', ')}`);
     }
+  }
+
+  /**
+   * Saves file buffer to disk and returns the stored path + filename.
+   * Call validateFile() before this to ensure the file is acceptable.
+   */
+  saveFileToDisk(file: Express.Multer.File, index: number): { filePath: string; storedFilename: string } {
+    const timestamp = Date.now();
+    const storedFilename = `${timestamp}-${index}-${file.originalname}`;
+    const filePath = path.join(this.uploadPath, storedFilename);
+    fs.writeFileSync(filePath, file.buffer);
+    return { filePath, storedFilename };
+  }
+
+  /**
+   * Creates a database record for a file that is already on disk.
+   * Used by the BullMQ processor to persist metadata after queuing.
+   */
+  async createFileRecord(data: {
+    filePath: string;
+    originalname: string;
+    storedFilename: string;
+    fileSize: number;
+    mimeType: string;
+    workspaceId: string;
+    userId: string;
+    parentId: string | null;
+  }) {
+    const fileRecord = await this.prisma.knowledgeBaseFile.create({
+      data: {
+        filename: data.originalname,
+        storedFilename: data.storedFilename,
+        filePath: data.filePath,
+        fileSize: data.fileSize,
+        mimeType: data.mimeType,
+        workspaceId: data.workspaceId,
+        uploadedBy: data.userId,
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-ignore - new field added in Prisma schema
+        name: data.originalname,
+        parentId: data.parentId ?? null,
+      } as any,
+    });
+
+    return this.mapFileRecord(fileRecord);
   }
 
   async deleteFile(fileId: string, userId: string) {

@@ -111,6 +111,8 @@ interface UploadDialogProps {
     dragActive: boolean;
     setDragActive: (value: boolean) => void;
     uploadProgress: boolean;
+    /** Optional detail text shown during upload, e.g. "3/10" */
+    uploadDetail?: string;
     onFiles: (files: FileList) => void;
     onFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     fileInputRef: React.RefObject<HTMLInputElement | null>;
@@ -123,6 +125,7 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
     dragActive,
     setDragActive,
     uploadProgress,
+    uploadDetail,
     onFiles,
     onFileInputChange,
     fileInputRef,
@@ -153,7 +156,13 @@ export const UploadDialog: React.FC<UploadDialogProps> = ({
                                 <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
                                     {uploadProgress ? <Loader2 className="w-8 h-8 text-blue-500 animate-spin" /> : <Upload className="w-8 h-8 text-blue-500" />}
                                 </div>
-                                <p className="text-zinc-900 font-medium mb-2">{uploadProgress ? "Uploading..." : "Drag & drop files here"}</p>
+                                <p className="text-zinc-900 font-medium mb-2">
+                                    {uploadProgress
+                                        ? uploadDetail
+                                            ? `Processing ${uploadDetail} files...`
+                                            : "Uploading..."
+                                        : "Drag & drop files here"}
+                                </p>
                                 <p className="text-sm text-zinc-500 mb-6">or click below to browse</p>
                                 <p className="text-xs text-zinc-400 mb-4">Allowed: PDF, DOC, DOCX, TXT, JPG, JPEG, PNG</p>
                                 <div className="flex gap-3 justify-center">

@@ -50,4 +50,6 @@ export type {
   KnowledgeBaseUploadSummary,
   KnowledgeBaseUploadResponse,
   KnowledgeBaseDeleteResponse,
+  UploadBatchResponse,
+  UploadBatchStatus,
 } from "@/types/api";

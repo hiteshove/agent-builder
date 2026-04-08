@@ -26,7 +26,7 @@ export class AgentService {
   /**
    * Creates a new agent from the 4-step workflow builder payload.
    * Persists the full workflowConfig, creates a linked AgentQueueJob with
-   * estimated completion time, initialises an AgentTypeConfig, and associates
+   * estimated completion time, initialises an AgentMetaData, and associates
    * any supplied KnowledgeBaseFile IDs via the join table.
    *
    * @param createAgentDto - Validated payload containing workspaceId and workflowConfig
@@ -349,7 +349,7 @@ export class AgentService {
 
   /**
    * Soft-deletes an agent and all cascade-deleted nested entities
-   * (AgentQueueJob, AgentTypeConfig, AgentKnowledgeBaseFile, executions).
+   * (AgentQueueJob, AgentMetaData, AgentKnowledgeBaseFile, executions).
    * Caller must hold the `admin` or `owner` workspace role in addition to
    * the AGENT_DELETE permission.
    *

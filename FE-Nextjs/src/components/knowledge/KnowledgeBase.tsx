@@ -45,6 +45,7 @@ export const KnowledgeBase: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(false);
+  const [uploadDetail, setUploadDetail] = useState("");
   const uploadCancelledRef = useRef(false);
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
 
@@ -334,6 +335,28 @@ export const KnowledgeBase: React.FC = () => {
     return ALLOWED_FILE_TYPES.includes(extension);
   };
 
+  /**
+   * Polls a BullMQ upload batch until all jobs are done or cancelled.
+   * Updates uploadDetail state with live progress.
+   */
+  const pollBatch = useCallback(async (batchId: string, totalFiles: number): Promise<void> => {
+    const MAX_POLLS = 240; // up to 2 minutes at 500ms intervals
+    let polls = 0;
+    while (polls < MAX_POLLS && !uploadCancelledRef.current) {
+      const status = await api.getUploadBatchStatus(batchId, totalFiles);
+      if (!status.data) break;
+      setUploadDetail(`${status.data.completed + status.data.active}/${totalFiles}`);
+      if (status.data.isDone) {
+        if (status.data.failed > 0) {
+          status.data.errors.forEach(e => toast.error(e));
+        }
+        break;
+      }
+      await new Promise<void>(r => setTimeout(r, 500));
+      polls++;
+    }
+  }, []);
+
   // Upload with full folder structure support
   const handleFiles = async (files: FileList) => {
     if (!workspaceId) {
@@ -341,6 +364,7 @@ export const KnowledgeBase: React.FC = () => {
       return;
     }
     setUploadProgress(true);
+    setUploadDetail("");
     uploadCancelledRef.current = false;
     const fileArray = Array.from(files);
     const parentId = currentFolder?.id || undefined;
@@ -360,8 +384,8 @@ export const KnowledgeBase: React.FC = () => {
       return;
     }
 
-    // Limit to max 6 files
-    const maxFiles = 6;
+    // Allow up to 20 files per request (backed by BullMQ queue on the server)
+    const maxFiles = 20;
     const filesToUpload = validFiles.slice(0, maxFiles);
     if (validFiles.length > maxFiles) {
       toast.warning(`Only ${maxFiles} files can be uploaded at once. Uploading first ${maxFiles} files.`);
@@ -374,9 +398,9 @@ export const KnowledgeBase: React.FC = () => {
         // Group files by top-level folder
         const folderMap = new Map<string, File[]>();
         for (const file of filesToUpload) {
-          const path = file.webkitRelativePath;
-          if (path) {
-            const topFolder = path.split('/')[0];
+          const filePath = file.webkitRelativePath;
+          if (filePath) {
+            const topFolder = filePath.split('/')[0];
             if (!folderMap.has(topFolder)) folderMap.set(topFolder, []);
             folderMap.get(topFolder)!.push(file);
           }
@@ -397,23 +421,26 @@ export const KnowledgeBase: React.FC = () => {
           await processFilesRecursively(folderFiles, newFolder.id, folderName);
         }
       } else {
-        // Simple file upload (no folder structure)
+        // Simple file upload — all files queued in a single API call
+        setUploadDetail(`Queuing ${filesToUpload.length} file(s)...`);
         const response = await api.uploadKnowledgeBaseFiles(workspaceId, filesToUpload, parentId);
         if (response.error) {
           toast.error(`Upload failed: ${response.error}`);
-        } else {
+        } else if (response.data) {
+          await pollBatch(response.data.batchId, response.data.totalFiles);
           await refreshDocuments();
         }
       }
 
       await refreshDocuments();
-      if (!uploadCancelledRef.current) toast.success(`Uploaded ${filesToUpload.length} items`);
+      if (!uploadCancelledRef.current) toast.success(`${filesToUpload.length} file(s) queued for upload`);
       else toast.info("Upload cancelled");
     } catch (e) {
       console.error("Upload error:", e);
       if (!uploadCancelledRef.current) toast.error("Upload failed");
     } finally {
       setUploadProgress(false);
+      setUploadDetail("");
       setIsUploadDialogOpen(false);
     }
   };
@@ -430,7 +457,6 @@ export const KnowledgeBase: React.FC = () => {
       const remaining = relativePath.slice(basePath.length + 1);
       const parts = remaining.split('/');
       if (parts.length === 1) {
-        // Only add valid file types
         if (validateFileType(file)) {
           directFiles.push(file);
         }
@@ -441,18 +467,14 @@ export const KnowledgeBase: React.FC = () => {
       }
     }
 
-    // Upload direct files (max 5 at a time for backend limit)
-    if (directFiles.length > 0) {
-      const chunks = [];
-      for (let i = 0; i < directFiles.length; i += 5) {
-        chunks.push(directFiles.slice(i, i + 5));
-      }
-      for (const chunk of chunks) {
-        if (uploadCancelledRef.current) break;
-        const response = await api.uploadKnowledgeBaseFiles(workspaceId, chunk, parentId);
-        if (response.error) {
-          toast.error(`Failed to upload some files: ${response.error}`);
-        }
+    // Queue all direct files in one API call — BullMQ processes them one by one
+    if (directFiles.length > 0 && !uploadCancelledRef.current) {
+      setUploadDetail(`Queuing ${directFiles.length} file(s) in "${basePath.split('/').pop()}"...`);
+      const response = await api.uploadKnowledgeBaseFiles(workspaceId, directFiles, parentId);
+      if (response.error) {
+        toast.error(`Failed to queue files: ${response.error}`);
+      } else if (response.data) {
+        await pollBatch(response.data.batchId, response.data.totalFiles);
       }
     }
     await refreshDocuments();
@@ -594,7 +616,7 @@ export const KnowledgeBase: React.FC = () => {
       {/* Dialogs */}
       <CreateFolderDialog isOpen={isCreateFolderOpen} onClose={() => { setIsCreateFolderOpen(false); setNewFolderName(""); }} folderName={newFolderName} setFolderName={setNewFolderName} onCreate={handleCreateFolder} isCreating={isCreatingFolder} />
       <RenameDialog isOpen={isRenameDialogOpen} onClose={() => setIsRenameDialogOpen(false)} newName={newName} setNewName={setNewName} onConfirm={confirmRename} />
-      <UploadDialog isOpen={isUploadDialogOpen} onClose={handleCloseUploadDialog} dragActive={dragActive} setDragActive={setDragActive} uploadProgress={uploadProgress} onFiles={handleFiles} onFileInputChange={onFileInputChange} fileInputRef={fileInputRef} folderInputRef={folderInputRef} />
+      <UploadDialog isOpen={isUploadDialogOpen} onClose={handleCloseUploadDialog} dragActive={dragActive} setDragActive={setDragActive} uploadProgress={uploadProgress} uploadDetail={uploadDetail} onFiles={handleFiles} onFileInputChange={onFileInputChange} fileInputRef={fileInputRef} folderInputRef={folderInputRef} />
       <MoveDialog isOpen={isMoveDialogOpen} onClose={() => setIsMoveDialogOpen(false)} folders={getValidMoveTargets()} selectedTarget={moveTargetFolder} setSelectedTarget={setMoveTargetFolder} onMove={handleBulkMove} selectedCount={selectedIds.size} getFolderPath={getFolderPath} currentParentId={getSelectedParentId()} />
       <ConfirmationDialog isOpen={confirmDialog.isOpen} title={confirmDialog.title} message={confirmDialog.message} confirmLabel={confirmDialog.confirmLabel} onConfirm={handleConfirmAction} onCancel={() => setConfirmDialog(prev => ({ ...prev, isOpen: false }))} isLoading={isProcessing} />
     </div>

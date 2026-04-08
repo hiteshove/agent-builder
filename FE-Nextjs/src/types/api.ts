@@ -183,6 +183,28 @@ export type KnowledgeBaseUploadSummary = {
 
 export type KnowledgeBaseUploadResponse = KnowledgeBaseFile | KnowledgeBaseUploadSummary;
 
+/** Returned by POST /knowledge-base/upload/:workspaceId when BullMQ is enabled */
+export type UploadBatchResponse = {
+  batchId: string;
+  totalFiles: number;
+  message: string;
+};
+
+/** Returned by GET /knowledge-base/batch/:batchId?count=N */
+export type UploadBatchStatus = {
+  batchId: string;
+  total: number;
+  completed: number;
+  failed: number;
+  active: number;
+  waiting: number;
+  progress: number;
+  isDone: boolean;
+  status: 'processing' | 'completed' | 'completed_with_errors';
+  results: KnowledgeBaseFile[];
+  errors: string[];
+};
+
 export type KnowledgeBaseDeleteResponse = {
   message: string;
 };
@@ -252,7 +274,7 @@ export type WorkflowConfig = {
   };
 };
 
-export type AgentTypeConfig = {
+export type AgentMetaData = {
   websiteUrl?: string;
   iframeUrl?: string;
   sourcesType?: string;
@@ -292,7 +314,7 @@ export type Agent = {
   updatedAt?: string;
   workspace?: { id: string; name: string };
   workflowConfig?: WorkflowConfig;
-  typeConfig?: AgentTypeConfig;
+  typeConfig?: AgentMetaData;
   dashboardData?: {
     email?: {
       stats: { sent: number; pending: number; failed: number };

@@ -28,6 +28,8 @@ import type {
   KnowledgeBaseUploadResponse,
   KnowledgeBaseDeleteResponse,
   KnowledgeBaseBulkDeleteResponse,
+  UploadBatchResponse,
+  UploadBatchStatus,
   Agent,
   AgentTemplate,
   CreateAgentRequest,
@@ -277,20 +279,22 @@ export const api = {
   },
 
   /**
-   * Upload one or more knowledge base files for a workspace
+   * Upload one or more knowledge base files for a workspace.
+   * Files are queued via BullMQ on the backend and processed one at a time.
+   * Returns a batchId to poll status via getUploadBatchStatus().
    */
   uploadKnowledgeBaseFiles: async (
     workspaceId: string,
     files: File[],
     parentId?: string
-  ): Promise<ApiResponse<KnowledgeBaseUploadResponse>> => {
+  ): Promise<ApiResponse<UploadBatchResponse>> => {
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file));
     if (parentId) {
       formData.append("parentId", parentId);
     }
 
-    return post<KnowledgeBaseUploadResponse>(
+    return post<UploadBatchResponse>(
       `/knowledge-base/upload/${workspaceId}`,
       formData,
       {
@@ -299,6 +303,21 @@ export const api = {
           "Content-Type": "multipart/form-data",
         },
       }
+    );
+  },
+
+  /**
+   * Poll the status of a file upload batch.
+   * @param batchId - Returned by uploadKnowledgeBaseFiles
+   * @param totalFiles - Number of files in the batch (also returned by upload)
+   */
+  getUploadBatchStatus: async (
+    batchId: string,
+    totalFiles: number
+  ): Promise<ApiResponse<UploadBatchStatus>> => {
+    return get<UploadBatchStatus>(
+      `/knowledge-base/batch/${batchId}?count=${totalFiles}`,
+      { skipCache: true }
     );
   },
 

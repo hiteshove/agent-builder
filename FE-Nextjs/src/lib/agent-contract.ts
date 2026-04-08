@@ -3,7 +3,7 @@ import type {
   AgentCreationQueueItem,
   AgentStatus,
   AgentType,
-  AgentTypeConfig,
+  AgentMetaData,
   CreateAgentRequest,
   DashboardResponse,
   DashboardStats,
@@ -137,10 +137,10 @@ function getRemainingQueueTimeMs(timing: {
   return DEFAULT_QUEUE_DURATION_MS;
 }
 
-function normalizeTypeConfig(rawAgent: Record<string, unknown>, workflowConfig?: WorkflowConfig): AgentTypeConfig | undefined {
-  const typeConfig = (rawAgent.typeConfig as AgentTypeConfig | undefined) ?? {};
+function normalizeTypeConfig(rawAgent: Record<string, unknown>, workflowConfig?: WorkflowConfig): AgentMetaData | undefined {
+  const typeConfig = (rawAgent.typeConfig as AgentMetaData | undefined) ?? {};
   const recentExecutions = (typeConfig.recentExecutions ??
-    (rawAgent.recentExecutions as AgentTypeConfig['recentExecutions'])) || undefined;
+    (rawAgent.recentExecutions as AgentMetaData['recentExecutions'])) || undefined;
   const iframeUrl =
     typeConfig.iframeUrl ||
     (typeof rawAgent.iframeUrl === 'string' ? rawAgent.iframeUrl : undefined);
@@ -160,7 +160,7 @@ function normalizeTypeConfig(rawAgent: Record<string, unknown>, workflowConfig?:
     normalizeFiniteNumber(typeConfig.estimatedQueueSeconds) ??
     normalizeFiniteNumber(rawAgent.estimatedQueueSeconds);
 
-  const normalizedConfig: AgentTypeConfig = {
+  const normalizedConfig: AgentMetaData = {
     websiteUrl:
       typeConfig.websiteUrl ||
       iframeUrl ||
