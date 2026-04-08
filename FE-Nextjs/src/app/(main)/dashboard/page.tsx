@@ -19,6 +19,7 @@ import { getCreationQueueRemainingMs, normalizeDashboardResponse, normalizeUpdat
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed';
 const MIN_QUEUE_REFRESH_DELAY_MS = 5_000;
 const QUEUE_REFRESH_BUFFER_MS = 1_500;
+const QUEUE_REFRESH_BACKOFF_STEP_MS = 10_000;
 
 function getAgentCreatedAtMs(agent: Agent): number {
     const createdAtMs = agent.createdAt ? new Date(agent.createdAt).getTime() : NaN;
@@ -69,6 +70,7 @@ function DashboardContent() {
     const router = useRouter();
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
     const [nextQueueRefreshAtMs, setNextQueueRefreshAtMs] = useState<number | null>(null);
+    const [queueRefreshBackoffStep, setQueueRefreshBackoffStep] = useState(0);
     const [currentTimeMs, setCurrentTimeMs] = useState(Date.now());
     const { canCreateWorkspace, canEditWorkspace, canDeleteWorkspace } = usePermissions();
     const completedQueueItemsRef = React.useRef<Set<string>>(new Set());
@@ -207,19 +209,23 @@ function DashboardContent() {
 
         if (pendingQueueItems.length === 0) {
             setNextQueueRefreshAtMs(null);
+            setQueueRefreshBackoffStep(0);
             return;
         }
 
-        const nextDelayMs = getNextQueueRefreshDelayMs(pendingQueueItems);
+        const baseDelayMs = getNextQueueRefreshDelayMs(pendingQueueItems);
+        const nextDelayMs = baseDelayMs + queueRefreshBackoffStep * QUEUE_REFRESH_BACKOFF_STEP_MS;
         const nextRefreshAtMs = Date.now() + nextDelayMs;
         setNextQueueRefreshAtMs(nextRefreshAtMs);
 
         const timeoutId = window.setTimeout(() => {
-            void fetchAgents();
+            void fetchAgents().finally(() => {
+                setQueueRefreshBackoffStep((previousStep) => previousStep + 1);
+            });
         }, nextDelayMs);
 
         return () => window.clearTimeout(timeoutId);
-    }, [creationQueue, fetchAgents]);
+    }, [creationQueue, fetchAgents, queueRefreshBackoffStep]);
 
     useEffect(() => {
         if (!nextQueueRefreshAtMs) {
@@ -233,8 +239,11 @@ function DashboardContent() {
         return () => window.clearInterval(intervalId);
     }, [nextQueueRefreshAtMs]);
 
-    const nextRefreshLabel = nextQueueRefreshAtMs
-        ? formatRefreshCountdownLabel(Math.max(0, nextQueueRefreshAtMs - currentTimeMs))
+    const nextRefreshRemainingMs = nextQueueRefreshAtMs
+        ? Math.max(0, nextQueueRefreshAtMs - currentTimeMs)
+        : null;
+    const nextRefreshLabel = typeof nextRefreshRemainingMs === 'number' && nextRefreshRemainingMs > 0
+        ? formatRefreshCountdownLabel(nextRefreshRemainingMs)
         : null;
 
     const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
