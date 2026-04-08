@@ -236,6 +236,7 @@ model Agent {
   type          String?        // iframe | chat | api
   role          String?        // toneOfVoice label
   isActive      Boolean        @default(false)
+  syncFrequency String?        // MANUAL, HOURLY, DAILY, WEEKLY, MONTHLY
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   deletedAt     DateTime?
@@ -303,7 +304,7 @@ model DataSourceFile {
 }
 
 model KnowledgeBaseFile {
-  id             String   @id @default(uuid())
+  id             String              @id @default(uuid())
   filename       String
   storedFilename String
   filePath       String
@@ -311,10 +312,14 @@ model KnowledgeBaseFile {
   mimeType       String
   workspaceId    String
   uploadedBy     String
-  uploadedAt     DateTime @default(now())
+  uploadedAt     DateTime            @default(now())
 
   // Display name used by UI (for both files and folders)
-  name           String   @default("")
+  name           String              @default("")
+
+  // Source: LOCAL = uploaded to server, others = cloud-hosted
+  sourceType     KbFileSourceType    @default(LOCAL)
+  sourceUrl      String?             // populated when sourceType != LOCAL
 
   // Self-relation for folder hierarchy
   parentId       String?
@@ -333,6 +338,15 @@ model KnowledgeBaseFile {
 }
 
 // Workflow Node Types
+enum KbFileSourceType {
+  LOCAL           // File uploaded directly to the server
+  S3              // AWS S3
+  GOOGLE_DRIVE    // Google Drive
+  ONEDRIVE        // Microsoft OneDrive
+  DROPBOX         // Dropbox
+  EXTERNAL_URL    // CDN or any other public URL
+}
+
 enum NodeType {
   TRIGGER
   ACTION
