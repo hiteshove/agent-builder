@@ -153,6 +153,58 @@
       "expected_backend_response": {
         "success": true
       }
+    },
+    "start_session": {
+      "path": "/api/chat/session",
+      "method": "POST",
+      "description": "Called once when a user opens the chat box. Must return a new session ID along with the first welcome message and initial suggested questions.",
+      "exact_frontend_payload": {
+        "agentId": "uuid-here"
+      },
+      "expected_backend_response": {
+        "sessionId": "new-session-uuid",
+        "agentId": "uuid-here",
+        "createdAt": "2026-04-02T10:30:00Z",
+        "status": "active",
+        "welcomeMessage": "Hello! I'm your AI assistant. How can I help you today?",
+        "suggestions": [
+          {
+            "id": "sugg-1",
+            "text": "What are your shipping options?",
+            "category": "Shipping"
+          }
+        ]
+      }
+    },
+    "get_session_history": {
+      "path": "/api/chat/session/{sessionId}",
+      "method": "GET",
+      "description": "Called when restoring an existing session after a page refresh. Must return the full metadata along with a 'history' array of past messages.",
+      "exact_frontend_payload": "None (Passed in URL path)",
+      "expected_backend_response": {
+        "sessionId": "existing-session-uuid",
+        "agentId": "uuid-here",
+        "createdAt": "2026-04-02T10:30:00Z",
+        "status": "active",
+        "welcomeMessage": "Hello! I'm your AI assistant. How can I help you today?",
+        "suggestions": [],
+        "history": [
+          {
+            "messageId": "msg-uuid-1",
+            "sessionId": "existing-session-uuid",
+            "role": "user",
+            "response": "What are your shipping options?",
+            "timestamp": "2026-04-02T10:31:00Z"
+          },
+          {
+            "messageId": "msg-uuid-2",
+            "sessionId": "existing-session-uuid",
+            "role": "bot",
+            "response": "We offer **free UPS Ground shipping** on all orders over **$99**.",
+            "timestamp": "2026-04-02T10:31:05Z"
+          }
+        ]
+      }
     }
   }
 }

@@ -1,59 +1,8 @@
 {
   "service": "AI Chat Service",
   "baseUrl": "{{AI_SERVICE_URL}}",
-  "overview": "Defines the exact request and response payloads the AI backend service must implement to power the chatbot UI features including session history and product recommendations.",
+  "overview": "Defines the exact request and response payloads the AI backend service must implement to power the chatbot UI features. Note: Session management and history have been moved to the main Backend API.",
   "endpoints": {
-    "start_session": {
-      "path": "/api/chat/session",
-      "method": "POST",
-      "description": "Called once when a user opens the chat box. Must return a new session ID along with the first welcome message and initial suggested questions.",
-      "exact_frontend_payload": {
-        "agentId": "uuid-here"
-      },
-      "expected_backend_response": {
-        "sessionId": "new-session-uuid",
-        "agentId": "uuid-here",
-        "createdAt": "2026-04-02T10:30:00Z",
-        "status": "active",
-        "welcomeMessage": "Hello! I'm your AI assistant. How can I help you today?",
-        "suggestions": [
-          {
-            "text": "What are your shipping options?",
-            "category": "Shipping"
-          }
-        ]
-      }
-    },
-    "get_session_history": {
-      "path": "/api/chat/session/{sessionId}",
-      "method": "GET",
-      "description": "Called when restoring an existing session after a page refresh. Must return the full metadata along with a 'history' array of past messages.",
-      "exact_frontend_payload": "None (Passed in URL path)",
-      "expected_backend_response": {
-        "sessionId": "existing-session-uuid",
-        "agentId": "uuid-here",
-        "createdAt": "2026-04-02T10:30:00Z",
-        "status": "active",
-        "welcomeMessage": "Hello! I'm your AI assistant. How can I help you today?",
-        "suggestions": [],
-        "history": [
-          {
-            "messageId": "msg-uuid-1",
-            "sessionId": "existing-session-uuid",
-            "role": "user",
-            "response": "What are your shipping options?",
-            "timestamp": "2026-04-02T10:31:00Z"
-          },
-          {
-            "messageId": "msg-uuid-2",
-            "sessionId": "existing-session-uuid",
-            "role": "bot",
-            "response": "We offer **free UPS Ground shipping** on all orders over **$99**.",
-            "timestamp": "2026-04-02T10:31:05Z"
-          }
-        ]
-      }
-    },
     "send_message": {
       "path": "/api/chat/message",
       "method": "POST",
@@ -82,6 +31,7 @@
         ],
         "suggestions": [
           {
+            "id": "sugg-2",
             "text": "How do I install an axle?",
             "category": "Installation"
           }
@@ -92,6 +42,6 @@
   "notes": [
     "Suggestions: Now completely optional on the message response. The UI will only update suggestions if returned.",
     "Products: To render product cards in the chat UI, the backend simply returns the 'products' array along with category metadata.",
-    "History: The new GET session endpoint allows us to properly persist chats dynamically when the page reloads."
+    "Session Management: POST /api/chat/session and GET /api/chat/session/{sessionId} have been moved to the primary backend."
   ]
 }

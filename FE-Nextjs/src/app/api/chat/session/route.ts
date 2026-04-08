@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
 export async function POST(req: NextRequest) {
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
       cookieStore.get('auth_token')?.value ||
       '';
 
-    const response = await fetch(`${AI_SERVICE_URL}/api/chat/session`, {
+    const response = await fetch(`${BACKEND_API_URL}/api/chat/session`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
