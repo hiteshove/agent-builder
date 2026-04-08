@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Agent } from '@/types/api';
-import { Play, Clipboard, Check } from 'lucide-react';
+import { Play, Clipboard } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface ApiAgentViewProps {
@@ -11,7 +11,7 @@ export const ApiAgentView: React.FC<ApiAgentViewProps> = ({ agent }) => {
     const [response, setResponse] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
 
-    const endpoint = `https://api.agent-builder.com/v1/agents/${agent.id}/invoke`;
+    const endpoint = agent.typeConfig?.endpointUrl || `https://api.agent-builder.com/v1/agents/${agent.id}/invoke`;
 
     const handleTest = () => {
         setLoading(true);
@@ -94,7 +94,7 @@ export const ApiAgentView: React.FC<ApiAgentViewProps> = ({ agent }) => {
                         <div>
                             <label className="text-xs font-bold uppercase text-[var(--text-muted)] mb-2 block">Response</label>
                             <div className="bg-[#0D0D15] rounded-xl p-4 font-mono text-xs text-green-400 min-h-[200px] border border-[var(--border-primary)] relative">
-                                {response ? <pre>{response}</pre> : <span className="text-zinc-600 italic">// Response will appear here...</span>}
+                                {response ? <pre>{response}</pre> : <span className="text-zinc-600 italic">{'// Response will appear here...'}</span>}
                             </div>
                         </div>
                     </div>

@@ -8,22 +8,7 @@ import { ChatInterface } from '@/components/chat/ChatInterface';
 import { Agent } from '@/types/api';
 import { Loader2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
-
-// Mock data mapping for demo share IDs
-const MOCK_SHARED_AGENTS: Record<string, Agent> = {
-    'demo1': {
-        id: '1',
-        name: 'Shared Assistant',
-        description: 'This is a shared version of the assistant.',
-        model: 'GPT-4o',
-        status: 'running',
-        tasksCompleted: 42,
-        avatar: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=100&h=100&fit=crop',
-        role: 'Support',
-        type: 'chat',
-        lastActive: 'Now'
-    }
-};
+import { MOCK_SHARED_AGENTS } from '@/lib/mock-data/agents';
 
 export default function SharePage() {
     // useParams is safe to use in Client Components in Next.js 13+

@@ -1,0 +1,210 @@
+{
+  "title": "Agent & Dashboard Endpoints",
+  "overview": "Defines the exact payload the frontend sends and receives for the full end-to-end agent lifecycle. Designed to minimize payload bloat on lists and deliver highly specific UI configurations per agent type.",
+  "endpoints": {
+    "create_agent": {
+      "path": "/agents",
+      "method": "POST",
+      "description": "Submits the 4-step workflow builder to the backend queue.",
+      "exact_frontend_payload": {
+        "workspaceId": "f2b7061b-bc8d-49e2-b36b-3e3009fb42d1",
+        "workflowConfig": {
+          "identity": {
+            "name": "dd",
+            "description": "d",
+            "toneOfVoice": "Professional & Formal"
+          },
+          "knowledgeBase": {
+            "dataSource": "local",
+            "sourceUrl": "",
+            "syncFrequency": "",
+            "files": [
+              "2ff556fa-a2a7-46dd-a682-87b0a17587e1"
+            ]
+          },
+          "logic": {
+            "decisionTree": "Page Index",
+            "apiConnectors": "",
+            "safetyGuardrails": "d"
+          },
+          "output": {
+            "format": "Embedded Iframe",
+            "webhookConfig": ""
+          }
+        }
+      },
+      "expected_backend_response": {
+        "id": "new-uuid",
+        "name": "Customer Support Bot",
+        "description": "Handles customer inquiries and support tickets",
+        "isActive": false,
+        "status": "queued",
+        "type": "iframe",
+        "createdAt": "2026-04-02T10:00:00Z",
+        "typeConfig": {
+          "estimatedCompletionAt": "2026-04-02T10:04:00Z",
+          "estimatedQueueSeconds": 240
+        }
+      }
+    },
+    "list_agents_for_dashboard": {
+      "path": "/agents?workspaceId={id}",
+      "method": "GET",
+      "description": "Fetches standard system stats and the full array of Agents for the Dashboard list.",
+      "expected_backend_response": {
+        "stats": {
+          "totalAgents": 12,
+          "activeTasks": 402,
+          "storageUsedMb": 1500
+        },
+        "agents": [
+          {
+            "id": "agent-1",
+            "name": "Support Bot",
+            "description": "Handles issues securely",
+            "type": "chat",
+            "role": "Professional & Formal",
+            "isActive": true,
+            "status": "running",
+            "executionCount": 140,
+            "updatedAt": "2026-04-02T10:00:00Z"
+          },
+          {
+            "id": "agent-2",
+            "name": "Queued Crawler",
+            "description": "Processing data",
+            "type": "api",
+            "role": "Technical",
+            "isActive": false,
+            "status": "stopped",
+            "executionCount": 0,
+            "updatedAt": "2026-04-02T10:05:00Z"
+          },
+          {
+            "id": "agent-2",
+            "name": "Queued Crawler",
+            "description": "Processing data",
+            "type": "api",
+            "role": "Technical",
+            "isActive": false,
+            "status": "queued",
+            "executionCount": 0,
+            "updatedAt": "2026-04-02T10:05:00Z",
+            "createdAt": "2026-04-02T10:05:00Z",
+            "typeConfig": {
+              "estimatedCompletionAt": "2026-04-02T10:09:00Z",
+              "estimatedQueueSeconds": 240
+            }
+          }
+        ]
+      },
+      "ui_notes": [
+        "If status === 'queued', the frontend will disable clicking the card and render an 'under creation' progress state.",
+        "If available, send typeConfig.estimatedCompletionAt and/or typeConfig.estimatedQueueSeconds so the queued card can show ETA.",
+        "The type field determines the Avatar / Icon."
+      ]
+    },
+    "get_single_agent_data": {
+      "path": "/agents/{id}",
+      "method": "GET",
+      "description": "Fetches full details for an agent to render its specific View UI.",
+      "expected_backend_response_examples": {
+        "example_iframe": {
+          "id": "agent-uuid-iframe",
+          "name": "Customer Support Embed",
+          "description": "Website widget",
+          "isActive": true,
+          "status": "running",
+          "type": "iframe",
+          "iframeUrl": "https://delivery-crm-internal.com",
+          "typeConfig": {
+            "sourcesType": "website",
+            "sourcesDetail": "https://delivery-crm-internal.com",
+            "title": "",
+            "description": "",
+            "tags": []
+          }
+        }
+      }
+    },
+    "update_strict_status": {
+      "path": "/agents/{id}",
+      "method": "PATCH",
+      "description": "Updates basic fields or toggles active status. Backend must pause processing if isActive equals false.",
+      "exact_frontend_payload": {
+        "isActive": false,
+        "name": "New Awesome Name",
+        "description": "New custom description"
+      },
+      "expected_backend_response": {
+        "success": true,
+        "agent": {
+          "id": "agent-1",
+          "isActive": false,
+          "status": "stopped",
+          "name": "New Awesome Name"
+        }
+      }
+    },
+    "delete_agent": {
+      "path": "/agents/{id}",
+      "method": "DELETE",
+      "description": "Destroy the agent and all vector stores associated.",
+      "expected_backend_response": {
+        "success": true
+      }
+    },
+    "start_session": {
+      "path": "/api/chat/session",
+      "method": "POST",
+      "description": "Called once when a user opens the chat box. Must return a new session ID along with the first welcome message and initial suggested questions.",
+      "exact_frontend_payload": {
+        "agentId": "uuid-here"
+      },
+      "expected_backend_response": {
+        "sessionId": "new-session-uuid",
+        "agentId": "uuid-here",
+        "createdAt": "2026-04-02T10:30:00Z",
+        "status": "active",
+        "welcomeMessage": "Hello! I'm your AI assistant. How can I help you today?",
+        "suggestions": [
+          {
+            "id": "sugg-1",
+            "text": "What are your shipping options?",
+            "category": "Shipping"
+          }
+        ]
+      }
+    },
+    "get_session_history": {
+      "path": "/api/chat/session/{sessionId}",
+      "method": "GET",
+      "description": "Called when restoring an existing session after a page refresh. Must return the full metadata along with a 'history' array of past messages.",
+      "exact_frontend_payload": "None (Passed in URL path)",
+      "expected_backend_response": {
+        "sessionId": "existing-session-uuid",
+        "agentId": "uuid-here",
+        "createdAt": "2026-04-02T10:30:00Z",
+        "status": "active",
+        "welcomeMessage": "Hello! I'm your AI assistant. How can I help you today?",
+        "suggestions": [],
+        "history": [
+          {
+            "messageId": "msg-uuid-1",
+            "sessionId": "existing-session-uuid",
+            "role": "user",
+            "response": "What are your shipping options?",
+            "timestamp": "2026-04-02T10:31:00Z"
+          },
+          {
+            "messageId": "msg-uuid-2",
+            "sessionId": "existing-session-uuid",
+            "role": "bot",
+            "response": "We offer **free UPS Ground shipping** on all orders over **$99**.",
+            "timestamp": "2026-04-02T10:31:05Z"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -32,7 +32,17 @@ import {
   Copy
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { Agent, KnowledgeBaseFile } from "@/types/api";
+import {
+  Agent,
+  ChatHistoryItem,
+  ChatMessageResponse,
+  ChatProduct,
+  ChatSource,
+  ChatSuggestion,
+  CreateChatSessionResponse,
+  GetChatSessionResponse,
+  KnowledgeBaseFile,
+} from "@/types/api";
 import { cn } from "@/lib/utils";
 import { UnifiedInput } from "./UnifiedInput";
 import { toast } from "sonner";
@@ -54,6 +64,8 @@ import { RootState } from "@/store";
 import { KnowledgeBasePickerModal } from "../workflow/KnowledgeBasePickerModal";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api-client";
+import { chatService } from "@/lib/chat-service";
+import { MOCK_DATABASE_TABLES } from "@/lib/mock-data/chat";
 
 interface MessageAction {
   label: string;
@@ -70,6 +82,11 @@ interface Message {
   thought?: string;
   attachments?: { file: File; preview: string }[];
   actions?: MessageAction[];
+  sources?: ChatSource[];
+  products?: ChatProduct[];
+  suggestions?: ChatSuggestion[];
+  categoryLabel?: string;
+  categoryUrl?: string;
 }
 
 interface ChatInterfaceProps {
@@ -81,6 +98,7 @@ interface ChatInterfaceProps {
   onShare?: (id: string) => void;
   onSwitchAgent?: (agent: Agent) => void;
   isPreview?: boolean;
+  enableAiSession?: boolean;
 }
 
 const userEmail = process.env.NEXT_PUBLIC_USER_EMAIL || 'shomron.jacob@intelegencia.com';
@@ -94,12 +112,14 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   onShare,
   onSwitchAgent,
   isPreview = false,
+  enableAiSession = false,
 }) => {
   const dispatch = useDispatch();
   const router = useRouter();
   const userAvatarUrl = useSelector((state: RootState) => state.userProfile.avatarUrl);
   const [currentModel, setCurrentModel] = useState(agent.model || "GPT-4o");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [chatSuggestions, setChatSuggestions] = useState<ChatSuggestion[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -107,6 +127,12 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     new Set(),
   );
   const hasProcessedInitial = useRef(false);
+  const kbFilesLoadedForWorkspaceRef = useRef<string | null>(null);
+  const isLoadingKbFilesRef = useRef(false);
+
+  // AI Service chat session
+  const [chatSessionId, setChatSessionId] = useState<string | null>(null);
+  const chatSessionInitialized = useRef(0);
 
   // Agent Builder State
   const [buildState, setBuildState] = useState<{
@@ -125,7 +151,6 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [isTablePickerOpen, setIsTablePickerOpen] = useState(false);
   const [isConnectorPickerOpen, setIsConnectorPickerOpen] = useState(false);
   const [selectedTables, setSelectedTables] = useState<string[]>([]);
-  const mockTables = ["users", "orders", "products", "transactions", "analytics_events"];
 
   // Get connected connectors from Redux store
   const connectedConnectors = useSelector((state: RootState) => state.connector.connectors.filter(c => c.isConnected));
@@ -136,32 +161,119 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     HardDrive, Github, FileText, MessageSquare, Trello, Cloud, Workflow, Database, Users, ListChecks
   };
 
-  // Load KB files for the picker
-  useEffect(() => {
-    const loadKBFiles = async () => {
-      if (!currentWorkspace?.id) return;
-      const response = await api.getKnowledgeBaseChildren(currentWorkspace.id, null, 50, 0);
+  const loadKnowledgeBaseFiles = async () => {
+    if (!currentWorkspace?.id) return;
+    if (kbFilesLoadedForWorkspaceRef.current === currentWorkspace.id) return;
+    if (isLoadingKbFilesRef.current) return;
+
+    isLoadingKbFilesRef.current = true;
+    try {
+      const response = await api.getKnowledgeBaseFiles(currentWorkspace.id);
       if (response.data) {
         setKBFiles(response.data);
+        kbFilesLoadedForWorkspaceRef.current = currentWorkspace.id;
       }
-    };
-    loadKBFiles();
+    } finally {
+      isLoadingKbFilesRef.current = false;
+    }
+  };
+
+  // Load KB files only when picker is opened
+  useEffect(() => {
+    if (currentWorkspace?.id !== kbFilesLoadedForWorkspaceRef.current) {
+      kbFilesLoadedForWorkspaceRef.current = null;
+      setKBFiles([]);
+    }
   }, [currentWorkspace?.id]);
 
-  // Initialize welcome message
   useEffect(() => {
-    if (messages.length === 0 && !initialMessage) {
-      setMessages([
-        {
-          id: "1",
-          role: "agent",
-          content: `Hello! I'm ${agent.name}. How can I assist you with ${agent.description.toLowerCase()} today?`,
-          timestamp: new Date(),
-        },
-      ]);
+    if (!isKBPickerOpen) return;
+    void loadKnowledgeBaseFiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isKBPickerOpen, currentWorkspace?.id]);
+
+  const getFallbackWelcomeMessage = () =>
+    `Hello! I'm ${agent.name}. How can I assist you with ${agent.description.toLowerCase()} today?`;
+
+  const createWelcomeMessage = (content: string): Message => ({
+    id: `welcome-${agent.id}`,
+    role: "agent",
+    content,
+    timestamp: new Date(),
+  });
+
+  const mapChatHistoryItemToMessage = (historyItem: ChatHistoryItem): Message => ({
+    id: historyItem.messageId,
+    role: historyItem.role === "user" ? "user" : "agent",
+    content: historyItem.response,
+    timestamp: new Date(historyItem.timestamp),
+  });
+
+  const mapChatResponseToMessage = (response: ChatMessageResponse): Message => ({
+    id: response.messageId,
+    role: response.role === "user" ? "user" : "agent",
+    content: response.response,
+    timestamp: new Date(response.timestamp),
+    thought: response.role === "user" ? undefined : "Analyzing input...",
+    sources: response.sources,
+    products: response.products,
+    suggestions: response.suggestions,
+    categoryLabel: response.categoryLabel,
+    categoryUrl: response.categoryUrl,
+  });
+
+  const applyChatSessionToUi = (
+    session: CreateChatSessionResponse | GetChatSessionResponse,
+    history?: ChatHistoryItem[],
+  ) => {
+    const sessionHistory = history ?? ("history" in session ? session.history : []);
+    const mappedHistory = sessionHistory.map(mapChatHistoryItemToMessage);
+    const initialConversation =
+      mappedHistory.length > 0
+        ? mappedHistory
+        : [createWelcomeMessage(session.welcomeMessage || getFallbackWelcomeMessage())];
+
+    setMessages(initialConversation);
+    setChatSuggestions(session.suggestions || []);
+  };
+
+  // Initialize AI chat session up to 2 attempts
+  useEffect(() => {
+    if (!enableAiSession) return;
+    if (chatSessionInitialized.current >= 2) return;
+
+    const initSession = async () => {
+      chatSessionInitialized.current += 1;
+      try {
+        const session = await chatService.getOrCreateSession(agent.id);
+        setChatSessionId(session.sessionId);
+
+        if (!initialMessage) {
+          try {
+            const sessionWithHistory = await chatService.getSessionHistory(session.sessionId);
+            applyChatSessionToUi(sessionWithHistory, sessionWithHistory.history);
+          } catch {
+            applyChatSessionToUi(session);
+          }
+        }
+      } catch (err) {
+        console.warn(`AI chat session init failed (Attempt ${chatSessionInitialized.current}/2):`, err);
+        if (chatSessionInitialized.current < 2) {
+          setTimeout(initSession, 1500);
+        } else {
+          console.warn('Max chat session init attempts reached, using local fallback processResponse.');
+          if (!initialMessage && messages.length === 0) {
+            setMessages([createWelcomeMessage(getFallbackWelcomeMessage())]);
+          }
+        }
+      }
+    };
+
+    if (chatSessionInitialized.current === 0) {
+      initSession();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [agent.id, initialMessage, enableAiSession]);
 
   const handleAgentCreation = (finalData: typeof buildState.data) => {
     const newAgent: Agent = {
@@ -176,8 +288,9 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
       lastActive: "Just now",
       lastActiveTimestamp: Date.now(),
       avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${finalData.name}`,
-      outputChannel: finalData.outputChannel || "email",
-      websiteUrl: finalData.websiteUrl,
+      typeConfig: {
+        websiteUrl: finalData.websiteUrl,
+      },
     };
     dispatch(addAgent(newAgent));
     toast.success("Agent created successfully!");
@@ -794,6 +907,7 @@ You can embed this agent on your website using the iframe code below:`,
         }, 1500);
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialMessage]);
 
   useEffect(() => {
@@ -861,8 +975,38 @@ You can embed this agent on your website using the iframe code below:`,
     } else {
       // Normal flow for other messages
       setIsTyping(true);
-      const delay = 1500; // 1.5 seconds for normal flow
 
+      // Try AI service first, fall back to local processResponse
+      if (enableAiSession && chatSessionId && !buildState.isActive) {
+        (async () => {
+          try {
+            const chatRes = await chatService.sendMessage(chatSessionId, text);
+            const agentMsg = mapChatResponseToMessage(chatRes);
+            setMessages((prev) => [...prev, agentMsg]);
+            if (chatRes.suggestions) {
+              setChatSuggestions(chatRes.suggestions);
+            }
+            setIsTyping(false);
+            return;
+          } catch {
+            const response = processResponse(text);
+            const fallbackMessage: Message = {
+              id: (Date.now() + 1).toString(),
+              role: "agent",
+              content: typeof response === 'string' ? response : response.content,
+              actions: typeof response !== 'string' ? response.actions : undefined,
+              thought: "Analyzing input...",
+              timestamp: new Date(),
+            };
+            setMessages((prev) => [...prev, fallbackMessage]);
+            setIsTyping(false);
+          }
+        })();
+        return;
+      }
+
+      // Fallback: local processResponse
+      const delay = 1500;
       setTimeout(() => {
         const response = processResponse(text);
         const agentMsg: Message = {
@@ -1448,6 +1592,76 @@ You can embed this agent on your website using the iframe code below:`,
                           </ReactMarkdown>
                         </div>
 
+                        {msg.sources && msg.sources.length > 0 && (
+                          <div className="mt-4 space-y-2">
+                            <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+                              Sources
+                            </p>
+                            <div className="flex flex-col gap-2">
+                              {msg.sources.map((source) => (
+                                <a
+                                  key={`${msg.id}-${source.title}`}
+                                  href={source.url || '#'}
+                                  target={source.url ? "_blank" : undefined}
+                                  rel={source.url ? "noopener noreferrer" : undefined}
+                                  className="flex items-center gap-2 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-4 py-3 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-primary)]"
+                                >
+                                  <Link className="h-4 w-4 text-[var(--accent-primary)]" />
+                                  <span className="truncate">{source.title}</span>
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {msg.products && msg.products.length > 0 && (
+                          <div className="mt-4 space-y-3">
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+                                {msg.categoryLabel || 'Products'}
+                              </p>
+                              {msg.categoryUrl && (
+                                <a
+                                  href={msg.categoryUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                                >
+                                  View all
+                                </a>
+                              )}
+                            </div>
+                            <div className="grid gap-3">
+                              {msg.products.map((product) => (
+                                <a
+                                  key={`${msg.id}-${product.url}`}
+                                  href={product.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-[24px] border border-[var(--border-primary)] bg-[var(--bg-tertiary)] p-4 transition-colors hover:bg-[var(--bg-primary)]"
+                                >
+                                  <div className="flex items-start justify-between gap-4">
+                                    <div className="space-y-1">
+                                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                                        {product.name}
+                                      </p>
+                                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                                        {product.brand && <span>Brand: {product.brand}</span>}
+                                        {product.partNumber && <span>Part #: {product.partNumber}</span>}
+                                        {product.condition && <span>{product.condition}</span>}
+                                        {product.warranty && <span>{product.warranty}</span>}
+                                      </div>
+                                    </div>
+                                    <span className="shrink-0 rounded-full bg-[var(--accent-primary)]/10 px-3 py-1 text-sm font-bold text-[var(--accent-primary)]">
+                                      {product.price}
+                                    </span>
+                                  </div>
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {/* Render Actions */}
                         {msg.actions && msg.actions.length > 0 && (
                           <div className="mt-4 flex flex-wrap gap-2">
@@ -1506,6 +1720,19 @@ You can embed this agent on your website using the iframe code below:`,
       {/* Input Area */}
       <div className="p-10 bg-[var(--bg-primary)] border-t border-[var(--border-primary)]">
         <div className="max-w-[720px] mx-auto w-full">
+          {chatSuggestions.length > 0 && !buildState.isActive && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {chatSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion.id}
+                  onClick={() => handleSend(suggestion.text, [])}
+                  className="rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-tertiary)]"
+                >
+                  {suggestion.text}
+                </button>
+              ))}
+            </div>
+          )}
           <UnifiedInput
             value={input}
             onChange={setInput}
@@ -1593,7 +1820,7 @@ You can embed this agent on your website using the iframe code below:`,
                   { id: 'users', name: 'User', description: 'Customer profiles and contact information', icon: Users },
                   { id: 'purchase_history', name: 'Purchase History', description: 'Customer order history and transactions', icon: ListChecks }
                 ]
-                : mockTables.map((table) => ({
+                : MOCK_DATABASE_TABLES.map((table) => ({
                   id: table,
                   name: table.charAt(0).toUpperCase() + table.slice(1),
                   description: `Table: ${table}`,

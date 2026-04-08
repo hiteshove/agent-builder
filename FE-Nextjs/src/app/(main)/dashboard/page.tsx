@@ -1,32 +1,256 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { Dashboard } from '@/components/dashboard/Dashboard';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
 import { setCurrentWorkspace, addWorkspace, updateWorkspace, removeWorkspace } from '@/store/slices/workspaceSlice';
 import type { Workspace } from '@/store/slices/workspaceSlice';
-import { addAgent, updateAgent, removeAgent } from '@/store/slices/agentSlice';
+import { setAgents, setStats, addAgent, updateAgent, removeAgent, setLoading, setError, addToCreationQueue, removeFromCreationQueue, updateCreationQueueItem } from '@/store/slices/agentSlice';
 import { ManageWorkspacesDialog } from '@/components/workspace/ManageWorkspacesDialog';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
-import type { Agent } from '@/types/api';
+import type { Agent, AgentCreationQueueItem } from '@/types/api';
 import { usePermissions } from '@/hooks/usePermissions';
+import { api } from '@/lib/api-client';
+import { useMockMode, mockApi } from '@/lib/mock-mode';
+import { getCreationQueueRemainingMs, normalizeDashboardResponse, normalizeUpdatedAgent } from '@/lib/agent-contract';
 
-export default function DashboardPage() {
+const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed';
+const MIN_QUEUE_REFRESH_DELAY_MS = 5_000;
+const QUEUE_REFRESH_BUFFER_MS = 1_500;
+const QUEUE_REFRESH_BACKOFF_STEP_MS = 10_000;
+
+function getAgentCreatedAtMs(agent: Agent): number {
+    const createdAtMs = agent.createdAt ? new Date(agent.createdAt).getTime() : NaN;
+    return Number.isNaN(createdAtMs) ? Date.now() : createdAtMs;
+}
+
+function getNextQueueRefreshDelayMs(queueItems: AgentCreationQueueItem[]): number {
+    const activeQueueItems = queueItems.filter((item) => item.status === 'creating' || item.status === 'queued');
+
+    if (activeQueueItems.length === 0) {
+        return MIN_QUEUE_REFRESH_DELAY_MS;
+    }
+
+    if (activeQueueItems.some((item) => item.status === 'creating' || !item.agentId)) {
+        return MIN_QUEUE_REFRESH_DELAY_MS;
+    }
+
+    const remainingTimes = activeQueueItems
+        .map((item) => getCreationQueueRemainingMs(item))
+        .filter((remainingMs) => remainingMs > 0)
+        .sort((left, right) => left - right);
+
+    if (remainingTimes.length === 0) {
+        return MIN_QUEUE_REFRESH_DELAY_MS;
+    }
+
+    const checkpointIndex = remainingTimes.length > 4 ? Math.floor(remainingTimes.length / 2) : 0;
+    return Math.max(MIN_QUEUE_REFRESH_DELAY_MS, remainingTimes[checkpointIndex] + QUEUE_REFRESH_BUFFER_MS);
+}
+
+function formatRefreshCountdownLabel(remainingMs: number): string {
+    const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+
+    if (totalSeconds < 60) {
+        return `${totalSeconds}s`;
+    }
+
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
+}
+
+function DashboardContent() {
+    const isMock = useMockMode();
     const { workspaces, currentWorkspace } = useSelector((state: RootState) => state.workspace);
-    const agents = useSelector((state: RootState) => state.agent.agents);
+    const { agents, stats, loading, error, creationQueue } = useSelector((state: RootState) => state.agent);
     const dispatch = useDispatch();
     const router = useRouter();
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
+    const [nextQueueRefreshAtMs, setNextQueueRefreshAtMs] = useState<number | null>(null);
+    const [queueRefreshBackoffStep, setQueueRefreshBackoffStep] = useState(0);
+    const [currentTimeMs, setCurrentTimeMs] = useState(Date.now());
     const { canCreateWorkspace, canEditWorkspace, canDeleteWorkspace } = usePermissions();
+    const completedQueueItemsRef = React.useRef<Set<string>>(new Set());
+    const isFetchingAgentsRef = React.useRef(false);
+
+    // Fetch agents — mock or real API
+    const fetchAgents = useCallback(async () => {
+        if (!isMock && !currentWorkspace?.id) return;
+        if (isFetchingAgentsRef.current) return;
+
+        isFetchingAgentsRef.current = true;
+        dispatch(setLoading(true));
+        dispatch(setError(null));
+
+        try {
+            if (isMock) {
+                const mockDashboard = await mockApi.getAgents();
+                dispatch(setStats(mockDashboard.stats));
+                dispatch(setAgents(mockDashboard.agents));
+            } else {
+                const response = await api.getAgents(currentWorkspace!.id);
+                if (response.data) {
+                    const dashboardData = normalizeDashboardResponse(response.data);
+                    dispatch(setStats(dashboardData.stats));
+                    dispatch(setAgents(dashboardData.agents));
+                }
+            }
+        } catch (error: unknown) {
+            console.error('Failed to fetch agents:', error);
+            dispatch(setError(getErrorMessage(error) || 'Failed to fetch agents'));
+            toast.error('Failed to load agents');
+        } finally {
+            isFetchingAgentsRef.current = false;
+            dispatch(setLoading(false));
+        }
+    }, [currentWorkspace, dispatch, isMock]);
+
+    // Load agents when workspace changes
+    useEffect(() => {
+        fetchAgents();
+    }, [fetchAgents]);
+
+    useEffect(() => {
+        const queuedAgents = agents.filter((agent) => agent.status === 'queued');
+
+        queuedAgents.forEach((agent) => {
+            const existingQueueItem = creationQueue.find((item) => item.agentId === agent.id);
+            const queuePayload = {
+                agentId: agent.id,
+                status: 'queued' as const,
+                createdAt: getAgentCreatedAtMs(agent),
+                estimatedCompletionAt: agent.typeConfig?.estimatedCompletionAt,
+                estimatedQueueSeconds: agent.typeConfig?.estimatedQueueSeconds,
+                estimatedDurationSeconds: agent.typeConfig?.estimatedDurationSeconds,
+            };
+
+            if (existingQueueItem) {
+                const hasQueueMetadataChanged =
+                    existingQueueItem.status !== queuePayload.status ||
+                    existingQueueItem.createdAt !== queuePayload.createdAt ||
+                    existingQueueItem.estimatedCompletionAt !== queuePayload.estimatedCompletionAt ||
+                    existingQueueItem.estimatedQueueSeconds !== queuePayload.estimatedQueueSeconds ||
+                    existingQueueItem.estimatedDurationSeconds !== queuePayload.estimatedDurationSeconds;
+
+                if (!hasQueueMetadataChanged) {
+                    return;
+                }
+
+                dispatch(updateCreationQueueItem({
+                    id: existingQueueItem.id,
+                    ...queuePayload,
+                }));
+                return;
+            }
+
+            dispatch(addToCreationQueue({
+                id: `remote-${agent.id}`,
+                name: agent.name,
+                ...queuePayload,
+            }));
+        });
+    }, [agents, creationQueue, dispatch]);
+
+    useEffect(() => {
+        const pendingQueueItems = creationQueue.filter((item) => item.status === 'creating' || item.status === 'queued');
+
+        pendingQueueItems.forEach((queueItem) => {
+            const matchedAgent = queueItem.agentId
+                ? agents.find((agent) => agent.id === queueItem.agentId)
+                : undefined;
+
+            if (!matchedAgent) {
+                return;
+            }
+
+            if (matchedAgent.status === 'queued') {
+                const matchedCreatedAt = getAgentCreatedAtMs(matchedAgent);
+                const hasQueueMetadataChanged =
+                    queueItem.status !== 'queued' ||
+                    queueItem.createdAt !== matchedCreatedAt ||
+                    queueItem.estimatedCompletionAt !== matchedAgent.typeConfig?.estimatedCompletionAt ||
+                    queueItem.estimatedQueueSeconds !== matchedAgent.typeConfig?.estimatedQueueSeconds ||
+                    queueItem.estimatedDurationSeconds !== matchedAgent.typeConfig?.estimatedDurationSeconds;
+
+                if (!hasQueueMetadataChanged) {
+                    return;
+                }
+
+                dispatch(updateCreationQueueItem({
+                    id: queueItem.id,
+                    status: 'queued',
+                    agentId: matchedAgent.id,
+                    createdAt: matchedCreatedAt,
+                    estimatedCompletionAt: matchedAgent.typeConfig?.estimatedCompletionAt,
+                    estimatedQueueSeconds: matchedAgent.typeConfig?.estimatedQueueSeconds,
+                    estimatedDurationSeconds: matchedAgent.typeConfig?.estimatedDurationSeconds,
+                }));
+                return;
+            }
+
+            if (completedQueueItemsRef.current.has(queueItem.id)) {
+                return;
+            }
+
+            completedQueueItemsRef.current.add(queueItem.id);
+            dispatch(updateCreationQueueItem({ id: queueItem.id, status: 'completed' }));
+            setTimeout(() => {
+                dispatch(removeFromCreationQueue(queueItem.id));
+                completedQueueItemsRef.current.delete(queueItem.id);
+            }, 3000);
+        });
+    }, [agents, creationQueue, dispatch]);
+
+    useEffect(() => {
+        const pendingQueueItems = creationQueue.filter((item) => item.status === 'creating' || item.status === 'queued');
+
+        if (pendingQueueItems.length === 0) {
+            setNextQueueRefreshAtMs(null);
+            setQueueRefreshBackoffStep(0);
+            return;
+        }
+
+        const baseDelayMs = getNextQueueRefreshDelayMs(pendingQueueItems);
+        const nextDelayMs = baseDelayMs + queueRefreshBackoffStep * QUEUE_REFRESH_BACKOFF_STEP_MS;
+        const nextRefreshAtMs = Date.now() + nextDelayMs;
+        setNextQueueRefreshAtMs(nextRefreshAtMs);
+
+        const timeoutId = window.setTimeout(() => {
+            void fetchAgents().finally(() => {
+                setQueueRefreshBackoffStep((previousStep) => previousStep + 1);
+            });
+        }, nextDelayMs);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [creationQueue, fetchAgents, queueRefreshBackoffStep]);
+
+    useEffect(() => {
+        if (!nextQueueRefreshAtMs) {
+            return;
+        }
+
+        const intervalId = window.setInterval(() => {
+            setCurrentTimeMs(Date.now());
+        }, 1000);
+
+        return () => window.clearInterval(intervalId);
+    }, [nextQueueRefreshAtMs]);
+
+    const nextRefreshRemainingMs = nextQueueRefreshAtMs
+        ? Math.max(0, nextQueueRefreshAtMs - currentTimeMs)
+        : null;
+    const nextRefreshLabel = typeof nextRefreshRemainingMs === 'number' && nextRefreshRemainingMs > 0
+        ? formatRefreshCountdownLabel(nextRefreshRemainingMs)
+        : null;
 
     const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
         if (!canCreateWorkspace) {
             toast.error("You do not have permission to create workspaces.");
             return;
         }
-
         const newWorkspace: Workspace = {
             id: Math.random().toString(36).substr(2, 9),
             name: workspaceData.name,
@@ -44,7 +268,6 @@ export default function DashboardPage() {
             toast.error("You do not have permission to edit workspaces.");
             return;
         }
-
         dispatch(updateWorkspace({ id: workspaceId, data }));
         toast.success("Workspace updated!");
     };
@@ -54,12 +277,17 @@ export default function DashboardPage() {
             toast.error("You do not have permission to delete workspaces.");
             return;
         }
-
         dispatch(removeWorkspace(workspaceId));
         toast.success("Workspace deleted!");
     };
 
     const handleAgentCreated = (agentData: Partial<Agent>) => {
+        if (agentData.id) {
+            fetchAgents();
+            return;
+        }
+
+        // Fallback: add locally (mock mode or ChatInterface builder flow)
         const newAgent: Agent = {
             id: Math.random().toString(36).substr(2, 9),
             name: agentData.name || 'New Agent',
@@ -76,29 +304,65 @@ export default function DashboardPage() {
         toast.success("Agent created successfully!");
     };
 
-    const handleStartStopAgent = (agent: Agent) => {
-        const newStatus = agent.status === 'running' ? 'idle' : 'running';
-        dispatch(updateAgent({
-            ...agent,
-            status: newStatus,
-            lastActive: 'Just now',
-            lastActiveTimestamp: Date.now()
-        }));
-        toast.success(newStatus === 'running' ? `${agent.name} started` : `${agent.name} stopped`);
+    const handleStartStopAgent = async (agent: Agent) => {
+        const newStatus: Agent['status'] = agent.status === 'running' ? 'idle' : 'running';
+        const newIsActive = newStatus === 'running';
+
+        if (isMock) {
+            dispatch(updateAgent({ ...agent, status: newStatus, isActive: newIsActive, lastActive: 'Just now', lastActiveTimestamp: Date.now() }));
+            toast.success(newStatus === 'running' ? `${agent.name} started` : `${agent.name} stopped`);
+            return;
+        }
+
+        try {
+            const response = await api.updateAgent(agent.id, { isActive: newIsActive });
+            const updatedAgent = response.data
+                ? normalizeUpdatedAgent(response.data, {
+                    ...agent,
+                    status: newStatus,
+                    isActive: newIsActive,
+                    lastActive: 'Just now',
+                    lastActiveTimestamp: Date.now(),
+                })
+                : { ...agent, status: newStatus, isActive: newIsActive, lastActive: 'Just now', lastActiveTimestamp: Date.now() };
+            dispatch(updateAgent(updatedAgent));
+            toast.success(newStatus === 'running' ? `${agent.name} started` : `${agent.name} stopped`);
+        } catch {
+            toast.error('Failed to update agent status');
+        }
     };
 
-    const handleEditAgent = (agent: Agent, data: { name: string; description: string }) => {
-        dispatch(updateAgent({
-            ...agent,
-            name: data.name,
-            description: data.description
-        }));
-        toast.success("Agent updated successfully!");
+    const handleEditAgent = async (agent: Agent, data: { name: string; description: string }) => {
+        if (isMock) {
+            dispatch(updateAgent({ ...agent, name: data.name, description: data.description }));
+            toast.success("Agent updated successfully!");
+            return;
+        }
+        try {
+            const response = await api.updateAgent(agent.id, { name: data.name, description: data.description });
+            const updatedAgent = response.data
+                ? normalizeUpdatedAgent(response.data, { ...agent, name: data.name, description: data.description })
+                : { ...agent, name: data.name, description: data.description };
+            dispatch(updateAgent(updatedAgent));
+            toast.success("Agent updated successfully!");
+        } catch {
+            toast.error('Failed to update agent');
+        }
     };
 
-    const handleDeleteAgent = (agent: Agent) => {
-        dispatch(removeAgent(agent.id));
-        toast.success(`${agent.name} deleted`);
+    const handleDeleteAgent = async (agent: Agent) => {
+        if (isMock) {
+            dispatch(removeAgent(agent.id));
+            toast.success(`${agent.name} deleted`);
+            return;
+        }
+        try {
+            await api.deleteAgent(agent.id);
+            dispatch(removeAgent(agent.id));
+            toast.success(`${agent.name} deleted`);
+        } catch {
+            toast.error('Failed to delete agent');
+        }
     };
 
     return (
@@ -118,7 +382,12 @@ export default function DashboardPage() {
 
             <Dashboard
                 agents={agents}
-                onSelectAgent={(agent) => router.push(`/agent/${agent.id}`)}
+                stats={stats}
+                loading={loading}
+                error={error}
+                creationQueue={creationQueue}
+                nextRefreshLabel={nextRefreshLabel}
+                onSelectAgent={(agent) => router.push(`/agent/${agent.id}${isMock ? '?mock=true' : ''}`)}
                 onCreateAgent={handleAgentCreated}
                 onStartStopAgent={handleStartStopAgent}
                 onEditAgent={handleEditAgent}
@@ -127,8 +396,17 @@ export default function DashboardPage() {
                 currentWorkspace={currentWorkspace || workspaces[0]}
                 onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
                 onOpenManageWorkspaces={() => setIsManageWorkspacesOpen(true)}
+                onRefreshAgents={fetchAgents}
             />
         </>
     );
 }
 
+// Wrap in Suspense because useSearchParams() requires it
+export default function DashboardPage() {
+    return (
+        <Suspense fallback={null}>
+            <DashboardContent />
+        </Suspense>
+    );
+}

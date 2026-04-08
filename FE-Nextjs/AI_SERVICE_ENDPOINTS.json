@@ -1,0 +1,47 @@
+{
+  "service": "AI Chat Service",
+  "baseUrl": "{{AI_SERVICE_URL}}",
+  "overview": "Defines the exact request and response payloads the AI backend service must implement to power the chatbot UI features. Note: Session management and history have been moved to the main Backend API.",
+  "endpoints": {
+    "send_message": {
+      "path": "/api/chat/message",
+      "method": "POST",
+      "description": "Called every time the user sends a new message. Must return the AI's response. Can optionally return new suggestions and product recommendations.",
+      "exact_frontend_payload": {
+        "sessionId": "session-uuid-here",
+        "message": "Do you have any Drive Axles?"
+      },
+      "expected_backend_response": {
+        "messageId": "new-msg-uuid",
+        "sessionId": "session-uuid-here",
+        "response": "Yes, here are some of our top-selling Drive Axles:",
+        "timestamp": "2026-04-02T10:35:00Z",
+        "categoryLabel": "Drive Axle",
+        "categoryUrl": "https://example.com/driveline",
+        "products": [
+          {
+            "name": "Front Right Drive Axle",
+            "price": "$125.00",
+            "url": "https://example.com/product/1",
+            "brand": "BuyAutoParts",
+            "partNumber": "90-01931-N",
+            "condition": "New",
+            "warranty": "1 Year"
+          }
+        ],
+        "suggestions": [
+          {
+            "id": "sugg-2",
+            "text": "How do I install an axle?",
+            "category": "Installation"
+          }
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Suggestions: Now completely optional on the message response. The UI will only update suggestions if returned.",
+    "Products: To render product cards in the chat UI, the backend simply returns the 'products' array along with category metadata.",
+    "Session Management: POST /api/chat/session and GET /api/chat/session/{sessionId} have been moved to the primary backend."
+  ]
+}

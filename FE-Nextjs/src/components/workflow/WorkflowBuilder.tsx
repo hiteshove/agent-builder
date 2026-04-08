@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,19 +20,21 @@ import { Button } from '@/components/ui/button';
 import type { Agent, KnowledgeBaseFile } from '@/types/api';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
+import { mockApi } from '@/lib/mock-mode';
+import { buildCreateAgentRequest, normalizeCreatedAgent } from '@/lib/agent-contract';
 import { FileIcon } from '@/components/knowledge/FileIcon';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
+import { addToCreationQueue, removeFromCreationQueue, updateCreationQueueItem } from '@/store/slices/agentSlice';
 
 // Import extracted components and constants
-import { PremiumFieldInput, PremiumDropdown, PremiumMultiSelect } from './FormInputs';
+import { PremiumFieldInput, PremiumDropdown } from './FormInputs';
 import { DataSourceSelector } from './DataSourceSelector';
 import { KnowledgeBasePickerModal } from './KnowledgeBasePickerModal';
 import {
   toneOfVoiceOptions,
   syncFrequencyOptions,
   decisionTreeOptions,
-  outputFormatOptions,
   workflowSteps,
 } from './constants';
 
@@ -43,6 +45,7 @@ interface WorkflowBuilderProps {
 }
 
 export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, onBack, draftData }) => {
+  const dispatch = useDispatch();
   const [activeStep, setActiveStep] = useState(draftData?.stepsCompleted ? Math.min(draftData.stepsCompleted + 1, 4) : 1);
   const [completedSteps, setCompletedSteps] = useState<number[]>(
     draftData?.stepsCompleted ? Array.from({ length: draftData.stepsCompleted }, (_, i) => i + 1) : []
@@ -52,7 +55,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
 
   const [formData, setFormData] = useState<Record<string, string>>({
     'Agent name': draftData?.name || '',
-    'Role description': draftData?.description || '',
+    'description': draftData?.description || '',
     'Tone of voice': '',
     'Data source': '',
     'Source URL': '',
@@ -69,23 +72,43 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
   const [selectedKBFiles, setSelectedKBFiles] = useState<KnowledgeBaseFile[]>([]);
   const [isKBPickerOpen, setIsKBPickerOpen] = useState(false);
   const [kbFiles, setKBFiles] = useState<KnowledgeBaseFile[]>([]);
+  const kbFilesLoadedForWorkspaceRef = useRef<string | null>(null);
+  const isLoadingKbFilesRef = useRef(false);
 
   // Get current workspace from Redux store
   const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
 
-  // Load KB files
-  useEffect(() => {
-    const loadKBFiles = async () => {
-      if (!currentWorkspace?.id) return;
-      const response = await api.getKnowledgeBaseChildren(currentWorkspace.id, null, 50, 0);
+  const loadKnowledgeBaseFiles = async () => {
+    if (!currentWorkspace?.id) return;
+    if (kbFilesLoadedForWorkspaceRef.current === currentWorkspace.id) return;
+    if (isLoadingKbFilesRef.current) return;
+
+    isLoadingKbFilesRef.current = true;
+    try {
+      const response = await api.getKnowledgeBaseFiles(currentWorkspace.id);
       if (response.data) {
         setKBFiles(response.data);
+        kbFilesLoadedForWorkspaceRef.current = currentWorkspace.id;
       }
-    };
-    loadKBFiles();
+    } finally {
+      isLoadingKbFilesRef.current = false;
+    }
+  };
+
+  useEffect(() => {
+    if (currentWorkspace?.id !== kbFilesLoadedForWorkspaceRef.current) {
+      kbFilesLoadedForWorkspaceRef.current = null;
+      setKBFiles([]);
+    }
   }, [currentWorkspace?.id]);
 
-  const handleConnectSource = (sourceId: string) => {
+  useEffect(() => {
+    if (!isKBPickerOpen) return;
+    void loadKnowledgeBaseFiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isKBPickerOpen, currentWorkspace?.id]);
+
+  const handleConnectSource = (_sourceId: string) => {
     toast.info(`Connecting to data source...`);
     setTimeout(() => toast.success(`Connected successfully!`), 1500);
   };
@@ -111,6 +134,11 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
       return formData['Sync frequency']?.trim().length > 0;
     }
 
+    // Step 3: Only require Decision tree and Safety guardrails (API connectors is hidden)
+    if (stepId === 3) {
+      return formData['Decision tree']?.trim().length > 0 && formData['Safety guardrails']?.trim().length > 0;
+    }
+
     if (stepId === 4) {
       return formData['Output format']?.trim().length > 0;
     }
@@ -126,22 +154,74 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
 
   const handleFinalize = async () => {
     setIsSubmitting(true);
+
+    const agentName = formData['Agent name'];
+    const tempId = Math.random().toString(36).substr(2, 9);
+
+    const isMock = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mock') === 'true';
+
+    // Add to creation queue
+    dispatch(addToCreationQueue({ id: tempId, name: agentName }));
+
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      toast.success('Agent created successfully!');
-      const reverse = Object.fromEntries(
-        Object.entries(outputFormatOptions).map(([k, v]) => [v, k])
-      );
-      onComplete({
-        id: draftData?.id,
-        name: formData['Agent name'],
-        description: formData['Role description'],
-        status: 'idle',
-        type: reverse[formData['Output format']] as keyof typeof outputFormatOptions,
-        stepsCompleted: 4
+      const payload = buildCreateAgentRequest(currentWorkspace?.id || '', {
+        identity: {
+          name: agentName,
+          description: formData['description'],
+          toneOfVoice: formData['Tone of voice'],
+        },
+        knowledgeBase: {
+          dataSource: formData['Data source'],
+          sourceUrl: formData['Source URL'],
+          syncFrequency: formData['Sync frequency'],
+          files: selectedKBFiles.map(file => file.id),
+        },
+        logic: {
+          decisionTree: formData['Decision tree'],
+          apiConnectors: formData['Api connectors'],
+          safetyGuardrails: formData['Safety guardrails'],
+        },
+        output: {
+          format: formData['Output format'],
+          webhookConfig: formData['Webhook config'],
+        },
       });
-    } catch {
-      toast.error('Failed to create agent. Please try again.');
+
+      // API call to create agent based on mode
+      const createdAgent = isMock
+        ? await mockApi.createAgent(payload)
+        : (await api.createAgent(payload)).data;
+
+      if (createdAgent) {
+        const normalizedAgent = normalizeCreatedAgent(createdAgent, payload);
+
+        if (normalizedAgent.status === 'queued') {
+          dispatch(updateCreationQueueItem({
+            id: tempId,
+            status: 'queued',
+            agentId: normalizedAgent.id,
+            estimatedCompletionAt: normalizedAgent.typeConfig?.estimatedCompletionAt,
+            estimatedQueueSeconds: normalizedAgent.typeConfig?.estimatedQueueSeconds,
+            estimatedDurationSeconds: normalizedAgent.typeConfig?.estimatedDurationSeconds,
+          }));
+          toast.success('Agent queued for creation.');
+        } else {
+          dispatch(updateCreationQueueItem({ id: tempId, status: 'completed', agentId: normalizedAgent.id }));
+          setTimeout(() => dispatch(removeFromCreationQueue(tempId)), 3000);
+          toast.success('Agent created successfully!');
+        }
+
+        onComplete({
+          ...normalizedAgent,
+          stepsCompleted: 4,
+        });
+      } else {
+        throw new Error('No data returned from API');
+      }
+    } catch (error: unknown) {
+      console.error('Agent creation failed:', error);
+      dispatch(updateCreationQueueItem({ id: tempId, status: 'failed' }));
+      toast.error(error instanceof Error ? error.message : 'Failed to create agent. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -151,7 +231,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
     onBack({
       id: draftData?.id,
       name: formData['Agent name'] || 'Untitled Draft',
-      description: formData['Role description'] || 'Work in progress...',
+      description: formData['description'] || 'Work in progress...',
       stepsCompleted: completedSteps.length
     });
   };
@@ -169,11 +249,11 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                 placeholder="e.g., Customer Support Bot"
               />
             </FieldWrapper>
-            <FieldWrapper label="Role description">
+            <FieldWrapper label="Description">
               <PremiumFieldInput
-                field="Role description"
-                value={formData['Role description']}
-                onChange={(v) => handleInputChange('Role description', v)}
+                field="description"
+                value={formData['description']}
+                onChange={(v) => handleInputChange('description', v)}
                 placeholder="e.g., Handles customer inquiries"
               />
             </FieldWrapper>
@@ -291,14 +371,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                 placeholder="Select routing logic"
               />
             </FieldWrapper>
-            <FieldWrapper label="API connectors">
+            {/* API connectors - Hidden for now per requirements */}
+            {/* <FieldWrapper label="API connectors">
               <PremiumFieldInput
                 field="Api connectors"
                 value={formData['Api connectors']}
                 onChange={(v) => handleInputChange('Api connectors', v)}
                 placeholder="e.g., Stripe API, Slack Webhook"
               />
-            </FieldWrapper>
+            </FieldWrapper> */}
             <FieldWrapper label="Safety guardrails">
               <PremiumFieldInput
                 field="Safety guardrails"
@@ -314,6 +395,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
         return (
           <div className="space-y-4">
             <FieldWrapper label="Output format">
+              {/* Only showing iframe option for now — other options commented out */}
+              <PremiumDropdown
+                field="Output format"
+                value={formData['Output format']}
+                onChange={(v) => handleInputChange('Output format', v)}
+                options={['Embedded Iframe']}
+                placeholder="Select output type"
+              />
+              {/* Full options (commented out, kept for future use):
               <PremiumDropdown
                 field="Output format"
                 value={formData['Output format']}
@@ -321,6 +411,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                 options={Object.values(outputFormatOptions)}
                 placeholder="Select output type"
               />
+              */}
             </FieldWrapper>
             <FieldWrapper label="Webhook config (optional)">
               <PremiumFieldInput
