@@ -237,13 +237,13 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
 
         // Fallback: FAQ-based matching (original logic)
         setTimeout(() => {
-            const match = findBestFaqMatch(trimmed, siteConfig.faqDatabase);
+            const match = findBestFaqMatch(trimmed, mockConfig.faqDatabase);
             const wantsTopSellers = isTopSellerQuery(trimmed);
             let products: TopSellerProduct[] | undefined;
 
             // Show products whenever the matched FAQ has a category
             if (match?.topSellerCategory) {
-                products = siteConfig.topSellersDb[match.topSellerCategory];
+                products = mockConfig.topSellersDb[match.topSellerCategory];
             }
 
             const categoryLabel = match?.topSellerCategory
@@ -254,17 +254,17 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                         : match.topSellerCategory.charAt(0).toUpperCase() + match.topSellerCategory.slice(1)
                 : '';
 
-            const catInfo = match?.topSellerCategory ? siteConfig.categoryUrls[match.topSellerCategory] : undefined;
+            const catInfo = match?.topSellerCategory ? mockConfig.categoryUrls[match.topSellerCategory] : undefined;
 
             let botContent: string;
             if (wantsTopSellers && products) {
-                botContent = `Here are the **top 3 best-selling ${categoryLabel}** products on ${siteConfig.websiteInfo.name}:`;
+                botContent = `Here are the **top 3 best-selling ${categoryLabel}** products on ${displayInfo.name}:`;
             } else if (match) {
                 botContent = products
                     ? `${match.answer}\n\nHere are some popular **${categoryLabel}** products:`
                     : match.answer;
             } else {
-                botContent = siteConfig.fallbackResponse;
+                botContent = mockConfig.fallbackResponse;
             }
 
             const botMsg: ChatMessage = {
@@ -323,11 +323,11 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-xs text-[var(--text-muted)] font-medium truncate">
-                                            {siteConfig.websiteInfo.url}
+                                            {displayInfo.url}
                                         </p>
                                     </div>
                                     <a
-                                        href={siteConfig.websiteInfo.url}
+                                        href={displayInfo.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
@@ -341,22 +341,26 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                                     className="text-3xl font-bold text-[var(--text-primary)] mb-3 tracking-tight"
                                     style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
                                 >
-                                    {siteConfig.websiteInfo.title}
+                                    {displayInfo.title}
                                 </h1>
                                 <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-6">
-                                    {siteConfig.websiteInfo.description}
+                                    {displayInfo.description}
                                 </p>
 
-                                {/* Feature Badges */}
+                                {/* Feature Badges / Tags */}
                                 <div className="flex flex-wrap gap-2">
-                                    {siteConfig.websiteInfo.features.map((feature) => (
+                                    {displayInfo.tags.map((tag) => (
                                         <div
-                                            key={feature.label}
+                                            key={tag}
                                             className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)]"
                                         >
-                                            <feature.icon className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                                            {!isMock ? (
+                                                <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-secondary)]" />
+                                            ) : (
+                                                <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                                            )}
                                             <span className="text-xs font-medium text-[var(--text-secondary)]">
-                                                {feature.label}
+                                                {tag}
                                             </span>
                                         </div>
                                     ))}
@@ -371,7 +375,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                                 >
                                     <Search className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors" />
                                     <span className="text-sm text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] transition-colors">
-                                        Ask about {siteConfig.websiteInfo.name}...
+                                        Ask about {displayInfo.name}...
                                     </span>
                                     <div className="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)]">
                                         <Sparkles className="w-3 h-3 text-[var(--accent-secondary)]" />
@@ -487,7 +491,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
                                     Ask me anything about{' '}
                                     <span className="font-bold text-[var(--text-primary)]">
-                                        {siteConfig.websiteInfo.name}
+                                        {displayInfo.name}
                                     </span>{' '}
                                     .
                                 </p>
