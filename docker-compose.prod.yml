@@ -92,6 +92,7 @@ services:
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASSWORD=${SMTP_PASSWORD}
       - NEXT_PUBLIC_USER_EMAIL=${NEXT_PUBLIC_USER_EMAIL}
+      - AI_SERVICE_URL=${AI_SERVICE_URL}
     healthcheck:
       test:
         [
