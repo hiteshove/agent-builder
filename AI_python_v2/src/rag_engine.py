@@ -1,7 +1,8 @@
 """
-RAG Engine - Retrieval Augmented Generation
+RAG Engine - Retrieval Augmented Generation (ENHANCED REASONING)
 - Retrieves relevant documents from Page Index
 - Generates answers using Claude
+- 🆕 ENHANCED REASONING with Chain of Thought
 - CACHING for performance and cost savings
 - GUARDRAILS to prevent hallucination
 - Source attribution and confidence scoring
@@ -11,6 +12,7 @@ import os
 import json
 import hashlib
 import logging
+import re
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass, asdict, field
 from datetime import datetime
@@ -76,9 +78,7 @@ class RAGCache:
     
     def _normalize_query(self, query: str) -> str:
         """Normalize query for comparison"""
-        # Lowercase, remove extra spaces, sort words
         words = query.lower().strip().split()
-        # Remove common stop words
         stop_words = {'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 
                       'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will',
                       'would', 'could', 'should', 'may', 'might', 'must', 'shall',
@@ -104,14 +104,9 @@ class RAGCache:
         return age < self.ttl_seconds
     
     def get(self, query: str, user_id: str) -> Optional[tuple]:
-        """
-        Get cached response
-        Returns: (response_dict, hit_type) or (None, None)
-        hit_type: "exact" or "similar"
-        """
+        """Get cached response"""
         self.stats["total_queries"] += 1
         
-        # Try exact match first
         query_hash = self._get_hash(query, user_id)
         if query_hash in self.cache:
             entry = self.cache[query_hash]
@@ -122,7 +117,6 @@ class RAGCache:
                 logger.info(f"Cache EXACT hit for query")
                 return entry["response"], "exact"
         
-        # Try similar match
         normalized_query = self._normalize_query(query)
         for cached_hash, entry in self.cache.items():
             if not self._check_expiry(entry):
@@ -205,6 +199,31 @@ class RAGSource:
 
 
 @dataclass
+class ReasoningDetails:
+    """🆕 Enhanced reasoning breakdown"""
+    retrieval_summary: str  # What was retrieved
+    relevance_analysis: str  # How relevant the sources are
+    sources_breakdown: List[Dict]  # Details about each source
+    confidence_factors: str  # What affects confidence
+    answer_derivation: str  # How answer was generated
+    llm_reasoning: str  # Chain of thought from LLM
+    
+    def to_dict(self) -> Dict:
+        return asdict(self)
+    
+    def to_string(self) -> str:
+        """Convert to readable string"""
+        parts = [
+            f"📥 Retrieval: {self.retrieval_summary}",
+            f"📊 Relevance: {self.relevance_analysis}",
+            f"🎯 Confidence: {self.confidence_factors}",
+            f"💡 Derivation: {self.answer_derivation}",
+            f"🧠 LLM Reasoning: {self.llm_reasoning}"
+        ]
+        return " | ".join(parts)
+
+
+@dataclass
 class RAGResponse:
     """Response from RAG Engine"""
     query: str
@@ -212,12 +231,13 @@ class RAGResponse:
     confidence: int  # 0-100
     grounded: bool  # Is answer grounded in sources?
     sources: List[RAGSource]
-    reasoning: str
-    retrieved_count: int
+    reasoning: str  # Simple string for backward compatibility
+    reasoning_details: Optional[Dict] = None  # 🆕 Enhanced reasoning
+    retrieved_count: int = 0
     tokens_used: int = 0
     latency_ms: int = 0
     cache_hit: bool = False
-    cache_hit_type: str = None  # "exact" or "similar"
+    cache_hit_type: str = None
     guardrail_triggered: bool = False
     guardrail_reason: str = None
     
@@ -228,12 +248,13 @@ class RAGResponse:
 
 
 # ============================================================================
-# RAG ENGINE WITH CACHE AND GUARDRAILS
+# RAG ENGINE WITH ENHANCED REASONING
 # ============================================================================
 
 class RAGEngine:
-    """RAG Engine with Caching and Guardrails"""
+    """RAG Engine with Caching, Guardrails, and Enhanced Reasoning"""
     
+    # 🆕 ENHANCED SYSTEM PROMPT with Chain of Thought
     SYSTEM_PROMPT = """You are a helpful AI assistant that answers questions based ONLY on the provided context.
 
 CRITICAL GUARDRAILS - YOU MUST FOLLOW:
@@ -249,10 +270,22 @@ CONTEXT FROM INDEXED CONTENT:
 {context}
 
 RESPONSE FORMAT:
-- Answer the question using ONLY the context above
-- Cite sources for each claim
+You MUST respond in the following format with both sections:
+
+<reasoning>
+Explain your thought process here:
+- What relevant information did you find in the context?
+- How does this information answer the user's question?
+- What sources are you using and why?
+- Any limitations or gaps in the available information?
+</reasoning>
+
+<answer>
+Your actual answer to the user's question here.
+- Be concise but thorough
+- Cite sources for each claim using [Source: title]
 - If context is insufficient, clearly state what information is missing
-- Be concise but thorough"""
+</answer>"""
 
     GUARDRAIL_PHRASES = [
         "i don't have enough information",
@@ -271,7 +304,7 @@ RESPONSE FORMAT:
                  api_key: str = None,
                  model: str = "claude-sonnet-4-20250514",
                  max_context_chunks: int = 10,
-                 max_tokens: int = 1000,
+                 max_tokens: int = 1500,  # Increased for reasoning
                  cache_enabled: bool = True,
                  cache_dir: str = "./rag_cache"):
         """Initialize RAG Engine with cache"""
@@ -281,11 +314,10 @@ RESPONSE FORMAT:
         self.max_context_chunks = max_context_chunks
         self.max_tokens = max_tokens
         
-        # Initialize cache
         self.cache_enabled = cache_enabled
         self.cache = RAGCache(cache_dir=cache_dir) if cache_enabled else None
         
-        logger.info(f"RAG Engine initialized (cache={'enabled' if cache_enabled else 'disabled'})")
+        logger.info(f"RAG Engine initialized with ENHANCED REASONING (cache={'enabled' if cache_enabled else 'disabled'})")
     
     def _build_context(self, search_results: List[SearchResult]) -> str:
         """Build context string from search results"""
@@ -298,27 +330,129 @@ RESPONSE FORMAT:
 --- SOURCE {i} ---
 Title: {result.title}
 URL: {result.url}
+Relevance Score: {result.score:.2%}
 Content: {result.content}
 ---""")
         
         return "\n".join(context_parts)
+    
+    def _parse_llm_response(self, raw_response: str) -> tuple:
+        """
+        🆕 Parse LLM response to extract reasoning and answer
+        Returns: (answer, llm_reasoning)
+        """
+        # Try to extract reasoning section
+        reasoning_match = re.search(r'<reasoning>(.*?)</reasoning>', raw_response, re.DOTALL)
+        llm_reasoning = reasoning_match.group(1).strip() if reasoning_match else ""
+        
+        # Try to extract answer section
+        answer_match = re.search(r'<answer>(.*?)</answer>', raw_response, re.DOTALL)
+        if answer_match:
+            answer = answer_match.group(1).strip()
+        else:
+            # Fallback: if no tags, use the whole response as answer
+            # Remove reasoning tags if present
+            answer = re.sub(r'<reasoning>.*?</reasoning>', '', raw_response, flags=re.DOTALL).strip()
+            if not answer:
+                answer = raw_response.strip()
+        
+        return answer, llm_reasoning
+    
+    def _build_enhanced_reasoning(self, 
+                                   search_results: List[SearchResult],
+                                   llm_reasoning: str,
+                                   answer: str,
+                                   confidence: int,
+                                   guardrail_triggered: bool) -> ReasoningDetails:
+        """
+        🆕 Build comprehensive reasoning details (Option B + C)
+        """
+        # Retrieval Summary
+        retrieval_summary = f"Retrieved {len(search_results)} chunks"
+        if search_results:
+            unique_sources = len(set(r.title for r in search_results))
+            retrieval_summary += f" from {unique_sources} unique source(s)"
+            doc_types = set(r.metadata.get("doc_type", "unknown") for r in search_results)
+            retrieval_summary += f" (types: {', '.join(doc_types)})"
+        
+        # Relevance Analysis
+        if search_results:
+            scores = [r.score for r in search_results]
+            avg_score = sum(scores) / len(scores)
+            max_score = max(scores)
+            min_score = min(scores)
+            
+            quality = "Excellent" if avg_score > 0.7 else "Good" if avg_score > 0.5 else "Moderate" if avg_score > 0.3 else "Low"
+            relevance_analysis = f"{quality} match quality. Average: {avg_score:.1%}, Range: {min_score:.1%} - {max_score:.1%}"
+        else:
+            relevance_analysis = "No relevant sources found"
+        
+        # Sources Breakdown
+        sources_breakdown = []
+        for i, r in enumerate(search_results[:5], 1):  # Top 5
+            sources_breakdown.append({
+                "rank": i,
+                "title": r.title[:50] + "..." if len(r.title) > 50 else r.title,
+                "relevance": f"{r.score:.1%}",
+                "type": r.metadata.get("doc_type", "unknown"),
+                "preview": r.content[:100] + "..." if len(r.content) > 100 else r.content
+            })
+        
+        # Confidence Factors
+        confidence_factors = []
+        if confidence >= 80:
+            confidence_factors.append("High relevance scores")
+        elif confidence >= 60:
+            confidence_factors.append("Moderate relevance scores")
+        else:
+            confidence_factors.append("Lower relevance scores")
+        
+        if len(search_results) >= 3:
+            confidence_factors.append("Multiple supporting sources")
+        elif len(search_results) == 1:
+            confidence_factors.append("Single source (limited corroboration)")
+        
+        if guardrail_triggered:
+            confidence_factors.append("⚠️ Guardrail triggered - possible information gap")
+        
+        confidence_factors_str = "; ".join(confidence_factors)
+        
+        # Answer Derivation
+        if guardrail_triggered:
+            answer_derivation = "Answer indicates insufficient information in indexed content"
+        elif len(search_results) >= 3:
+            answer_derivation = "Answer synthesized from multiple corroborating sources"
+        elif len(search_results) == 1:
+            answer_derivation = "Answer derived from single source"
+        else:
+            answer_derivation = "No sources available for answer generation"
+        
+        # LLM Reasoning (from Chain of Thought)
+        if not llm_reasoning:
+            llm_reasoning = "LLM did not provide explicit reasoning"
+        
+        return ReasoningDetails(
+            retrieval_summary=retrieval_summary,
+            relevance_analysis=relevance_analysis,
+            sources_breakdown=sources_breakdown,
+            confidence_factors=confidence_factors_str,
+            answer_derivation=answer_derivation,
+            llm_reasoning=llm_reasoning
+        )
     
     def _calculate_confidence(self, search_results: List[SearchResult], answer: str) -> int:
         """Calculate confidence score"""
         if not search_results:
             return 0
         
-        # Base confidence on relevance scores
         avg_score = sum(r.score for r in search_results) / len(search_results)
         confidence = int(avg_score * 100)
         
-        # Boost for multiple sources
         if len(search_results) >= 3:
             confidence = min(100, confidence + 10)
         elif len(search_results) == 1:
             confidence = max(0, confidence - 10)
         
-        # Reduce if answer indicates uncertainty (guardrail triggered)
         if any(phrase in answer.lower() for phrase in self.GUARDRAIL_PHRASES):
             confidence = min(confidence, 30)
         
@@ -326,15 +460,12 @@ Content: {result.content}
     
     def _check_guardrails(self, answer: str, search_results: List[SearchResult]) -> tuple:
         """Check if guardrails were triggered"""
-        # Check for no results
         if not search_results:
             return True, "No relevant content found in index"
         
-        # Check for uncertainty phrases
         if any(phrase in answer.lower() for phrase in self.GUARDRAIL_PHRASES):
             return True, "Insufficient information in indexed content"
         
-        # Check for very short answers (might indicate issues)
         if len(answer.strip()) < 20 and "error" in answer.lower():
             return True, "Answer generation issue"
         
@@ -346,7 +477,7 @@ Content: {result.content}
               n_results: int = 5,
               skip_cache: bool = False) -> RAGResponse:
         """
-        Process a RAG query with caching and guardrails
+        Process a RAG query with caching, guardrails, and ENHANCED REASONING
         """
         import time
         start_time = time.time()
@@ -359,7 +490,6 @@ Content: {result.content}
                 cached_response["cache_hit_type"] = hit_type
                 cached_response["latency_ms"] = int((time.time() - start_time) * 1000)
                 
-                # Reconstruct RAGResponse
                 sources = [RAGSource(**s) if isinstance(s, dict) else s 
                           for s in cached_response.get("sources", [])]
                 
@@ -370,6 +500,7 @@ Content: {result.content}
                     grounded=cached_response.get("grounded", True),
                     sources=sources,
                     reasoning=cached_response.get("reasoning", ""),
+                    reasoning_details=cached_response.get("reasoning_details"),
                     retrieved_count=cached_response.get("retrieved_count", 0),
                     tokens_used=cached_response.get("tokens_used", 0),
                     latency_ms=cached_response["latency_ms"],
@@ -389,13 +520,23 @@ Content: {result.content}
         
         # Step 3: Handle no results (guardrail)
         if not search_results:
+            empty_reasoning = ReasoningDetails(
+                retrieval_summary="No documents matched the query",
+                relevance_analysis="N/A - no results",
+                sources_breakdown=[],
+                confidence_factors="No sources available",
+                answer_derivation="Cannot generate answer without sources",
+                llm_reasoning="Query did not match any indexed content"
+            )
+            
             response = RAGResponse(
                 query=user_query,
                 answer="I couldn't find any relevant information in your indexed content to answer this question. Please ensure you have uploaded documents or crawled pages that contain information related to your query.",
                 confidence=0,
                 grounded=False,
                 sources=[],
-                reasoning="No relevant documents found in the index. The query may not match any indexed content.",
+                reasoning=empty_reasoning.to_string(),
+                reasoning_details=empty_reasoning.to_dict(),
                 retrieved_count=0,
                 latency_ms=int((time.time() - start_time) * 1000),
                 guardrail_triggered=True,
@@ -406,7 +547,7 @@ Content: {result.content}
         # Step 4: Build context
         context = self._build_context(search_results)
         
-        # Step 5: Generate answer with Claude
+        # Step 5: Generate answer with Claude (with Chain of Thought)
         try:
             llm_response = self.client.messages.create(
                 model=self.model,
@@ -415,18 +556,31 @@ Content: {result.content}
                 messages=[{"role": "user", "content": user_query}]
             )
             
-            answer = llm_response.content[0].text
+            raw_response = llm_response.content[0].text
             tokens_used = llm_response.usage.input_tokens + llm_response.usage.output_tokens
+            
+            # 🆕 Parse response to extract answer and reasoning
+            answer, llm_reasoning = self._parse_llm_response(raw_response)
             
         except Exception as e:
             logger.error(f"LLM error: {e}")
+            error_reasoning = ReasoningDetails(
+                retrieval_summary=f"Retrieved {len(search_results)} chunks",
+                relevance_analysis="N/A - LLM error",
+                sources_breakdown=[],
+                confidence_factors="LLM call failed",
+                answer_derivation="Error during answer generation",
+                llm_reasoning=f"Error: {str(e)}"
+            )
+            
             return RAGResponse(
                 query=user_query,
                 answer=f"Error generating answer: {str(e)}",
                 confidence=0,
                 grounded=False,
                 sources=[],
-                reasoning=f"LLM error: {str(e)}",
+                reasoning=error_reasoning.to_string(),
+                reasoning_details=error_reasoning.to_dict(),
                 retrieved_count=len(search_results),
                 latency_ms=int((time.time() - start_time) * 1000),
                 guardrail_triggered=True,
@@ -452,13 +606,17 @@ Content: {result.content}
         # Step 8: Calculate confidence
         confidence = self._calculate_confidence(search_results, answer)
         
-        # Step 9: Build reasoning
-        unique_sources = len(set(r.url for r in search_results))
-        avg_relevance = sum(r.score for r in search_results) / len(search_results)
-        reasoning = f"Retrieved {len(search_results)} chunks from {unique_sources} sources. "
-        reasoning += f"Average relevance: {avg_relevance:.2%}. "
-        if guardrail_triggered:
-            reasoning += f"Guardrail: {guardrail_reason}. "
+        # Step 9: 🆕 Build ENHANCED reasoning (Option B + C)
+        reasoning_details = self._build_enhanced_reasoning(
+            search_results=search_results,
+            llm_reasoning=llm_reasoning,
+            answer=answer,
+            confidence=confidence,
+            guardrail_triggered=guardrail_triggered
+        )
+        
+        # Simple reasoning string for backward compatibility
+        simple_reasoning = reasoning_details.to_string()
         
         latency_ms = int((time.time() - start_time) * 1000)
         
@@ -469,7 +627,8 @@ Content: {result.content}
             confidence=confidence,
             grounded=not guardrail_triggered,
             sources=sources,
-            reasoning=reasoning,
+            reasoning=simple_reasoning,
+            reasoning_details=reasoning_details.to_dict(),
             retrieved_count=len(search_results),
             tokens_used=tokens_used,
             latency_ms=latency_ms,
@@ -482,6 +641,8 @@ Content: {result.content}
         # Step 11: Store in cache
         if self.cache_enabled:
             self.cache.set(user_query, user_id, response.to_dict())
+        
+        logger.info(f"✅ Query processed with enhanced reasoning in {latency_ms}ms")
         
         return response
     
@@ -511,7 +672,6 @@ class ConversationalRAG:
         
         history = self.conversations[session_id]
         
-        # Build context-aware query
         if history:
             recent = history[-3:]
             context = " | ".join([f"{m['role']}: {m['content'][:100]}" for m in recent])
@@ -519,10 +679,8 @@ class ConversationalRAG:
         else:
             enhanced_query = user_message
         
-        # Get response
         response = self.rag_engine.query(enhanced_query, user_id)
         
-        # Update history
         history.append({"role": "user", "content": user_message})
         history.append({"role": "assistant", "content": response.answer})
         self.conversations[session_id] = history[-10:]
