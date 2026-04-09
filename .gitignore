@@ -1,3 +1,14 @@
-.env
-node_modules
-.DS_Store
+﻿.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.db
+*.sqlite3
+chroma_db/
+user_data/
+rag_cache/
+.cache/
+*.log
+.vscode/
+.idea/
