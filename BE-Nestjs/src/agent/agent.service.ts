@@ -1,4 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { 
@@ -9,12 +12,16 @@ import {
   QueryExecutionDto
 } from './dto/agent.dto';
 import { CreateAgentTemplateDto, UpdateAgentTemplateDto } from './dto/agent-template.dto';
+import { AGENT_INGESTION_JOB, AGENT_INGESTION_QUEUE } from './queues/agent-ingestion.constants';
+import { AgentIngestionSourceFile } from './queues/agent-ingestion.processor';
 
 @Injectable()
 export class AgentService {
   constructor(
     private prisma: PrismaService,
     private permissionsService: PermissionsService,
+    private configService: ConfigService,
+    @InjectQueue(AGENT_INGESTION_QUEUE) private readonly agentIngestionQueue: Queue,
   ) {}
 
   private readonly FORMAT_TO_TYPE: Record<string, string> = {
@@ -87,6 +94,7 @@ export class AgentService {
       },
     });
 
+    let ingestionFiles: AgentIngestionSourceFile[] = [];
     if (knowledgeBase?.files?.length) {
       await (this.prisma as any).agentKnowledgeBaseFile.createMany({
         data: knowledgeBase.files.map((fileId: string) => ({
@@ -95,6 +103,59 @@ export class AgentService {
         })),
         skipDuplicates: true,
       });
+
+      const kbFiles = await this.prisma.knowledgeBaseFile.findMany({
+        where: {
+          id: { in: knowledgeBase.files },
+          workspaceId,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          filename: true,
+          mimeType: true,
+          sourceUrl: true,
+        },
+      });
+
+      const backendBaseUrl = this.configService.get<string>(
+        'BACKEND_BASE_URL',
+        `http://localhost:${this.configService.get<number>('PORT', 8000)}`,
+      );
+
+      const ingestionToken = this.configService.get<string>('AI_INGESTION_BACKEND_TOKEN', '');
+
+      ingestionFiles = kbFiles.map((file) => ({
+        fileId: file.id,
+        filename: file.filename,
+        mimeType: file.mimeType,
+        downloadUrl:
+          file.sourceUrl && file.sourceUrl.trim().length > 0
+            ? file.sourceUrl
+            : `${backendBaseUrl}/knowledge-base/ingestion-download/${file.id}?token=${encodeURIComponent(
+                ingestionToken,
+              )}`,
+      }));
+    }
+
+    const shouldStartIngestion = ingestionFiles.length > 0;
+    if (shouldStartIngestion) {
+      await this.agentIngestionQueue.add(
+        AGENT_INGESTION_JOB,
+        {
+          agentId: agent.id,
+          userId,
+          workspaceId,
+          files: ingestionFiles,
+        },
+        {
+          jobId: `agent_ingestion_${agent.id}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 },
+          removeOnComplete: { age: 600 },
+          removeOnFail: { age: 3600 },
+        },
+      );
     }
 
     return {

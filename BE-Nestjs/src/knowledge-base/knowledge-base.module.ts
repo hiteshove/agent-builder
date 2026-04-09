@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import { KnowledgeBaseController } from './knowledge-base.controller';
+import { KnowledgeBaseIngestionController } from './knowledge-base-ingestion.controller';
 import { KnowledgeBaseService } from './knowledge-base.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { FileUploadInterceptor } from './interceptors/file-upload.interceptor';
@@ -18,7 +19,7 @@ import { FileUploadProcessor } from './queues/file-upload.processor';
     PermissionsModule,
     BullModule.registerQueue({ name: FILE_UPLOAD_QUEUE }),
   ],
-  controllers: [KnowledgeBaseController],
+  controllers: [KnowledgeBaseController, KnowledgeBaseIngestionController],
   providers: [
     KnowledgeBaseService,
     FileUploadInterceptor,

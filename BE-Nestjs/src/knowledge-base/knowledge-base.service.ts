@@ -282,6 +282,40 @@ export class KnowledgeBaseService {
     };
   }
 
+  /**
+   * Internal download resolver for AI ingestion jobs.
+   * Access is validated at controller level via shared ingestion token.
+   */
+  async getDownloadFileForIngestion(fileId: string) {
+    const file = await this.prisma.knowledgeBaseFile.findUnique({
+      where: { id: fileId },
+      select: {
+        id: true,
+        filename: true,
+        name: true,
+        filePath: true,
+        mimeType: true,
+      },
+    });
+
+    if (!file) {
+      throw new NotFoundException('File not found');
+    }
+
+    if (this.isFolderRecord(file)) {
+      throw new BadRequestException('Folders cannot be downloaded');
+    }
+
+    if (!file.filePath || !fs.existsSync(file.filePath)) {
+      throw new NotFoundException('File content not found on disk');
+    }
+
+    return {
+      filePath: file.filePath,
+      filename: file.filename || file.name || 'download',
+    };
+  }
+
   async getFileCount(workspaceId: string, userId: string) {
     await this.assertPermission(userId, workspaceId, 'KB_VIEW');
 
