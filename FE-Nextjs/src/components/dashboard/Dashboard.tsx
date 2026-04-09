@@ -340,7 +340,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   )}
 
                   {/* Empty State */}
-                  {!loading && !error && visibleAgents.length === 0 && creationQueue.length === 0 && (
+                  {!loading && !error && visibleAgents.length === 0 && (
                     <div className="flex flex-col items-center justify-center py-20 gap-6">
                       <div className="w-16 h-16 rounded-2xl bg-[var(--bg-tertiary)] flex items-center justify-center">
                         <Plus className="w-8 h-8 text-[var(--text-muted)]" />

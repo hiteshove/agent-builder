@@ -61,12 +61,25 @@ function mapChatProduct(product: ChatProduct): TopSellerProduct {
 // ==========================================================================
 
 export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 'dashboard' }) => {
+    const isEmbedMode = mode === 'embed';
+    const isMock = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mock') === 'true';
+
     // Select the correct website config based on the agent's crawled URL
-    const siteConfig = getMockWebsiteConfig(
+    const mockConfig = getMockWebsiteConfig(
         agent.typeConfig?.websiteUrl || agent.typeConfig?.iframeUrl || agent.typeConfig?.sourcesDetail
     );
+
+    // Prioritize real data if not in mock mode
+    const displayInfo = {
+        name: !isMock ? agent.name : mockConfig.websiteInfo.name,
+        description: !isMock ? agent.description : mockConfig.websiteInfo.description,
+        url: !isMock ? (agent.typeConfig?.websiteUrl || agent.typeConfig?.sourcesDetail || mockConfig.websiteInfo.url) : mockConfig.websiteInfo.url,
+        title: !isMock ? (agent.typeConfig?.title || agent.name) : mockConfig.websiteInfo.title,
+        tags: !isMock ? (agent.typeConfig?.tags || []) : mockConfig.websiteInfo.features.map(f => f.label),
+        iframeUrl: agent.typeConfig?.iframeUrl || agent.typeConfig?.websiteUrl || mockConfig.websiteInfo.url
+    };
+
     const publicAgentId = agent.typeConfig?.shareId || agent.id;
-    const isEmbedMode = mode === 'embed';
 
     const [copied, setCopied] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
@@ -130,11 +143,12 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                         }));
                         setMessages(mappedHistory);
                     } else {
+                        // Use welcome message and suggestions from history response
                         setMessages([
                             {
                                 id: `welcome-${history.sessionId}`,
                                 role: 'bot',
-                                content: history.welcomeMessage,
+                                content: history.welcomeMessage || 'Hello! How can I help you today?',
                                 timestamp: new Date(history.createdAt || Date.now()),
                             },
                         ]);
@@ -151,7 +165,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                         {
                             id: `welcome-${response.sessionId}`,
                             role: 'bot',
-                            content: response.welcomeMessage,
+                            content: response.welcomeMessage || 'Hello! I am your AI assistant. How can I help you today?',
                             timestamp: new Date(response.createdAt || Date.now()),
                         },
                     ]);
@@ -506,7 +520,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                                 </p>
                                 <div className="flex flex-col gap-2.5">
                                     {/* Show AI suggestions if available, otherwise show hardcoded examples */}
-                                    {(chatSuggestions.length > 0 ? chatSuggestions.map(s => s.text) : siteConfig.exampleQuestions).map((question, index) => (
+                                    {(chatSuggestions.length > 0 ? chatSuggestions.map(s => s.text) : (isMock ? mockConfig.exampleQuestions : [])).map((question, index) => (
                                         <button
                                             key={index}
                                             onClick={() => handleSendMessage(question)}
