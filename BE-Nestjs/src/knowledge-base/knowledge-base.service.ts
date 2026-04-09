@@ -18,7 +18,7 @@ export class KnowledgeBaseService {
   ) {
     this.uploadPath = this.configService.get<string>('UPLOAD_PATH', './uploads');
     this.maxFileUpload = this.configService.get<number>('MAX_FILE_UPLOAD', 10 * 1024 * 1024); // 10MB default
-    this.allowedFileTypes = this.configService.get<string>('ALLOWED_FILE_TYPES', 'pdf,doc,docx,txt,jpg,jpeg,png').split(',');
+    this.allowedFileTypes = this.configService.get<string>('ALLOWED_FILE_TYPES', 'pdf,doc,docx,txt,jpg,jpeg,png,csv').split(',');
     
     // Ensure upload directory exists
     if (!fs.existsSync(this.uploadPath)) {
