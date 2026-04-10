@@ -64,7 +64,7 @@ import { RootState } from "@/store";
 import { KnowledgeBasePickerModal } from "../workflow/KnowledgeBasePickerModal";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api-client";
-import { chatService } from "@/lib/chat-service";
+import { ChatApiError, chatService } from "@/lib/chat-service";
 import { MOCK_DATABASE_TABLES } from "@/lib/mock-data/chat";
 
 interface MessageAction {
@@ -258,6 +258,15 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
         }
       } catch (err) {
         console.warn(`AI chat session init failed (Attempt ${chatSessionInitialized.current}/2):`, err);
+        if (err instanceof ChatApiError && err.status === 403) {
+          setMessages([
+            createWelcomeMessage(
+              "This agent is still preparing its knowledge base. Please try again in a few moments.",
+            ),
+          ]);
+          toast.info("Agent is not ready for chat yet.");
+          return;
+        }
         if (chatSessionInitialized.current < 2) {
           setTimeout(initSession, 1500);
         } else {
@@ -988,17 +997,19 @@ You can embed this agent on your website using the iframe code below:`,
             }
             setIsTyping(false);
             return;
-          } catch {
-            const response = processResponse(text);
-            const fallbackMessage: Message = {
+          } catch (err) {
+            const message =
+              err instanceof Error
+                ? err.message
+                : "Unable to get response right now. Please try again.";
+            const errorMessage: Message = {
               id: (Date.now() + 1).toString(),
-              role: "agent",
-              content: typeof response === 'string' ? response : response.content,
-              actions: typeof response !== 'string' ? response.actions : undefined,
-              thought: "Analyzing input...",
+              role: "system",
+              content: message,
               timestamp: new Date(),
             };
-            setMessages((prev) => [...prev, fallbackMessage]);
+            setMessages((prev) => [...prev, errorMessage]);
+            toast.error(message);
             setIsTyping(false);
           }
         })();

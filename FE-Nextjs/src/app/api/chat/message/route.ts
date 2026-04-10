@@ -1,14 +1,13 @@
 /**
  * POST /api/chat/message
  * 
- * Internal proxy route — sends a chat message to the AI microservice.
- * The AI_SERVICE_URL env var is server-side only (never exposed to browser).
+ * Internal proxy route — sends a chat message to the primary backend.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
+const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,7 +27,7 @@ export async function POST(req: NextRequest) {
       cookieStore.get('auth_token')?.value ||
       '';
 
-    const response = await fetch(`${AI_SERVICE_URL}/api/chat/message`, {
+    const response = await fetch(`${BACKEND_API_URL}/api/chat/message`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

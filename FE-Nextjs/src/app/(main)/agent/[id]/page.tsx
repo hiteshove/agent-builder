@@ -136,6 +136,7 @@ function AgentPageContent({ id }: { id: string }) {
                 onDelete={handleDelete}
                 onShare={handleShare}
                 onSwitchAgent={handleSwitchAgent}
+                enableAiSession={!isMock}
             />
         );
     }

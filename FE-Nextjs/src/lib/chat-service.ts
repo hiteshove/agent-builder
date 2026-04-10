@@ -15,6 +15,16 @@ import type {
 
 const CHAT_API_BASE = '/api/chat';
 
+export class ChatApiError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'ChatApiError';
+    this.status = status;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Session Management (sessionStorage)
 // ---------------------------------------------------------------------------
@@ -55,7 +65,7 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: 'Request failed' }));
-    throw new Error(err.message || `Chat API error (${res.status})`);
+    throw new ChatApiError(err.message || `Chat API error (${res.status})`, res.status);
   }
 
   return res.json();
@@ -150,7 +160,10 @@ export async function getSessionHistory(
   const res = await fetch(`${CHAT_API_BASE}/session/${sessionId}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: 'Request failed' }));
-    throw new Error(err.message || `Failed to fetch session metadata (${res.status})`);
+    throw new ChatApiError(
+      err.message || `Failed to fetch session metadata (${res.status})`,
+      res.status,
+    );
   }
   return normalizeHistoryResponse(await res.json());
 }
