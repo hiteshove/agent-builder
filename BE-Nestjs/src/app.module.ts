@@ -13,6 +13,7 @@ import { AgentModule } from './agent/agent.module';
 import { CompanyModule } from './company/company.module';
 import { MailModule } from './mail/mail.module';
 import { PermissionsModule } from './permissions/permissions.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -38,7 +39,8 @@ import { PermissionsModule } from './permissions/permissions.module';
     MailModule,
     KnowledgeBaseModule,
     AgentModule,
-    PermissionsModule
+    PermissionsModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService],

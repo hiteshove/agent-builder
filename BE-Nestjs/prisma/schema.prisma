@@ -94,6 +94,7 @@ model User {
   globalRole   GlobalRole  @default(USER)
   invites      Invite[]    @relation("InviteRecipient")
   sentInvites  Invite[]    @relation("InviteSender")
+  chatSessions ChatSession[]
 
   @@index([deletedAt])
   @@map("users")
@@ -249,6 +250,7 @@ model Agent {
   queueJob      AgentQueueJob?
   typeConfig    AgentMetaData?
   ingestionRuns AgentIngestionRun[]
+  chatSessions  ChatSession[]
 
   @@index([deletedAt])
   @@map("agents")
@@ -378,6 +380,16 @@ enum AgentStatus {
   running
   stopped
   error
+}
+
+enum ChatSessionStatus {
+  active
+  closed
+}
+
+enum ChatMessageRole {
+  user
+  bot
 }
 
 model WorkflowNode {
@@ -557,4 +569,38 @@ model AgentIngestionFile {
   @@index([ingestionRunId])
   @@index([fileId])
   @@map("agent_ingestion_files")
+}
+
+model ChatSession {
+  id             String            @id @default(uuid())
+  agentId        String
+  userId         String
+  status         ChatSessionStatus @default(active)
+  welcomeMessage String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  agent          Agent             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages       ChatMessage[]
+
+  @@index([agentId, userId, createdAt])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id            String          @id @default(uuid())
+  sessionId     String
+  role          ChatMessageRole
+  response      String
+  products      Json?
+  suggestions   Json?
+  categoryLabel String?
+  categoryUrl   String?
+  timestamp     DateTime        @default(now())
+
+  session       ChatSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, timestamp])
+  @@map("chat_messages")
 }
