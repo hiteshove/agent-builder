@@ -34,7 +34,7 @@ class IndexedPage:
     chunk_index: int = 0
     total_chunks: int = 1
     metadata: Dict[str, Any] = None
-    
+
     def to_dict(self) -> Dict:
         return asdict(self)
 
@@ -48,28 +48,28 @@ class SearchResult:
     content: str
     score: float
     metadata: Dict[str, Any]
-    
+
     def to_dict(self) -> Dict:
         return asdict(self)
 
 
 class PageIndex:
     """ChromaDB-based Page Index for semantic search - OPTIMIZED with batch embedding"""
-    
-    def __init__(self, 
+
+    def __init__(self,
                  persist_directory: str = "./chroma_db",
                  collection_name: str = "crawled_pages",
-                 embedding_model: str = "all-MiniLM-L6-v2",
+                 embedding_model: str = "text-embedding-3-small",
                  chunk_size: int = 1000,
                  chunk_overlap: int = 200,
-                 batch_size: int = 100):  # NEW: Batch size for embedding
+                 batch_size: int = 100):
         """
         Initialize Page Index
-        
+
         Args:
             persist_directory: Directory to persist ChromaDB
             collection_name: Name of the collection
-            embedding_model: Sentence transformer model for embeddings
+            embedding_model: OpenAI embedding model
             chunk_size: Maximum characters per chunk
             chunk_overlap: Overlap between chunks
             batch_size: Number of documents to embed at once (OPTIMIZATION)
@@ -78,8 +78,8 @@ class PageIndex:
         self.collection_name = collection_name
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
-        self.batch_size = batch_size  # NEW
-        
+        self.batch_size = batch_size
+
         # Initialize ChromaDB
         self.client = chromadb.PersistentClient(
             path=persist_directory,
@@ -88,32 +88,33 @@ class PageIndex:
                 allow_reset=True
             )
         )
-        
-        # Use sentence-transformers for embeddings (free, local)
-        self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
-            model_name=embedding_model
+
+        # Use OpenAI for embeddings
+        self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
+            api_key=os.getenv("OPENAI_API_KEY"),
+            model_name="text-embedding-3-small"
         )
-        
+
         # Get or create collection
         self.collection = self.client.get_or_create_collection(
             name=collection_name,
             embedding_function=self.embedding_fn,
             metadata={"description": "Crawled web pages for RAG"}
         )
-        
+
         logger.info(f"PageIndex initialized: {collection_name} ({self.collection.count()} documents)")
-    
+
     def _chunk_text(self, text: str) -> List[str]:
         """Split text into overlapping chunks"""
         if len(text) <= self.chunk_size:
             return [text]
-        
+
         chunks = []
         start = 0
-        
+
         while start < len(text):
             end = start + self.chunk_size
-            
+
             # Try to break at sentence boundary
             if end < len(text):
                 # Look for sentence ending
@@ -122,18 +123,18 @@ class PageIndex:
                     if last_sep > self.chunk_size // 2:
                         end = start + last_sep + len(sep)
                         break
-            
+
             chunk = text[start:end].strip()
             if chunk:
                 chunks.append(chunk)
-            
+
             start = end - self.chunk_overlap
             if start >= len(text):
                 break
-        
+
         return chunks
-    
-    def add_page(self, 
+
+    def add_page(self,
                  page_id: str,
                  url: str,
                  title: str,
@@ -141,32 +142,32 @@ class PageIndex:
                  metadata: Dict[str, Any] = None) -> int:
         """
         Add a page to the index (single page - for backward compatibility)
-        
+
         Args:
             page_id: Unique identifier for the page
             url: Page URL
             title: Page title
             content: Page text content
             metadata: Additional metadata
-            
+
         Returns:
             Number of chunks added
         """
         if not content or not content.strip():
             logger.warning(f"Skipping empty content for {url}")
             return 0
-        
+
         # Chunk the content
         chunks = self._chunk_text(content)
         total_chunks = len(chunks)
-        
+
         ids = []
         documents = []
         metadatas = []
-        
+
         for i, chunk in enumerate(chunks):
             chunk_id = f"{page_id}_chunk_{i}"
-            
+
             # Prepare metadata
             chunk_metadata = {
                 "page_id": page_id,
@@ -177,47 +178,47 @@ class PageIndex:
                 "indexed_at": datetime.now().isoformat(),
                 **(metadata or {})
             }
-            
+
             # ChromaDB requires string values in metadata
-            chunk_metadata = {k: str(v) if not isinstance(v, (str, int, float, bool)) else v 
+            chunk_metadata = {k: str(v) if not isinstance(v, (str, int, float, bool)) else v
                            for k, v in chunk_metadata.items()}
-            
+
             ids.append(chunk_id)
             documents.append(chunk)
             metadatas.append(chunk_metadata)
-        
+
         # Add to collection
         self.collection.add(
             ids=ids,
             documents=documents,
             metadatas=metadatas
         )
-        
+
         logger.info(f"Indexed page: {url} ({total_chunks} chunks)")
         return total_chunks
-    
-    def add_pages_batch(self, 
+
+    def add_pages_batch(self,
                         pages: List[Dict[str, Any]],
                         progress_callback: callable = None) -> Dict[str, Any]:
         """
-        🚀 OPTIMIZED: Add multiple pages in batches for faster embedding
+        OPTIMIZED: Add multiple pages in batches for faster embedding
         
         Args:
             pages: List of page dicts with keys: page_id, url, title, content, metadata
             progress_callback: Optional callback(current, total) for progress updates
-            
+
         Returns:
             Dict with total_chunks, pages_processed, time_taken
         """
         import time
         start_time = time.time()
-        
+
         all_ids = []
         all_documents = []
         all_metadatas = []
-        
+
         total_pages = len(pages)
-        
+
         # Prepare all chunks first
         for page_idx, page in enumerate(pages):
             page_id = page.get("page_id", "")
@@ -225,17 +226,17 @@ class PageIndex:
             title = page.get("title", "")
             content = page.get("content", "")
             metadata = page.get("metadata", {})
-            
+
             if not content or not content.strip():
                 continue
-            
+
             # Chunk the content
             chunks = self._chunk_text(content)
             total_chunks = len(chunks)
-            
+
             for i, chunk in enumerate(chunks):
                 chunk_id = f"{page_id}_chunk_{i}"
-                
+
                 chunk_metadata = {
                     "page_id": page_id,
                     "url": url,
@@ -245,63 +246,63 @@ class PageIndex:
                     "indexed_at": datetime.now().isoformat(),
                     **(metadata or {})
                 }
-                
+
                 # ChromaDB requires string values in metadata
-                chunk_metadata = {k: str(v) if not isinstance(v, (str, int, float, bool)) else v 
+                chunk_metadata = {k: str(v) if not isinstance(v, (str, int, float, bool)) else v
                                for k, v in chunk_metadata.items()}
-                
+
                 all_ids.append(chunk_id)
                 all_documents.append(chunk)
                 all_metadatas.append(chunk_metadata)
-            
+
             # Progress callback
             if progress_callback:
                 progress_callback(page_idx + 1, total_pages)
-        
-        # 🚀 BATCH INSERT - Much faster than one by one
+
+        # BATCH INSERT - Much faster than one by one
         total_chunks = len(all_ids)
         chunks_indexed = 0
-        
+
         for i in range(0, total_chunks, self.batch_size):
             batch_end = min(i + self.batch_size, total_chunks)
-            
+
             batch_ids = all_ids[i:batch_end]
             batch_docs = all_documents[i:batch_end]
             batch_metas = all_metadatas[i:batch_end]
-            
+
             self.collection.add(
                 ids=batch_ids,
                 documents=batch_docs,
                 metadatas=batch_metas
             )
-            
+
             chunks_indexed += len(batch_ids)
             logger.info(f"Batch indexed: {chunks_indexed}/{total_chunks} chunks")
-        
+
         time_taken = time.time() - start_time
-        
+
         result = {
             "total_chunks": total_chunks,
             "pages_processed": total_pages,
             "time_taken_seconds": round(time_taken, 2),
             "chunks_per_second": round(total_chunks / time_taken, 2) if time_taken > 0 else 0
         }
-        
-        logger.info(f"✅ Batch indexing complete: {total_chunks} chunks in {time_taken:.2f}s")
+
+        logger.info(f"Batch indexing complete: {total_chunks} chunks in {time_taken:.2f}s")
         return result
-    
-    def search(self, 
-               query: str, 
+
+    def search(self,
+               query: str,
                n_results: int = 5,
                filter_metadata: Dict[str, Any] = None) -> List[SearchResult]:
         """
         Search for relevant pages
-        
+
         Args:
             query: Search query
             n_results: Number of results to return
             filter_metadata: Optional metadata filter
-            
+
         Returns:
             List of search results
         """
@@ -309,7 +310,7 @@ class PageIndex:
         where = None
         if filter_metadata:
             where = filter_metadata
-        
+
         # Query the collection
         results = self.collection.query(
             query_texts=[query],
@@ -317,19 +318,19 @@ class PageIndex:
             where=where,
             include=["documents", "metadatas", "distances"]
         )
-        
+
         # Convert to SearchResult objects
         search_results = []
-        
+
         if results["ids"] and results["ids"][0]:
             for i, doc_id in enumerate(results["ids"][0]):
                 metadata = results["metadatas"][0][i] if results["metadatas"] else {}
                 distance = results["distances"][0][i] if results["distances"] else 0
-                
+
                 # Convert distance to similarity score (ChromaDB uses L2 distance)
                 # Lower distance = higher similarity
                 score = 1 / (1 + distance)
-                
+
                 search_results.append(SearchResult(
                     page_id=metadata.get("page_id", doc_id),
                     url=metadata.get("url", ""),
@@ -338,19 +339,19 @@ class PageIndex:
                     score=score,
                     metadata=metadata
                 ))
-        
+
         return search_results
-    
+
     def get_page(self, page_id: str) -> Optional[Dict]:
         """Get all chunks for a specific page"""
         results = self.collection.get(
             where={"page_id": page_id},
             include=["documents", "metadatas"]
         )
-        
+
         if not results["ids"]:
             return None
-        
+
         # Combine chunks
         chunks = []
         for i, doc_id in enumerate(results["ids"]):
@@ -359,13 +360,13 @@ class PageIndex:
                 "content": results["documents"][i],
                 "metadata": results["metadatas"][i]
             })
-        
+
         # Sort by chunk index
         chunks.sort(key=lambda x: int(x["metadata"].get("chunk_index", 0)))
         
         # Get first chunk's metadata as page metadata
         page_metadata = chunks[0]["metadata"] if chunks else {}
-        
+
         return {
             "page_id": page_id,
             "url": page_metadata.get("url", ""),
@@ -373,7 +374,7 @@ class PageIndex:
             "chunks": chunks,
             "total_chunks": len(chunks)
         }
-    
+
     def delete_page(self, page_id: str) -> bool:
         """Delete all chunks for a page"""
         try:
@@ -381,7 +382,7 @@ class PageIndex:
             results = self.collection.get(
                 where={"page_id": page_id}
             )
-            
+
             if results["ids"]:
                 self.collection.delete(ids=results["ids"])
                 logger.info(f"Deleted page: {page_id} ({len(results['ids'])} chunks)")
@@ -390,14 +391,14 @@ class PageIndex:
         except Exception as e:
             logger.error(f"Error deleting page {page_id}: {e}")
             return False
-    
+
     def delete_by_job(self, job_id: str) -> int:
         """Delete all pages for a crawl job"""
         try:
             results = self.collection.get(
                 where={"job_id": job_id}
             )
-            
+
             if results["ids"]:
                 self.collection.delete(ids=results["ids"])
                 count = len(results["ids"])
@@ -407,14 +408,14 @@ class PageIndex:
         except Exception as e:
             logger.error(f"Error deleting job {job_id}: {e}")
             return 0
-    
+
     def delete_by_upload(self, upload_id: str) -> int:
         """Delete all chunks for an upload"""
         try:
             results = self.collection.get(
                 where={"upload_id": upload_id}
             )
-            
+
             if results["ids"]:
                 self.collection.delete(ids=results["ids"])
                 count = len(results["ids"])
@@ -424,11 +425,11 @@ class PageIndex:
         except Exception as e:
             logger.error(f"Error deleting upload {upload_id}: {e}")
             return 0
-    
+
     def get_stats(self) -> Dict[str, Any]:
         """Get index statistics"""
         total_docs = self.collection.count()
-        
+
         # Get unique pages
         try:
             results = self.collection.get(include=["metadatas"])
@@ -445,7 +446,7 @@ class PageIndex:
             unique_pages = 0
             unique_jobs = 0
             unique_uploads = 0
-        
+
         return {
             "collection_name": self.collection_name,
             "total_chunks": total_docs,
@@ -454,7 +455,7 @@ class PageIndex:
             "unique_uploads": unique_uploads,
             "persist_directory": self.persist_directory
         }
-    
+
     def clear(self) -> bool:
         """Clear all documents from the collection"""
         try:
@@ -469,7 +470,7 @@ class PageIndex:
         except Exception as e:
             logger.error(f"Error clearing index: {e}")
             return False
-    
+
     def list_pages(self, limit: int = 100, job_id: str = None, upload_id: str = None) -> List[Dict]:
         """List indexed pages"""
         where = None
@@ -477,14 +478,14 @@ class PageIndex:
             where = {"job_id": job_id}
         elif upload_id:
             where = {"upload_id": upload_id}
-        
+
         try:
             results = self.collection.get(
                 where=where,
                 limit=limit,
                 include=["metadatas"]
             )
-            
+
             # Group by page_id
             pages = {}
             for metadata in results["metadatas"]:
@@ -501,7 +502,7 @@ class PageIndex:
                         "chunk_count": 0
                     }
                 pages[page_id]["chunk_count"] += 1
-            
+
             return list(pages.values())
         except Exception as e:
             logger.error(f"Error listing pages: {e}")
@@ -521,17 +522,17 @@ class MultiTenantPageIndex:
     - Creates separate collections per user
     - Provides isolated data access
     - Manages user-specific indices
-    - 🚀 BATCH EMBEDDING support
+    - BATCH EMBEDDING support
     """
-    
-    def __init__(self, 
+
+    def __init__(self,
                  persist_directory: str = "./chroma_db",
-                 embedding_model: str = "all-MiniLM-L6-v2",
+                 embedding_model: str = "text-embedding-3-small",
                  batch_size: int = 100):
         self.persist_directory = persist_directory
         self.embedding_model = embedding_model
         self.batch_size = batch_size
-        
+
         # Initialize ChromaDB client
         self.client = chromadb.PersistentClient(
             path=persist_directory,
@@ -540,30 +541,31 @@ class MultiTenantPageIndex:
                 allow_reset=True
             )
         )
-        
-        # Embedding function (shared across collections)
-        self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
-            model_name=embedding_model
+
+        # Embedding function (shared across collections) - OpenAI
+        self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
+            api_key=os.getenv("OPENAI_API_KEY"),
+            model_name="text-embedding-3-small"
         )
-        
+
         # Cache of user indices
         self._user_indices: Dict[str, PageIndex] = {}
-        
+
         logger.info(f"MultiTenantPageIndex initialized at {persist_directory}")
-    
+
     def _get_collection_name(self, user_id: str) -> str:
         """Generate collection name for user"""
         return f"user_{user_id}_pages"
-    
+
     def _get_agent_collection_name(self, workspace_id: str, agent_id: str) -> str:
         """Generate collection name for agent (FUTURE USE)"""
         return f"workspace_{workspace_id}_agent_{agent_id}"
-    
+
     def get_user_index(self, user_id: str) -> PageIndex:
         """Get or create a PageIndex for a specific user"""
         if user_id not in self._user_indices:
             collection_name = self._get_collection_name(user_id)
-            
+
             # Create a PageIndex for this user
             index = PageIndex(
                 persist_directory=self.persist_directory,
@@ -571,69 +573,69 @@ class MultiTenantPageIndex:
                 embedding_model=self.embedding_model,
                 batch_size=self.batch_size
             )
-            
+
             self._user_indices[user_id] = index
             logger.info(f"Created index for user: {user_id}")
-        
+
         return self._user_indices[user_id]
-    
-    def add_page(self, user_id: str, page_id: str, url: str, title: str, 
+
+    def add_page(self, user_id: str, page_id: str, url: str, title: str,
                  content: str, metadata: Dict[str, Any] = None) -> int:
         """Add a page to user's index"""
         index = self.get_user_index(user_id)
         return index.add_page(page_id, url, title, content, metadata)
-    
-    def add_pages_batch(self, user_id: str, pages: List[Dict[str, Any]], 
+
+    def add_pages_batch(self, user_id: str, pages: List[Dict[str, Any]],
                         progress_callback: callable = None) -> Dict[str, Any]:
-        """🚀 OPTIMIZED: Add multiple pages in batches"""
+        """OPTIMIZED: Add multiple pages in batches"""
         index = self.get_user_index(user_id)
         return index.add_pages_batch(pages, progress_callback)
-    
+
     def search(self, user_id: str, query: str, n_results: int = 5,
                filter_metadata: Dict[str, Any] = None) -> List[SearchResult]:
         """Search in user's index"""
         index = self.get_user_index(user_id)
         return index.search(query, n_results, filter_metadata)
-    
+
     def delete_page(self, user_id: str, page_id: str) -> bool:
         """Delete a page from user's index"""
         index = self.get_user_index(user_id)
         return index.delete_page(page_id)
-    
+
     def delete_upload(self, user_id: str, upload_id: str) -> int:
         """Delete all chunks for an upload"""
         index = self.get_user_index(user_id)
         return index.delete_by_upload(upload_id)
-    
+
     def clear_user_index(self, user_id: str) -> bool:
         """Clear all data for a user"""
         index = self.get_user_index(user_id)
         result = index.clear()
-        
+
         # Remove from cache
         if user_id in self._user_indices:
             del self._user_indices[user_id]
-        
+
         return result
-    
+
     def get_user_stats(self, user_id: str) -> Dict[str, Any]:
         """Get index statistics for a user"""
         index = self.get_user_index(user_id)
         return index.get_stats()
-    
+
     def list_user_pages(self, user_id: str, limit: int = 100, upload_id: str = None) -> List[Dict]:
         """List pages in user's index"""
         index = self.get_user_index(user_id)
         return index.list_pages(limit=limit, upload_id=upload_id)
-    
+
     def get_all_users_stats(self) -> Dict[str, Any]:
         """Get stats for all users"""
         # List all collections
         collections = self.client.list_collections()
-        
+
         user_stats = []
         total_chunks = 0
-        
+
         for col in collections:
             if col.name.startswith("user_") and col.name.endswith("_pages"):
                 user_id = col.name[5:-6]  # Extract user_id from "user_XXX_pages"
@@ -644,23 +646,23 @@ class MultiTenantPageIndex:
                     "collection": col.name,
                     "chunks": count
                 })
-        
+
         return {
             "total_users": len(user_stats),
             "total_chunks": total_chunks,
             "users": user_stats
         }
-    
+
     def delete_user_data(self, user_id: str) -> bool:
         """Completely delete a user's collection"""
         collection_name = self._get_collection_name(user_id)
-        
+
         try:
             self.client.delete_collection(collection_name)
-            
+
             if user_id in self._user_indices:
                 del self._user_indices[user_id]
-            
+
             logger.info(f"Deleted all data for user: {user_id}")
             return True
         except Exception as e:

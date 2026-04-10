@@ -66,6 +66,11 @@ AI_INGESTION_BACKEND_TOKEN = os.getenv(
     "AI_INGESTION_BACKEND_TOKEN", 
     "sk-ant-ingest-1-OAynTW6UBPDaehhtU5z46oe1ozqbqYso78Xp1F46EqA4HLxC2fpinLe_HzKs1iqaYRKcDVrQHcqZQr3QiJG4CQ-azOC8QAA_"
 )
+BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://localhost:8000")
+INGESTION_CALLBACK_PATH_TEMPLATE = os.getenv(
+    "AI_INGESTION_CALLBACK_PATH_TEMPLATE",
+    "/agents/{agentId}/ingestion/callback"
+)
 
 # Global instances
 page_index: MultiTenantPageIndex = None
@@ -137,6 +142,54 @@ async def download_file_from_url(url: str, timeout: int = 120) -> bytes:
         raise
 
 
+async def notify_nest_ingestion_callback(
+    agent_id: str,
+    payload: Dict[str, Any],
+    max_attempts: int = 3,
+) -> bool:
+    """
+    Notify Nest backend about ingestion state transition/final status.
+    Uses the shared ingestion token in X-Ingestion-Token header.
+    """
+    callback_path = INGESTION_CALLBACK_PATH_TEMPLATE.replace("{agentId}", agent_id)
+    callback_url = f"{BACKEND_API_URL.rstrip('/')}{callback_path}"
+    headers = {
+        "Content-Type": "application/json",
+        "X-Ingestion-Token": AI_INGESTION_BACKEND_TOKEN,
+    }
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(
+                    callback_url,
+                    json=payload,
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=20),
+                ) as response:
+                    response_text = await response.text()
+                    if 200 <= response.status < 300:
+                        logger.info(
+                            f"✅ Callback sent to Nest (attempt {attempt}) "
+                            f"agent:{agent_id} status:{payload.get('status')}"
+                        )
+                        return True
+
+                    logger.warning(
+                        f"Callback failed (attempt {attempt}) status:{response.status} "
+                        f"url:{callback_url} body:{response_text[:300]}"
+                    )
+        except Exception as e:
+            logger.warning(
+                f"Callback exception (attempt {attempt}) agent:{agent_id} error:{e}"
+            )
+
+        await asyncio.sleep(attempt * 1.5)
+
+    logger.error(f"❌ Failed to send callback to Nest after {max_attempts} attempts")
+    return False
+
+
 # =============================================================================
 # STARTUP
 # =============================================================================
@@ -158,6 +211,7 @@ async def lifespan(app: FastAPI):
     logger.info("ENVIRONMENT:")
     logger.info(f"  - ANTHROPIC_API_KEY: {'✅ Set' if anthropic_key else '❌ Missing!'}")
     logger.info(f"  - AI_INGESTION_BACKEND_TOKEN: {'✅ Set' if ingestion_token else '⚠️ Using default'}")
+    logger.info(f"  - BACKEND_API_URL: {BACKEND_API_URL}")
     logger.info("=" * 60)
     logger.info("PRODUCTION ENDPOINTS (For Sourav):")
     logger.info("  1. POST /agents/{agentId}/ingest  [TOKEN REQUIRED]")
@@ -333,6 +387,7 @@ async def ingest_files(
             collection_name = get_agent_collection_name(request.workspaceId, request.agentId)
             all_pages = []
             files_processed = 0
+            file_results = []
             
             for file_info in request.files:
                 try:
@@ -367,14 +422,47 @@ async def ingest_files(
                     files_processed += 1
                     ingestion_jobs[job_id]["filesProcessed"] = files_processed
                     logger.info(f"Processed: {file_info.filename} ({len(documents)} chunks)")
+                    file_results.append({
+                        "fileId": file_info.fileId,
+                        "filename": file_info.filename,
+                        "mimeType": file_info.mimeType,
+                        "fileUrlUsed": file_info.downloadUrl,
+                        "status": "completed",
+                        "chunksIndexed": len(documents),
+                    })
                     
                 except Exception as e:
                     logger.error(f"Error processing {file_info.filename}: {e}")
+                    file_results.append({
+                        "fileId": file_info.fileId,
+                        "filename": file_info.filename,
+                        "mimeType": file_info.mimeType,
+                        "fileUrlUsed": file_info.downloadUrl,
+                        "status": "failed",
+                        "chunksIndexed": 0,
+                        "error": str(e),
+                    })
             
             if not all_pages:
                 ingestion_jobs[job_id]["status"] = "failed"
                 ingestion_jobs[job_id]["error"] = "No content extracted from files"
                 ingestion_jobs[job_id]["completedAt"] = datetime.now().isoformat()
+                await notify_nest_ingestion_callback(
+                    request.agentId,
+                    {
+                        "jobId": job_id,
+                        "agentId": request.agentId,
+                        "workspaceId": request.workspaceId,
+                        "userId": request.userId,
+                        "status": "failed",
+                        "totalFiles": len(request.files),
+                        "filesProcessed": files_processed,
+                        "totalChunksIndexed": 0,
+                        "error": "No content extracted from files",
+                        "completedAt": ingestion_jobs[job_id]["completedAt"],
+                        "files": file_results,
+                    },
+                )
                 return
             
             ingestion_jobs[job_id]["stage"] = "embedding"
@@ -402,12 +490,46 @@ async def ingest_files(
             ingestion_jobs[job_id]["completedAt"] = datetime.now().isoformat()
             
             logger.info(f"✅ Ingestion completed: {job_id} ({total_chunks} chunks)")
+            await notify_nest_ingestion_callback(
+                request.agentId,
+                {
+                    "jobId": job_id,
+                    "agentId": request.agentId,
+                    "workspaceId": request.workspaceId,
+                    "userId": request.userId,
+                    "status": "ready",
+                    "totalFiles": len(request.files),
+                    "filesProcessed": files_processed,
+                    "totalChunksIndexed": total_chunks,
+                    "completedAt": ingestion_jobs[job_id]["completedAt"],
+                    "files": file_results,
+                    "agentMetaDataPatch": {
+                        "sourcesType": "file_upload",
+                    },
+                },
+            )
             
         except Exception as e:
             logger.error(f"Ingestion failed: {e}")
             ingestion_jobs[job_id]["status"] = "failed"
             ingestion_jobs[job_id]["error"] = str(e)
             ingestion_jobs[job_id]["completedAt"] = datetime.now().isoformat()
+            await notify_nest_ingestion_callback(
+                request.agentId,
+                {
+                    "jobId": job_id,
+                    "agentId": request.agentId,
+                    "workspaceId": request.workspaceId,
+                    "userId": request.userId,
+                    "status": "failed",
+                    "totalFiles": len(request.files),
+                    "filesProcessed": ingestion_jobs[job_id].get("filesProcessed", 0),
+                    "totalChunksIndexed": ingestion_jobs[job_id].get("chunksIndexed", 0),
+                    "error": str(e),
+                    "completedAt": ingestion_jobs[job_id]["completedAt"],
+                    "files": [],
+                },
+            )
     
     background_tasks.add_task(process_ingestion)
     

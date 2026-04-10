@@ -33,12 +33,12 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=8000
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public  
       - PASSWORD="${POSTGRES_PASSWORD}"
       - JWT_SECRET="${JWT_SECRET}"
       - UPLOAD_PATH=./uploads
-      - MAX_FILE_UPLOAD=10485760 # 10MB per file
-      - MAX_FILE_COUNT=5 # Maximum number of files per workspace
+      - MAX_FILE_UPLOAD=10485760
+      - MAX_FILE_COUNT=5
       - ALLOWED_FILE_TYPES=pdf,doc,docx,txt,jpg,jpeg,png,gif,mp4,mp3,wav
       - AZURE_AD_TENANT_ID=${AZURE_AD_TENANT_ID}
       - AZURE_AD_CLIENT_ID=${AZURE_AD_CLIENT_ID}
@@ -57,6 +57,8 @@ services:
       - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL}
       - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD}
       - SUPER_ADMIN_NAME=${SUPER_ADMIN_NAME}
+      - AI_SERVICE_URL=${AI_SERVICE_URL}
+      - AI_INGESTION_BACKEND_TOKEN=${AI_INGESTION_BACKEND_TOKEN}
     ports:
       - "8000:8000"
     depends_on:
@@ -68,15 +70,17 @@ services:
   # AI Python Service (Chat API + RAG)
   ai-service:
     build:
-      context: ./AI_python
+      context: ./AI_python_v2
       dockerfile: Dockerfile
     container_name: agent-builder-ai
     restart: unless-stopped
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - AI_INGESTION_BACKEND_TOKEN=${AI_INGESTION_BACKEND_TOKEN}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - BACKEND_API_URL=${BACKEND_API_URL}
       - HOST=0.0.0.0
       - PORT=8001
-      - DATABASE_URL=sqlite:///./chat.db
       - AI_MODEL=claude-sonnet-4-20250514
       - AI_MAX_TOKENS=500
       - CACHE_ENABLED=true
@@ -117,7 +121,7 @@ services:
     networks:
       - app-network
 
-  # NextJS Frontend (requires submodule)
+  # NextJS Frontend
   nextjs-frontend:
     build:
       context: ./FE-Nextjs
@@ -178,29 +182,6 @@ services:
       - app-network
     volumes:
       - ./FE-Nextjs/.env.local:/app/.env.local:ro
-
-  # Initialization service to handle submodules
-  init-submodules:
-    image: alpine/git:latest
-    container_name: agent-builder-init
-    working_dir: /workspace
-    volumes:
-      - .:/workspace
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    command: |
-      sh -c "
-        echo 'Initializing submodules...'
-        if [ ! -f nextjs-app/package.json ]; then
-          echo 'Submodule not found, initializing...'
-          git submodule update --init --recursive
-        else
-          echo 'Submodule already exists, updating...'
-          git submodule update --remote --merge
-        fi
-        echo 'Submodules initialized successfully'
-      "
-    profiles:
-      - init
 
 volumes:
   postgres_data:
