@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
@@ -14,9 +14,12 @@ import {
 import { CreateAgentTemplateDto, UpdateAgentTemplateDto } from './dto/agent-template.dto';
 import { AGENT_INGESTION_JOB, AGENT_INGESTION_QUEUE } from './queues/agent-ingestion.constants';
 import { AgentIngestionSourceFile } from './queues/agent-ingestion.processor';
+import { AgentIngestionCallbackDto } from './dto/ingestion-callback.dto';
 
 @Injectable()
 export class AgentService {
+  private readonly logger = new Logger(AgentService.name);
+
   constructor(
     private prisma: PrismaService,
     private permissionsService: PermissionsService,
@@ -156,6 +159,7 @@ export class AgentService {
           removeOnFail: { age: 3600 },
         },
       );
+      this.logger.log(`Queued ingestion kickoff for agent:${agent.id}`);
     }
 
     return {
@@ -170,6 +174,151 @@ export class AgentService {
         estimatedCompletionAt,
         estimatedQueueSeconds,
       },
+    };
+  }
+
+  async handleIngestionCallback(agentId: string, callback: AgentIngestionCallbackDto) {
+    if (agentId !== callback.agentId) {
+      throw new BadRequestException('Agent ID mismatch between path and body');
+    }
+
+    const existingAgent = await this.prisma.agent.findUnique({
+      where: { id: agentId },
+      select: { id: true },
+    });
+    if (!existingAgent) {
+      throw new NotFoundException('Agent not found');
+    }
+
+    const normalizedAgentStatus: 'running' | 'error' | 'queued' = (() => {
+      if (callback.status === 'failed') return 'error';
+      if (callback.status === 'queued') return 'queued';
+      return 'running'; // AI "ready/running" are mapped to frontend-safe running.
+    })();
+
+    const now = new Date();
+    const completedAt = callback.completedAt ? new Date(callback.completedAt) : now;
+    const files = callback.files ?? [];
+    const totals = {
+      totalFiles: callback.totalFiles ?? files.length,
+      filesProcessed: callback.filesProcessed ?? files.length,
+      totalChunks: callback.totalChunksIndexed ?? files.reduce((sum, f) => sum + (f.chunksIndexed ?? 0), 0),
+    };
+
+    const run = await this.prisma.$transaction(async (tx) => {
+      const upsertedRun = await (tx as any).agentIngestionRun.upsert({
+        where: {
+          agentId_externalJobId: {
+            agentId,
+            externalJobId: callback.jobId,
+          },
+        },
+        create: {
+          agentId,
+          externalJobId: callback.jobId,
+          status: callback.status,
+          workspaceId: callback.workspaceId,
+          userId: callback.userId,
+          totalFiles: totals.totalFiles,
+          filesProcessed: totals.filesProcessed,
+          totalChunks: totals.totalChunks,
+          error: callback.error,
+          completedAt: callback.status === 'ready' || callback.status === 'failed' ? completedAt : null,
+        },
+        update: {
+          status: callback.status,
+          workspaceId: callback.workspaceId,
+          userId: callback.userId,
+          totalFiles: totals.totalFiles,
+          filesProcessed: totals.filesProcessed,
+          totalChunks: totals.totalChunks,
+          error: callback.error,
+          completedAt: callback.status === 'ready' || callback.status === 'failed' ? completedAt : null,
+        },
+      });
+
+      await (tx as any).agentIngestionFile.deleteMany({
+        where: { ingestionRunId: upsertedRun.id },
+      });
+
+      if (files.length > 0) {
+        await (tx as any).agentIngestionFile.createMany({
+          data: files.map((file) => ({
+            ingestionRunId: upsertedRun.id,
+            fileId: file.fileId,
+            filename: file.filename,
+            mimeType: file.mimeType,
+            fileUrlUsed: file.fileUrlUsed,
+            status: file.status ?? (callback.status === 'failed' ? 'failed' : 'completed'),
+            chunksIndexed: file.chunksIndexed ?? 0,
+            error: file.error,
+          })),
+        });
+      }
+
+      const metadataPatch = callback.agentMetaDataPatch ?? {};
+      const hasMetaPatch = Object.keys(metadataPatch).length > 0;
+      if (hasMetaPatch) {
+        const existingMeta = await (tx as any).agentMetaData.findUnique({
+          where: { agentId },
+          select: { id: true },
+        });
+
+        if (existingMeta) {
+          await (tx as any).agentMetaData.update({
+            where: { agentId },
+            data: metadataPatch,
+          });
+        } else {
+          await (tx as any).agentMetaData.create({
+            data: {
+              agentId,
+              ...metadataPatch,
+            },
+          });
+        }
+      }
+
+      await (tx as any).agent.update({
+        where: { id: agentId },
+        data: {
+          status: normalizedAgentStatus,
+          isActive: callback.status === 'ready' ? true : undefined,
+          queueJob: {
+            upsert: {
+              update: { completedAt },
+              create: { completedAt },
+            },
+          },
+        },
+      });
+
+      return upsertedRun;
+    });
+
+    try {
+      const kickoffJob = await this.agentIngestionQueue.getJob(`agent_ingestion_${agentId}`);
+      if (kickoffJob) {
+        await kickoffJob.remove();
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Unable to cleanup kickoff queue job for agent:${agentId} - ${
+          error instanceof Error ? error.message : 'unknown'
+        }`,
+      );
+    }
+
+    this.logger.log(
+      `Processed AI ingestion callback for agent:${agentId} externalJob:${callback.jobId} status:${callback.status}`,
+    );
+
+    return {
+      success: true,
+      agentId,
+      ingestionRunId: run.id,
+      externalJobId: callback.jobId,
+      status: callback.status,
     };
   }
 
