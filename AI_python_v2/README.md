@@ -134,6 +134,17 @@ npm run dev
 
 Press `Ctrl + C` in each terminal.
 
----
 
-Made with ❤️
+## 🐳 Run with Docker
+
+To build and start the service with Docker, run:
+
+```bash
+docker build -t my-ai-app .
+docker run -p 8001:8001 --env-file .env -v $(pwd)/user_data:/app/user_data my-ai-app
+```
+
+- Replace `my-ai-app` with any image name you prefer.
+- The `--env-file .env` flag passes environment variables (if you have a `.env` file).
+- The `-v $(pwd)/user_data:/app/user_data` mounts the user data folder for persistence (optional).
+
