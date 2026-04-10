@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { AgentService } from './agent.service';
 import { AgentController } from './agent.controller';
+import { AgentIngestionController } from './agent-ingestion.controller';
 import { AgentTemplateController } from './agent-template.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { NotSuperAdminGuard } from '../auth/guards/not-super-admin.guard';
@@ -17,7 +18,7 @@ import { AgentIngestionProcessor } from './queues/agent-ingestion.processor';
     PermissionsModule,
     BullModule.registerQueue({ name: AGENT_INGESTION_QUEUE }),
   ],
-  controllers: [AgentController, AgentTemplateController],
+  controllers: [AgentController, AgentIngestionController, AgentTemplateController],
   providers: [
     AgentService,
     NotSuperAdminGuard,

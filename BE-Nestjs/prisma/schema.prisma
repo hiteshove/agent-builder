@@ -248,6 +248,7 @@ model Agent {
   kbFiles       AgentKnowledgeBaseFile[]
   queueJob      AgentQueueJob?
   typeConfig    AgentMetaData?
+  ingestionRuns AgentIngestionRun[]
 
   @@index([deletedAt])
   @@map("agents")
@@ -329,6 +330,7 @@ model KnowledgeBaseFile {
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   user           User      @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
   agentFiles     AgentKnowledgeBaseFile[]
+  ingestionFiles AgentIngestionFile[]
 
   deletedAt      DateTime?
 
@@ -510,4 +512,49 @@ model AgentMetaData {
   agent                 Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
 
   @@map("agent_type_configs")
+}
+
+model AgentIngestionRun {
+  id             String   @id @default(uuid())
+  agentId        String
+  externalJobId  String
+  status         String   // queued | running | ready | failed
+  workspaceId    String?
+  userId         String?
+  totalFiles     Int      @default(0)
+  filesProcessed Int      @default(0)
+  totalChunks    Int      @default(0)
+  error          String?
+  startedAt      DateTime @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  agent          Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  files          AgentIngestionFile[]
+
+  @@unique([agentId, externalJobId])
+  @@index([agentId, createdAt])
+  @@map("agent_ingestion_runs")
+}
+
+model AgentIngestionFile {
+  id             String   @id @default(uuid())
+  ingestionRunId String
+  fileId         String?
+  filename       String?
+  mimeType       String?
+  fileUrlUsed    String
+  status         String   // completed | failed
+  chunksIndexed  Int      @default(0)
+  error          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ingestionRun   AgentIngestionRun @relation(fields: [ingestionRunId], references: [id], onDelete: Cascade)
+  kbFile         KnowledgeBaseFile? @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([ingestionRunId])
+  @@index([fileId])
+  @@map("agent_ingestion_files")
 }
