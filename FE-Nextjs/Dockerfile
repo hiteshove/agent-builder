@@ -1,5 +1,7 @@
 # Multi-stage build for NextJS application
 FROM node:18-slim AS base
+ENV NPM_CONFIG_STRICT_SSL=false
+ENV NODE_TLS_REJECT_UNAUTHORIZED=0
 
 # Install dependencies for native modules and health check tools
 RUN apt-get update && apt-get install -y wget libc6 && rm -rf /var/lib/apt/lists/*
@@ -9,12 +11,13 @@ WORKDIR /app
 FROM base AS deps
 # Copy package files
 COPY package*.json ./
-RUN npm ci --only=production && npm cache clean --force
+RUN npm ci --omit=dev --no-audit --no-fund || (npm cache clean --force && npm install --omit=dev --no-audit --no-fund)
 
 # Development dependencies stage
 FROM base AS deps-dev  
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --include=dev --no-audit --no-fund || (npm cache clean --force && npm install --include=dev --no-audit --no-fund)
+RUN test -x ./node_modules/.bin/typed-scss-modules
 
 # Builder stage
 FROM deps-dev AS builder
