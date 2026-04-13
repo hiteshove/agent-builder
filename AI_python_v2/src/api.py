@@ -128,8 +128,13 @@ def get_agent_rag_engine(workspace_id: str, agent_id: str) -> RAGEngine:
 async def download_file_from_url(url: str, timeout: int = 120) -> bytes:
     """Download file from URL (S3 signed URL or HTTP URL)"""
     try:
+        headers = {}
+        # Add ingestion token for internal backend requests
+        if AI_INGESTION_BACKEND_TOKEN and ("nest-app" in url or "localhost:8000" in url or "ingestion-download" in url):
+            headers["X-Ingestion-Token"] = AI_INGESTION_BACKEND_TOKEN
+        
         async with aiohttp.ClientSession() as session:
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout)) as response:
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=timeout)) as response:
                 if response.status != 200:
                     raise Exception(f"Download failed: status {response.status}")
                 content = await response.read()
@@ -140,7 +145,6 @@ async def download_file_from_url(url: str, timeout: int = 120) -> bytes:
     except Exception as e:
         logger.error(f"Download error: {e}")
         raise
-
 
 async def notify_nest_ingestion_callback(
     agent_id: str,
