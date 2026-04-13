@@ -56,7 +56,7 @@ providers.push(
 
       try {
         // Call the actual backend API to validate credentials
-        const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+        const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://nest-app:8000";
         const response = await fetch(`${apiBaseUrl}/auth/login`, {
           method: "POST",
           headers: {
