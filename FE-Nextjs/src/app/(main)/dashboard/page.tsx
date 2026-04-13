@@ -74,6 +74,7 @@ function DashboardContent() {
     const [currentTimeMs, setCurrentTimeMs] = useState(Date.now());
     const { canCreateWorkspace, canEditWorkspace, canDeleteWorkspace } = usePermissions();
     const completedQueueItemsRef = React.useRef<Set<string>>(new Set());
+    const failedQueueItemsRef = React.useRef<Set<string>>(new Set());
     const isFetchingAgentsRef = React.useRef(false);
 
     // Fetch agents — mock or real API
@@ -188,6 +189,18 @@ function DashboardContent() {
                     estimatedQueueSeconds: matchedAgent.typeConfig?.estimatedQueueSeconds,
                     estimatedDurationSeconds: matchedAgent.typeConfig?.estimatedDurationSeconds,
                 }));
+                return;
+            }
+
+            if (matchedAgent.status === 'error') {
+                if (!failedQueueItemsRef.current.has(queueItem.id)) {
+                    failedQueueItemsRef.current.add(queueItem.id);
+                    dispatch(updateCreationQueueItem({ id: queueItem.id, status: 'failed', agentId: matchedAgent.id }));
+                    toast.error(
+                        `${matchedAgent.name} creation failed. Possible causes: file download issue, embedding failure, or backend/AI service error.`,
+                        { id: `agent-failed-${queueItem.id}` },
+                    );
+                }
                 return;
             }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2, Loader2 } from 'lucide-react';
+import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2, Loader2, AlertTriangle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from "@/lib/utils";
 
@@ -120,12 +120,13 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
             <ImageWithFallback src={agent.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${agent.name}`} alt={agent.name} className="w-full h-full object-cover" />
           </div>
           {/* Status indicator - only show for running or paused */}
-          {(isRunning || agent.status === 'paused' || agent.status === 'queued') && (
+          {(isRunning || agent.status === 'paused' || agent.status === 'queued' || agent.status === 'error') && (
             <div className={cn(
               "absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-[2px] border-[var(--bg-surface-variant)] group-hover:border-[var(--bg-tertiary)] transition-colors",
               isRunning && "bg-green-500",
               agent.status === 'paused' && "bg-red-500",
-              agent.status === 'queued' && "bg-amber-500"
+              agent.status === 'queued' && "bg-amber-500",
+              agent.status === 'error' && "bg-red-600"
             )}>
               {(isRunning || agent.status === 'queued') && (
                 <span className={cn(
@@ -209,6 +210,11 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
                       ETA: {queuedEtaLabel}
                     </span>
                   )}
+                </span>
+              ) : agent.status === 'error' ? (
+                <span className="flex items-center gap-1.5 text-red-500 font-semibold text-[12px]">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Agent setup failed. Check files/services and retry.
                 </span>
               ) : agent.description}
             </p>

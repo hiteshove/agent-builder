@@ -19,7 +19,7 @@ const AGENT_TYPE_BY_OUTPUT_FORMAT: Record<string, AgentType> = {
 };
 
 const KNOWN_AGENT_TYPES = new Set<AgentType>(['voice', 'chat', 'iframe', 'api', 'dashboard']);
-const KNOWN_AGENT_STATUSES = new Set<AgentStatus>(['idle', 'running', 'paused', 'draft', 'queued', 'stopped']);
+const KNOWN_AGENT_STATUSES = new Set<AgentStatus>(['idle', 'running', 'paused', 'draft', 'queued', 'stopped', 'error']);
 const DEFAULT_QUEUE_DURATION_MS = 4 * 60_000;
 
 function normalizeAgentType(rawType?: string | null, outputFormat?: string | null): AgentType {
@@ -39,6 +39,9 @@ function normalizeAgentType(rawType?: string | null, outputFormat?: string | nul
 function normalizeAgentStatus(rawStatus: unknown, isActive?: boolean): AgentStatus {
   if (typeof rawStatus === 'string') {
     const normalizedStatus = rawStatus.toLowerCase();
+    if (normalizedStatus === 'failed') {
+      return 'error';
+    }
     if (KNOWN_AGENT_STATUSES.has(normalizedStatus as AgentStatus)) {
       return normalizedStatus as AgentStatus;
     }

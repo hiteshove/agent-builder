@@ -236,7 +236,8 @@ export type AgentStatus =
   | 'paused'
   | 'draft'
   | 'queued'
-  | 'stopped';
+  | 'stopped'
+  | 'error';
 
 export type AgentCreationQueueStatus = 'creating' | 'queued' | 'completed' | 'failed';
 

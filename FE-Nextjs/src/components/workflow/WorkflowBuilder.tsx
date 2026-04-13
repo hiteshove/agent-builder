@@ -205,6 +205,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
             estimatedDurationSeconds: normalizedAgent.typeConfig?.estimatedDurationSeconds,
           }));
           toast.success('Agent queued for creation.');
+        } else if (normalizedAgent.status === 'error') {
+          dispatch(updateCreationQueueItem({ id: tempId, status: 'failed', agentId: normalizedAgent.id }));
+          toast.error('Agent creation failed. Please check knowledge file accessibility and AI service health, then retry.');
         } else {
           dispatch(updateCreationQueueItem({ id: tempId, status: 'completed', agentId: normalizedAgent.id }));
           setTimeout(() => dispatch(removeFromCreationQueue(tempId)), 3000);
