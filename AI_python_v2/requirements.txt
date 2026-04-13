@@ -1,12 +1,37 @@
-﻿fastapi>=0.109.0
+﻿# =============================================================================
+# AI RAG Service - Optimized Dependencies
+# =============================================================================
+
+# Web Framework
+fastapi>=0.109.0
 uvicorn>=0.27.0
 python-multipart>=0.0.6
 pydantic>=2.5.3
+
+# AI/LLM
 anthropic>=0.18.1
+openai>=1.12.0
+
+# Vector Database (uses OpenAI embeddings, not local models)
 chromadb>=0.4.22
-sentence-transformers>=2.3.1
+
+# HTTP Client
 aiohttp>=3.9.1
-beautifulsoup4>=4.12.3
-sqlalchemy>=2.0.25
+httpx>=0.26.0
+
+# Document Processing
 pymupdf>=1.24.0
 pypdf>=4.0.1
+beautifulsoup4>=4.12.3
+
+# Database (for future use)
+sqlalchemy>=2.0.25
+
+# Utilities
+python-dotenv>=1.0.0
+certifi>=2024.2.2
+
+# =============================================================================
+# REMOVED: sentence-transformers (unused - we use OpenAI embeddings)
+# This was causing 20+ minute builds due to PyTorch download
+# =============================================================================
