@@ -4,13 +4,14 @@ AI RAG Service - Clean Agent-Based API
 
 PRODUCTION ENDPOINTS (For Sourav/Backend):
 ------------------------------------------
-1. POST /agents/{agentId}/ingest  → Ingest files (TOKEN REQUIRED)
-2. GET  /agents/{agentId}/status/{jobId} → Check progress
-3. POST /agents/{agentId}/query   → RAG query
+1. POST /agents/{agentId}/ingest        -> Ingest files (TOKEN REQUIRED)
+2. GET  /agents/{agentId}/status/{jobId} -> Check progress
+3. POST /agents/{agentId}/query/search  -> Vector search only (NO LLM)
+4. POST /agents/{agentId}/query/rag     -> Full RAG with Claude
 
 INFRASTRUCTURE:
 ---------------
-- GET /health → Health check
+- GET /health -> Health check
 
 TOKEN SETUP:
 ------------
@@ -25,6 +26,12 @@ import asyncio
 import logging
 import time
 import aiohttp
+import ssl
+
+# SSL context for bypassing certificate verification (corporate proxy)
+ssl_context = ssl.create_default_context()
+ssl_context.check_hostname = False
+ssl_context.verify_mode = ssl.CERT_NONE
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -51,9 +58,9 @@ logger = logging.getLogger(__name__)
 
 
 # =============================================================================
-# 🔑 INGESTION TOKEN - MUST MATCH BETWEEN BACKEND AND AI
+# INGESTION TOKEN - MUST MATCH BETWEEN BACKEND AND AI
 # =============================================================================
-# 
+#
 # Backend .env (Sourav):   AI_INGESTION_BACKEND_TOKEN="sk-ant-ingest-1-xxx..."
 # AI .env (This service):  AI_INGESTION_BACKEND_TOKEN="sk-ant-ingest-1-xxx..."
 #
@@ -63,7 +70,7 @@ logger = logging.getLogger(__name__)
 # =============================================================================
 
 AI_INGESTION_BACKEND_TOKEN = os.getenv(
-    "AI_INGESTION_BACKEND_TOKEN", 
+    "AI_INGESTION_BACKEND_TOKEN",
     "sk-ant-ingest-1-OAynTW6UBPDaehhtU5z46oe1ozqbqYso78Xp1F46EqA4HLxC2fpinLe_HzKs1iqaYRKcDVrQHcqZQr3QiJG4CQ-azOC8QAA_"
 )
 BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://localhost:8000")
@@ -86,21 +93,21 @@ test_files_storage: Dict[str, bytes] = {}  # For local testing only
 
 async def verify_ingestion_token(x_ingestion_token: str = Header(None, alias="X-Ingestion-Token")) -> bool:
     """
-    🔑 Verify ingestion token from Backend
-    
+    Verify ingestion token from Backend
+
     Backend sends: X-Ingestion-Token: <token>
     AI validates: token == AI_INGESTION_BACKEND_TOKEN
-    
+
     ONLY used by: POST /agents/{agentId}/ingest
     """
     if not x_ingestion_token:
         raise HTTPException(status_code=401, detail="Missing X-Ingestion-Token header")
-    
+
     if x_ingestion_token != AI_INGESTION_BACKEND_TOKEN:
         logger.warning("Invalid ingestion token - mismatch")
         raise HTTPException(status_code=401, detail="Invalid ingestion token")
-    
-    logger.info("✅ Ingestion token validated")
+
+    logger.info("Ingestion token validated")
     return True
 
 
@@ -116,24 +123,31 @@ def get_agent_collection_name(workspace_id: str, agent_id: str) -> str:
 def get_agent_rag_engine(workspace_id: str, agent_id: str) -> RAGEngine:
     """Get or create RAG engine for agent"""
     collection_name = get_agent_collection_name(workspace_id, agent_id)
-    
+
     if collection_name not in rag_engines:
         agent_index = page_index.get_user_index(collection_name)
         rag_engines[collection_name] = create_rag_engine(page_index=agent_index, cache_enabled=True)
         logger.info(f"Created RAG engine for agent: {agent_id}")
-    
+
     return rag_engines[collection_name]
 
 
 async def download_file_from_url(url: str, timeout: int = 120) -> bytes:
     """Download file from URL (S3 signed URL or HTTP URL)"""
     try:
+        # Rewrite localhost URLs to Docker network names
+        if "localhost:8000" in url:
+            url = url.replace("localhost:8000", "nest-app:8000")
+            logger.info(f"Rewritten URL to Docker network: {url}")
+        if "localhost:8001" in url:
+            url = url.replace("localhost:8001", "ai-service:8001")
+        
         headers = {}
         # Add ingestion token for internal backend requests
         if AI_INGESTION_BACKEND_TOKEN and ("nest-app" in url or "localhost:8000" in url or "ingestion-download" in url):
             headers["X-Ingestion-Token"] = AI_INGESTION_BACKEND_TOKEN
-        
-        async with aiohttp.ClientSession() as session:
+
+        async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=ssl_context)) as session:
             async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=timeout)) as response:
                 if response.status != 200:
                     raise Exception(f"Download failed: status {response.status}")
@@ -145,6 +159,7 @@ async def download_file_from_url(url: str, timeout: int = 120) -> bytes:
     except Exception as e:
         logger.error(f"Download error: {e}")
         raise
+
 
 async def notify_nest_ingestion_callback(
     agent_id: str,
@@ -164,7 +179,7 @@ async def notify_nest_ingestion_callback(
 
     for attempt in range(1, max_attempts + 1):
         try:
-            async with aiohttp.ClientSession() as session:
+            async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=ssl_context)) as session:
                 async with session.post(
                     callback_url,
                     json=payload,
@@ -174,7 +189,7 @@ async def notify_nest_ingestion_callback(
                     response_text = await response.text()
                     if 200 <= response.status < 300:
                         logger.info(
-                            f"✅ Callback sent to Nest (attempt {attempt}) "
+                            f"Callback sent to Nest (attempt {attempt}) "
                             f"agent:{agent_id} status:{payload.get('status')}"
                         )
                         return True
@@ -190,7 +205,7 @@ async def notify_nest_ingestion_callback(
 
         await asyncio.sleep(attempt * 1.5)
 
-    logger.error(f"❌ Failed to send callback to Nest after {max_attempts} attempts")
+    logger.error(f"Failed to send callback to Nest after {max_attempts} attempts")
     return False
 
 
@@ -201,33 +216,34 @@ async def notify_nest_ingestion_callback(
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global page_index, file_processor
-    
+
     page_index = create_multi_tenant_index("./chroma_db", batch_size=100)
     file_processor = create_file_processor()
-    
+
     # Check required environment variables
     anthropic_key = os.getenv("ANTHROPIC_API_KEY")
     ingestion_token = os.getenv("AI_INGESTION_BACKEND_TOKEN")
-    
+
     logger.info("=" * 60)
-    logger.info("✅ AI RAG Service Started")
+    logger.info("AI RAG Service Started")
     logger.info("=" * 60)
     logger.info("ENVIRONMENT:")
-    logger.info(f"  - ANTHROPIC_API_KEY: {'✅ Set' if anthropic_key else '❌ Missing!'}")
-    logger.info(f"  - AI_INGESTION_BACKEND_TOKEN: {'✅ Set' if ingestion_token else '⚠️ Using default'}")
+    logger.info(f"  - ANTHROPIC_API_KEY: {'Set' if anthropic_key else 'Missing!'}")
+    logger.info(f"  - AI_INGESTION_BACKEND_TOKEN: {'Set' if ingestion_token else 'Using default'}")
     logger.info(f"  - BACKEND_API_URL: {BACKEND_API_URL}")
     logger.info("=" * 60)
-    logger.info("PRODUCTION ENDPOINTS (For Sourav):")
-    logger.info("  1. POST /agents/{agentId}/ingest  [TOKEN REQUIRED]")
+    logger.info("PRODUCTION ENDPOINTS:")
+    logger.info("  1. POST /agents/{agentId}/ingest         [TOKEN REQUIRED]")
     logger.info("  2. GET  /agents/{agentId}/status/{jobId}")
-    logger.info("  3. POST /agents/{agentId}/query")
+    logger.info("  3. POST /agents/{agentId}/query/search   [Vector Search - FREE]")
+    logger.info("  4. POST /agents/{agentId}/query/rag      [RAG + Claude - PAID]")
     logger.info("=" * 60)
-    
+
     if not anthropic_key:
-        logger.warning("⚠️ ANTHROPIC_API_KEY not set! Query endpoint will fail.")
-    
+        logger.warning("ANTHROPIC_API_KEY not set! /query/rag endpoint will fail.")
+
     yield
-    
+
     logger.info("Shutting down AI RAG Service")
 
 
@@ -237,8 +253,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AI RAG Service",
-    description="Agent-based RAG API. Only 3 endpoints for Backend integration.",
-    version="3.0.0",
+    description="Agent-based RAG API with dual query modes: Vector Search (free) and RAG (paid).",
+    version="4.0.0",
     lifespan=lifespan
 )
 
@@ -307,7 +323,19 @@ class SourceInfo(BaseModel):
     docType: str
 
 
-class QueryResponse(BaseModel):
+# Response for Vector Search (no LLM)
+class SearchResponse(BaseModel):
+    """Response for vector search only - no LLM, returns raw chunks"""
+    query: str
+    results: List[SourceInfo]
+    totalResults: int
+    latencyMs: int
+    agentType: str = "page_index"
+
+
+# Response for RAG (with LLM)
+class RAGResponse(BaseModel):
+    """Response for full RAG - includes LLM-generated answer"""
     query: str
     answer: str
     confidence: int
@@ -321,6 +349,7 @@ class QueryResponse(BaseModel):
     cacheHitType: Optional[str] = None
     guardrailTriggered: bool
     guardrailReason: Optional[str] = None
+    agentType: str = "rag"
 
 
 # =============================================================================
@@ -333,13 +362,17 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "AI RAG Service",
-        "version": "3.0.0",
-        "timestamp": datetime.now().isoformat()
+        "version": "4.0.0",
+        "timestamp": datetime.now().isoformat(),
+        "endpoints": {
+            "search": "/agents/{agentId}/query/search",
+            "rag": "/agents/{agentId}/query/rag"
+        }
     }
 
 
 # =============================================================================
-# 🔴 ENDPOINT 1: INGEST (TOKEN REQUIRED)
+# ENDPOINT 1: INGEST (TOKEN REQUIRED)
 # =============================================================================
 
 @app.post("/agents/{agent_id}/ingest", response_model=IngestResponse, tags=["Production API"])
@@ -350,22 +383,22 @@ async def ingest_files(
     authenticated: bool = Depends(verify_ingestion_token)
 ):
     """
-    🔐 INGEST FILES (TOKEN REQUIRED)
-    
+    INGEST FILES (TOKEN REQUIRED)
+
     Header: X-Ingestion-Token: <same-token-as-backend>
-    
+
     - Downloads files from URLs
     - Processes and embeds into ChromaDB
     - Returns jobId for status polling
     """
     if agent_id != request.agentId:
         raise HTTPException(status_code=400, detail="Agent ID mismatch")
-    
+
     if not request.files:
         raise HTTPException(status_code=400, detail="No files provided")
-    
+
     job_id = f"job_{agent_id}_{int(time.time())}"
-    
+
     ingestion_jobs[job_id] = {
         "jobId": job_id,
         "agentId": request.agentId,
@@ -381,30 +414,30 @@ async def ingest_files(
         "startedAt": datetime.now().isoformat(),
         "completedAt": None
     }
-    
+
     async def process_ingestion():
         try:
             ingestion_jobs[job_id]["status"] = "running"
             ingestion_jobs[job_id]["stage"] = "downloading"
             ingestion_jobs[job_id]["progress"] = 5
-            
+
             collection_name = get_agent_collection_name(request.workspaceId, request.agentId)
             all_pages = []
             files_processed = 0
             file_results = []
-            
+
             for file_info in request.files:
                 try:
                     ingestion_jobs[job_id]["stage"] = f"downloading: {file_info.filename}"
                     content = await download_file_from_url(file_info.downloadUrl)
-                    
+
                     ingestion_jobs[job_id]["stage"] = f"processing: {file_info.filename}"
                     progress_base = 10 + (files_processed / len(request.files)) * 50
                     ingestion_jobs[job_id]["progress"] = int(progress_base)
-                    
+
                     file_type = file_processor.get_mime_type(file_info.mimeType)
                     documents = file_processor.process_file(content, file_info.filename, file_type)
-                    
+
                     for doc in documents:
                         all_pages.append({
                             "page_id": f"{file_info.fileId}_{doc.doc_id}",
@@ -422,7 +455,7 @@ async def ingest_files(
                                 **(doc.metadata or {})
                             }
                         })
-                    
+
                     files_processed += 1
                     ingestion_jobs[job_id]["filesProcessed"] = files_processed
                     logger.info(f"Processed: {file_info.filename} ({len(documents)} chunks)")
@@ -434,7 +467,7 @@ async def ingest_files(
                         "status": "completed",
                         "chunksIndexed": len(documents),
                     })
-                    
+
                 except Exception as e:
                     logger.error(f"Error processing {file_info.filename}: {e}")
                     file_results.append({
@@ -446,7 +479,7 @@ async def ingest_files(
                         "chunksIndexed": 0,
                         "error": str(e),
                     })
-            
+
             if not all_pages:
                 ingestion_jobs[job_id]["status"] = "failed"
                 ingestion_jobs[job_id]["error"] = "No content extracted from files"
@@ -468,32 +501,32 @@ async def ingest_files(
                     },
                 )
                 return
-            
+
             ingestion_jobs[job_id]["stage"] = "embedding"
             ingestion_jobs[job_id]["progress"] = 60
-            
+
             def progress_callback(current, total):
                 progress = 60 + int((current / total) * 35)
                 ingestion_jobs[job_id]["progress"] = progress
-            
+
             result = page_index.add_pages_batch(
                 user_id=collection_name,
                 pages=all_pages,
                 progress_callback=progress_callback
             )
-            
+
             total_chunks = result.get("total_chunks", 0)
-            
+
             if collection_name in rag_engines:
                 rag_engines[collection_name].invalidate_cache(collection_name)
-            
+
             ingestion_jobs[job_id]["status"] = "ready"
             ingestion_jobs[job_id]["stage"] = "completed"
             ingestion_jobs[job_id]["progress"] = 100
             ingestion_jobs[job_id]["chunksIndexed"] = total_chunks
             ingestion_jobs[job_id]["completedAt"] = datetime.now().isoformat()
-            
-            logger.info(f"✅ Ingestion completed: {job_id} ({total_chunks} chunks)")
+
+            logger.info(f"Ingestion completed: {job_id} ({total_chunks} chunks)")
             await notify_nest_ingestion_callback(
                 request.agentId,
                 {
@@ -512,7 +545,7 @@ async def ingest_files(
                     },
                 },
             )
-            
+
         except Exception as e:
             logger.error(f"Ingestion failed: {e}")
             ingestion_jobs[job_id]["status"] = "failed"
@@ -534,9 +567,9 @@ async def ingest_files(
                     "files": [],
                 },
             )
-    
+
     background_tasks.add_task(process_ingestion)
-    
+
     return IngestResponse(
         jobId=job_id,
         agentId=request.agentId,
@@ -546,53 +579,131 @@ async def ingest_files(
 
 
 # =============================================================================
-# 🟢 ENDPOINT 2: STATUS (NO TOKEN)
+# ENDPOINT 2: STATUS (NO TOKEN)
 # =============================================================================
 
 @app.get("/agents/{agent_id}/status/{job_id}", response_model=StatusResponse, tags=["Production API"])
 async def get_ingestion_status(agent_id: str, job_id: str):
     """
-    📊 GET INGESTION STATUS (NO TOKEN)
-    
+    GET INGESTION STATUS (NO TOKEN)
+
     Poll this endpoint to track progress.
-    Status: queued → running → ready/failed
+    Status: queued -> running -> ready/failed
     """
     if job_id not in ingestion_jobs:
         raise HTTPException(status_code=404, detail="Job not found")
-    
+
     job = ingestion_jobs[job_id]
-    
+
     if job["agentId"] != agent_id:
         raise HTTPException(status_code=404, detail="Job not found for this agent")
-    
+
     return StatusResponse(**job)
 
 
 # =============================================================================
-# 🟢 ENDPOINT 3: QUERY (NO TOKEN)
+# ENDPOINT 3: VECTOR SEARCH ONLY (NO LLM - FREE)
 # =============================================================================
 
-@app.post("/agents/{agent_id}/query", response_model=QueryResponse, tags=["Production API"])
-async def query_agent(agent_id: str, request: QueryRequest):
+@app.post("/agents/{agent_id}/query/search", response_model=SearchResponse, tags=["Query API"])
+async def query_search(agent_id: str, request: QueryRequest):
     """
-    🔍 RAG QUERY (NO TOKEN)
-    
-    Query agent's knowledge base.
-    Returns answer with sources and confidence.
+    VECTOR SEARCH ONLY (NO TOKEN, NO LLM)
+
+    Returns matching document chunks from ChromaDB.
+    - Fast response
+    - No API cost (no LLM call)
+    - Returns raw text chunks with relevance scores
+
+    Use this for:
+    - Quick lookups
+    - Cost-sensitive applications
+    - When you want raw source text
+    """
+    start_time = time.time()
+
+    if agent_id != request.agentId:
+        raise HTTPException(status_code=400, detail="Agent ID mismatch")
+
+    collection_name = get_agent_collection_name(request.workspaceId, request.agentId)
+    agent_index = page_index.get_user_index(collection_name)
+    stats = agent_index.get_stats()
+
+    if stats.get("total_chunks", 0) == 0:
+        return SearchResponse(
+            query=request.query,
+            results=[],
+            totalResults=0,
+            latencyMs=int((time.time() - start_time) * 1000),
+            agentType="page_index"
+        )
+
+    # Perform vector search only
+    search_results = agent_index.search(
+        query=request.query,
+        n_results=request.nResults
+    )
+
+    # Convert to SourceInfo format
+    results = []
+    for result in search_results:
+        # Extract content snippet (first 500 chars)
+        content_snippet = result.content[:500] if result.content else ""
+        if len(result.content) > 500:
+            content_snippet += "..."
+
+        results.append(SourceInfo(
+            url=result.url or "",
+            title=result.title or "",
+            contentSnippet=content_snippet,
+            relevanceScore=round(1 - result.score, 4) if result.score else 0,  # Convert distance to similarity
+            docType=result.metadata.get("doc_type", "unknown") if result.metadata else "unknown"
+        ))
+
+    latency_ms = int((time.time() - start_time) * 1000)
+    logger.info(f"Search query completed: {len(results)} results in {latency_ms}ms")
+
+    return SearchResponse(
+        query=request.query,
+        results=results,
+        totalResults=len(results),
+        latencyMs=latency_ms,
+        agentType="page_index"
+    )
+
+
+# =============================================================================
+# ENDPOINT 4: RAG QUERY (WITH LLM - PAID)
+# =============================================================================
+
+@app.post("/agents/{agent_id}/query/rag", response_model=RAGResponse, tags=["Query API"])
+async def query_rag(agent_id: str, request: QueryRequest):
+    """
+    RAG QUERY WITH CLAUDE (NO TOKEN)
+
+    Full RAG pipeline:
+    1. Vector search in ChromaDB
+    2. Claude generates answer from context
+    3. Returns answer with sources and confidence
+
+    Use this for:
+    - Intelligent Q&A
+    - When you need synthesized answers
+    - Complex queries requiring reasoning
     """
     if agent_id != request.agentId:
         raise HTTPException(status_code=400, detail="Agent ID mismatch")
-    
+
     if not os.getenv("ANTHROPIC_API_KEY"):
         raise HTTPException(status_code=500, detail="ANTHROPIC_API_KEY not configured")
-    
+
     rag_engine = get_agent_rag_engine(request.workspaceId, request.agentId)
     collection_name = get_agent_collection_name(request.workspaceId, request.agentId)
     agent_index = page_index.get_user_index(collection_name)
     stats = agent_index.get_stats()
-    
+
     if stats.get("total_chunks", 0) == 0:
-        return QueryResponse(
+        return RAGResponse(
             query=request.query,
             answer="This agent has no indexed content. Please upload documents first.",
             confidence=0,
@@ -605,16 +716,17 @@ async def query_agent(agent_id: str, request: QueryRequest):
             cacheHit=False,
             cacheHitType=None,
             guardrailTriggered=True,
-            guardrailReason="No indexed content"
+            guardrailReason="No indexed content",
+            agentType="rag"
         )
-    
+
     response = rag_engine.query(
         user_query=request.query,
         user_id=collection_name,
         n_results=request.nResults,
         skip_cache=request.skipCache
     )
-    
+
     sources = [
         SourceInfo(
             url=s.url,
@@ -625,8 +737,8 @@ async def query_agent(agent_id: str, request: QueryRequest):
         )
         for s in response.sources
     ]
-    
-    return QueryResponse(
+
+    return RAGResponse(
         query=response.query,
         answer=response.answer,
         confidence=response.confidence,
@@ -639,21 +751,42 @@ async def query_agent(agent_id: str, request: QueryRequest):
         cacheHit=response.cache_hit,
         cacheHitType=response.cache_hit_type,
         guardrailTriggered=response.guardrail_triggered,
-        guardrailReason=response.guardrail_reason
+        guardrailReason=response.guardrail_reason,
+        agentType="rag"
     )
 
 
+
+
 # =============================================================================
-# 🧪 LOCAL TESTING ENDPOINTS (Not for Production)
+# BACKWARD COMPATIBLE ENDPOINT (For existing Backend integration)
+# =============================================================================
+
+@app.post("/agents/{agent_id}/query", response_model=RAGResponse, tags=["Production API"])
+async def query_agent_legacy(agent_id: str, request: QueryRequest):
+    """
+    LEGACY RAG QUERY (Backward Compatible)
+    
+    This endpoint maintains backward compatibility with existing Backend.
+    Internally calls the new /query/rag endpoint.
+    
+    For new integrations, use:
+    - /query/search - Vector search only (FREE)
+    - /query/rag - Full RAG with Claude (PAID)
+    """
+    return await query_rag(agent_id, request)
+
+# =============================================================================
+# LOCAL TESTING ENDPOINTS (Not for Production)
 # =============================================================================
 
 @app.post("/test/files/upload", tags=["Local Testing"])
 async def test_upload_file(file: UploadFile = File(...)):
-    """🧪 Upload file → Get URL for testing /ingest"""
+    """Upload file -> Get URL for testing /ingest"""
     file_id = f"test_{int(time.time())}_{file.filename}"
     content = await file.read()
     test_files_storage[file_id] = content
-    
+
     return {
         "fileId": file_id,
         "filename": file.filename,
@@ -664,18 +797,18 @@ async def test_upload_file(file: UploadFile = File(...)):
 
 @app.get("/test/files/{file_id}", tags=["Local Testing"])
 async def test_download_file(file_id: str):
-    """🧪 Serve uploaded test file"""
+    """Serve uploaded test file"""
     if file_id not in test_files_storage:
         raise HTTPException(status_code=404, detail="File not found")
-    
+
     content = test_files_storage[file_id]
     filename = file_id.split("_", 2)[-1] if "_" in file_id else file_id
-    
+
     content_type = "application/octet-stream"
     if filename.endswith(".csv"): content_type = "text/csv"
     elif filename.endswith(".pdf"): content_type = "application/pdf"
     elif filename.endswith(".txt"): content_type = "text/plain"
-    
+
     return Response(content=content, media_type=content_type)
 
 

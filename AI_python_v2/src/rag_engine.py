@@ -1,8 +1,8 @@
-"""
+﻿"""
 RAG Engine - Retrieval Augmented Generation (ENHANCED REASONING)
 - Retrieves relevant documents from Page Index
 - Generates answers using Claude
-- 🆕 ENHANCED REASONING with Chain of Thought
+- ðŸ†• ENHANCED REASONING with Chain of Thought
 - CACHING for performance and cost savings
 - GUARDRAILS to prevent hallucination
 - Source attribution and confidence scoring
@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from difflib import SequenceMatcher
 
+import httpx
 from anthropic import Anthropic
 from page_index import PageIndex, SearchResult
 
@@ -200,7 +201,7 @@ class RAGSource:
 
 @dataclass
 class ReasoningDetails:
-    """🆕 Enhanced reasoning breakdown"""
+    """ðŸ†• Enhanced reasoning breakdown"""
     retrieval_summary: str  # What was retrieved
     relevance_analysis: str  # How relevant the sources are
     sources_breakdown: List[Dict]  # Details about each source
@@ -214,11 +215,11 @@ class ReasoningDetails:
     def to_string(self) -> str:
         """Convert to readable string"""
         parts = [
-            f"📥 Retrieval: {self.retrieval_summary}",
-            f"📊 Relevance: {self.relevance_analysis}",
-            f"🎯 Confidence: {self.confidence_factors}",
-            f"💡 Derivation: {self.answer_derivation}",
-            f"🧠 LLM Reasoning: {self.llm_reasoning}"
+            f"ðŸ“¥ Retrieval: {self.retrieval_summary}",
+            f"ðŸ“Š Relevance: {self.relevance_analysis}",
+            f"ðŸŽ¯ Confidence: {self.confidence_factors}",
+            f"ðŸ’¡ Derivation: {self.answer_derivation}",
+            f"ðŸ§  LLM Reasoning: {self.llm_reasoning}"
         ]
         return " | ".join(parts)
 
@@ -232,7 +233,7 @@ class RAGResponse:
     grounded: bool  # Is answer grounded in sources?
     sources: List[RAGSource]
     reasoning: str  # Simple string for backward compatibility
-    reasoning_details: Optional[Dict] = None  # 🆕 Enhanced reasoning
+    reasoning_details: Optional[Dict] = None  # ðŸ†• Enhanced reasoning
     retrieved_count: int = 0
     tokens_used: int = 0
     latency_ms: int = 0
@@ -254,7 +255,7 @@ class RAGResponse:
 class RAGEngine:
     """RAG Engine with Caching, Guardrails, and Enhanced Reasoning"""
     
-    # 🆕 ENHANCED SYSTEM PROMPT with Chain of Thought
+    # ðŸ†• ENHANCED SYSTEM PROMPT with Chain of Thought
     SYSTEM_PROMPT = """You are a helpful AI assistant that answers questions based ONLY on the provided context.
 
 CRITICAL GUARDRAILS - YOU MUST FOLLOW:
@@ -309,7 +310,12 @@ Your actual answer to the user's question here.
                  cache_dir: str = "./rag_cache"):
         """Initialize RAG Engine with cache"""
         self.page_index = page_index
-        self.client = Anthropic(api_key=api_key or os.getenv("ANTHROPIC_API_KEY"))
+        # SSL bypass for corporate proxy
+        http_client = httpx.Client(verify=False)
+        self.client = Anthropic(
+            api_key=api_key or os.getenv("ANTHROPIC_API_KEY"),
+            http_client=http_client
+        )
         self.model = model
         self.max_context_chunks = max_context_chunks
         self.max_tokens = max_tokens
@@ -338,7 +344,7 @@ Content: {result.content}
     
     def _parse_llm_response(self, raw_response: str) -> tuple:
         """
-        🆕 Parse LLM response to extract reasoning and answer
+        ðŸ†• Parse LLM response to extract reasoning and answer
         Returns: (answer, llm_reasoning)
         """
         # Try to extract reasoning section
@@ -365,7 +371,7 @@ Content: {result.content}
                                    confidence: int,
                                    guardrail_triggered: bool) -> ReasoningDetails:
         """
-        🆕 Build comprehensive reasoning details (Option B + C)
+        ðŸ†• Build comprehensive reasoning details (Option B + C)
         """
         # Retrieval Summary
         retrieval_summary = f"Retrieved {len(search_results)} chunks"
@@ -413,7 +419,7 @@ Content: {result.content}
             confidence_factors.append("Single source (limited corroboration)")
         
         if guardrail_triggered:
-            confidence_factors.append("⚠️ Guardrail triggered - possible information gap")
+            confidence_factors.append("âš ï¸ Guardrail triggered - possible information gap")
         
         confidence_factors_str = "; ".join(confidence_factors)
         
@@ -559,7 +565,7 @@ Content: {result.content}
             raw_response = llm_response.content[0].text
             tokens_used = llm_response.usage.input_tokens + llm_response.usage.output_tokens
             
-            # 🆕 Parse response to extract answer and reasoning
+            # ðŸ†• Parse response to extract answer and reasoning
             answer, llm_reasoning = self._parse_llm_response(raw_response)
             
         except Exception as e:
@@ -606,7 +612,7 @@ Content: {result.content}
         # Step 8: Calculate confidence
         confidence = self._calculate_confidence(search_results, answer)
         
-        # Step 9: 🆕 Build ENHANCED reasoning (Option B + C)
+        # Step 9: ðŸ†• Build ENHANCED reasoning (Option B + C)
         reasoning_details = self._build_enhanced_reasoning(
             search_results=search_results,
             llm_reasoning=llm_reasoning,
@@ -642,7 +648,7 @@ Content: {result.content}
         if self.cache_enabled:
             self.cache.set(user_query, user_id, response.to_dict())
         
-        logger.info(f"✅ Query processed with enhanced reasoning in {latency_ms}ms")
+        logger.info(f"âœ… Query processed with enhanced reasoning in {latency_ms}ms")
         
         return response
     

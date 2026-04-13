@@ -16,3 +16,6 @@ rag_cache/
 .vscode/
 .idea/
 .env
+
+# AI Service env (contains secrets)
+AI_python_v2/.env

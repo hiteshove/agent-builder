@@ -1,4 +1,4 @@
-"""
+﻿"""
 Page Index Service - ChromaDB Vector Storage (OPTIMIZED)
 - BATCH EMBEDDING for faster processing
 - Stores crawled pages with embeddings
@@ -22,6 +22,40 @@ from chromadb.utils import embedding_functions
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+import httpx
+from openai import OpenAI
+
+class SSLBypassOpenAIEmbedding:
+    """Custom OpenAI embedding function with SSL bypass for corporate proxies"""
+    
+    def __init__(self, api_key: str, model_name: str = "text-embedding-3-small"):
+        self.api_key = api_key
+        self.model_name = model_name
+        self._model_name = model_name
+        # Create OpenAI client with SSL verification disabled
+        http_client = httpx.Client(verify=False)
+        self.client = OpenAI(api_key=api_key, http_client=http_client)
+    
+    def name(self) -> str:
+        """Return the name of the embedding function"""
+        return f"SSLBypassOpenAI_{self._model_name}"
+    
+    def __call__(self, input: List[str]) -> List[List[float]]:
+        """Generate embeddings for input texts (used for indexing)"""
+        if not input:
+            return []
+        response = self.client.embeddings.create(model=self.model_name, input=input)
+        return [item.embedding for item in response.data]
+    
+    def embed_query(self, input: List[str]) -> List[List[float]]:
+        """Generate embeddings for query (used for searching)"""
+        return self.__call__(input)
+    
+    def embed_documents(self, input: List[str]) -> List[List[float]]:
+        """Generate embeddings for documents"""
+        return self.__call__(input)
+
 
 
 @dataclass
@@ -90,9 +124,9 @@ class PageIndex:
         )
 
         # Use OpenAI for embeddings
-        self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
-            api_key=os.getenv("OPENAI_API_KEY"),
-            model_name="text-embedding-3-small"
+        self.embedding_fn = SSLBypassOpenAIEmbedding(
+            api_key=os.getenv('OPENAI_API_KEY'),
+            model_name='text-embedding-3-small'
         )
 
         # Get or create collection
@@ -543,9 +577,9 @@ class MultiTenantPageIndex:
         )
 
         # Embedding function (shared across collections) - OpenAI
-        self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
-            api_key=os.getenv("OPENAI_API_KEY"),
-            model_name="text-embedding-3-small"
+        self.embedding_fn = SSLBypassOpenAIEmbedding(
+            api_key=os.getenv('OPENAI_API_KEY'),
+            model_name='text-embedding-3-small'
         )
 
         # Cache of user indices
