@@ -70,6 +70,15 @@ export class AgentController {
   }
 
   /**
+   * Retry failed agent creation/ingestion
+   * POST /agents/:id/retry-creation
+   */
+  @Post(':id/retry-creation')
+  retryCreation(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.agentService.retryCreation(id, user.id);
+  }
+
+  /**
    * Update an agent
    * PATCH /agents/:id
    */

@@ -378,6 +378,57 @@ function DashboardContent() {
         }
     };
 
+    const handleRetryAgentCreation = async (agent: Agent) => {
+        if (agent.status !== 'error') {
+            toast.info('Retry is only available for failed agents.');
+            return;
+        }
+
+        const existingQueueItem = creationQueue.find((item) => item.agentId === agent.id);
+        if (existingQueueItem) {
+            dispatch(updateCreationQueueItem({
+                id: existingQueueItem.id,
+                status: 'queued',
+                createdAt: Date.now(),
+            }));
+        } else {
+            dispatch(addToCreationQueue({
+                id: `retry-${agent.id}-${Date.now()}`,
+                name: agent.name,
+                status: 'queued',
+                agentId: agent.id,
+                createdAt: Date.now(),
+            }));
+        }
+
+        try {
+            const response = await api.retryAgentCreation(agent.id);
+            const retryData = response.data;
+            const queueItem = creationQueue.find((item) => item.agentId === agent.id);
+            if (queueItem && retryData?.typeConfig) {
+                dispatch(updateCreationQueueItem({
+                    id: queueItem.id,
+                    status: 'queued',
+                    estimatedCompletionAt: retryData.typeConfig.estimatedCompletionAt,
+                    estimatedQueueSeconds: retryData.typeConfig.estimatedQueueSeconds,
+                    estimatedDurationSeconds: retryData.typeConfig.estimatedDurationSeconds,
+                }));
+            }
+            toast.success(`${agent.name} retry started.`);
+            await fetchAgents();
+        } catch (error) {
+            const message = getErrorMessage(error) || 'Failed to retry agent creation';
+            toast.error(message);
+            const queueItem = creationQueue.find((item) => item.agentId === agent.id);
+            if (queueItem) {
+                dispatch(updateCreationQueueItem({
+                    id: queueItem.id,
+                    status: 'failed',
+                }));
+            }
+        }
+    };
+
     return (
         <>
             <ManageWorkspacesDialog
@@ -403,6 +454,7 @@ function DashboardContent() {
                 onSelectAgent={(agent) => router.push(`/agent/${agent.id}${isMock ? '?mock=true' : ''}`)}
                 onCreateAgent={handleAgentCreated}
                 onStartStopAgent={handleStartStopAgent}
+                onRetryAgentCreation={handleRetryAgentCreation}
                 onEditAgent={handleEditAgent}
                 onDeleteAgent={handleDeleteAgent}
                 workspaces={workspaces}

@@ -25,7 +25,6 @@ import type {
   CompanyMember,
   InviteMemberResponse,
   KnowledgeBaseFile,
-  KnowledgeBaseUploadResponse,
   KnowledgeBaseDeleteResponse,
   KnowledgeBaseBulkDeleteResponse,
   UploadBatchResponse,
@@ -473,6 +472,13 @@ export const api = {
    */
   createAgent: async (agentData: CreateAgentRequest): Promise<ApiResponse<Agent>> => {
     return post<Agent>("/agents", agentData);
+  },
+
+  /**
+   * Retry failed agent creation/ingestion
+   */
+  retryAgentCreation: async (agentId: string): Promise<ApiResponse<Agent>> => {
+    return post<Agent>(`/agents/${agentId}/retry-creation`, {});
   },
 
   /**

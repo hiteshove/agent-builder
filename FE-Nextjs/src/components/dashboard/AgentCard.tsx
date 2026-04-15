@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2, Loader2, AlertTriangle } from 'lucide-react';
+import { Mic, MessageSquare, Globe, Server, Gauge, MoreVertical, Play, Square, Pencil, Trash2, Loader2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from "@/lib/utils";
 
@@ -35,11 +35,12 @@ interface AgentCardProps {
   agent: Agent;
   onClick: (agent: Agent) => void;
   onStartStop?: (agent: Agent) => void;
+  onRetryCreation?: (agent: Agent) => void;
   onEdit?: (agent: Agent, data: { name: string; description: string }) => void;
   onDelete?: (agent: Agent) => void;
 }
 
-export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartStop, onEdit, onDelete }) => {
+export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartStop, onRetryCreation, onEdit, onDelete }) => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [editName, setEditName] = useState(agent.name);
@@ -78,6 +79,11 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
     setEditName(agent.name);
     setEditDescription(agent.description);
     setIsEditModalOpen(true);
+  };
+
+  const handleRetryClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onRetryCreation?.(agent);
   };
 
   const handleEditSave = () => {
@@ -187,6 +193,15 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
                   <Pencil className="w-4 h-4 text-blue-500" />
                   <span>Edit</span>
                 </DropdownMenuItem>
+                {agent.status === 'error' && (
+                  <DropdownMenuItem
+                    onClick={handleRetryClick}
+                    className="flex items-center gap-2 cursor-pointer text-amber-600 hover:bg-amber-500/10 focus:bg-amber-500/10"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Retry creation</span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem 
                   onClick={handleDeleteClick}
                   className="flex items-center gap-2 cursor-pointer text-red-500 hover:bg-red-500/10 focus:bg-red-500/10"

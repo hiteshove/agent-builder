@@ -33,6 +33,21 @@ export class AgentService {
     'API': 'api',
   };
 
+  private buildIngestionDownloadUrl(fileId: string, sourceUrl?: string | null) {
+    if (sourceUrl && sourceUrl.trim().length > 0) {
+      return sourceUrl;
+    }
+
+    const backendBaseUrl = this.configService.get<string>(
+      'BACKEND_BASE_URL',
+      `http://localhost:${this.configService.get<number>('PORT', 8000)}`,
+    );
+    const ingestionToken = this.configService.get<string>('AI_INGESTION_BACKEND_TOKEN', '');
+    return `${backendBaseUrl}/knowledge-base/ingestion-download/${fileId}?token=${encodeURIComponent(
+      ingestionToken,
+    )}`;
+  }
+
   /**
    * Creates a new agent from the 4-step workflow builder payload.
    * Persists the full workflowConfig, creates a linked AgentQueueJob with
@@ -121,23 +136,11 @@ export class AgentService {
         },
       });
 
-      const backendBaseUrl = this.configService.get<string>(
-        'BACKEND_BASE_URL',
-        `http://localhost:${this.configService.get<number>('PORT', 8000)}`,
-      );
-
-      const ingestionToken = this.configService.get<string>('AI_INGESTION_BACKEND_TOKEN', '');
-
       ingestionFiles = kbFiles.map((file) => ({
         fileId: file.id,
         filename: file.filename,
         mimeType: file.mimeType,
-        downloadUrl:
-          file.sourceUrl && file.sourceUrl.trim().length > 0
-            ? file.sourceUrl
-            : `${backendBaseUrl}/knowledge-base/ingestion-download/${file.id}?token=${encodeURIComponent(
-                ingestionToken,
-              )}`,
+        downloadUrl: this.buildIngestionDownloadUrl(file.id, file.sourceUrl),
       }));
     }
 
@@ -319,6 +322,115 @@ export class AgentService {
       ingestionRunId: run.id,
       externalJobId: callback.jobId,
       status: callback.status,
+    };
+  }
+
+  async retryCreation(id: string, userId: string) {
+    const agent = await this.prisma.agent.findUnique({
+      where: { id },
+      select: { id: true, workspaceId: true, status: true, name: true },
+    });
+    if (!agent) throw new NotFoundException('Agent not found');
+
+    const decision = await this.permissionsService.check({
+      userId,
+      permission: 'AGENT_EDIT' as any,
+      scope: { type: 'workspace', workspaceId: agent.workspaceId },
+    });
+    if (!decision.allowed) {
+      throw new ForbiddenException('You do not have permission to retry this agent');
+    }
+
+    if (agent.status !== 'error') {
+      throw new BadRequestException('Retry is only available for failed agents');
+    }
+
+    const linkedFiles = await (this.prisma as any).agentKnowledgeBaseFile.findMany({
+      where: { agentId: id },
+      select: { knowledgeBaseFileId: true },
+    });
+    if (!linkedFiles.length) {
+      throw new BadRequestException('No knowledge base files linked to this agent');
+    }
+
+    const fileIds = linkedFiles.map((file) => file.knowledgeBaseFileId);
+    const kbFiles = await this.prisma.knowledgeBaseFile.findMany({
+      where: {
+        id: { in: fileIds },
+        workspaceId: agent.workspaceId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        filename: true,
+        mimeType: true,
+        sourceUrl: true,
+      },
+    });
+
+    if (!kbFiles.length) {
+      throw new BadRequestException('Linked knowledge base files are no longer available');
+    }
+
+    const ingestionFiles: AgentIngestionSourceFile[] = kbFiles.map((file) => ({
+      fileId: file.id,
+      filename: file.filename,
+      mimeType: file.mimeType,
+      downloadUrl: this.buildIngestionDownloadUrl(file.id, file.sourceUrl),
+    }));
+
+    const estimatedQueueSeconds = 240;
+    const estimatedCompletionAt = new Date(Date.now() + estimatedQueueSeconds * 1000);
+
+    await (this.prisma as any).agent.update({
+      where: { id },
+      data: {
+        status: 'queued',
+        isActive: false,
+        queueJob: {
+          upsert: {
+            create: {
+              estimatedCompletionAt,
+              estimatedQueueSeconds,
+              completedAt: null,
+            },
+            update: {
+              estimatedCompletionAt,
+              estimatedQueueSeconds,
+              completedAt: null,
+            },
+          },
+        },
+      },
+    });
+
+    await this.agentIngestionQueue.add(
+      AGENT_INGESTION_JOB,
+      {
+        agentId: id,
+        userId,
+        workspaceId: agent.workspaceId,
+        files: ingestionFiles,
+      },
+      {
+        jobId: `agent_ingestion_retry_${id}_${Date.now()}`,
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: { age: 600 },
+        removeOnFail: { age: 3600 },
+      },
+    );
+
+    this.logger.log(`Retry queued for failed agent:${id} (${agent.name})`);
+
+    return {
+      success: true,
+      id,
+      status: 'queued',
+      typeConfig: {
+        estimatedCompletionAt,
+        estimatedQueueSeconds,
+      },
     };
   }
 

@@ -21,6 +21,7 @@ interface DashboardProps {
   onSelectAgent: (agent: Agent) => void;
   onCreateAgent: (agentData: Partial<Agent>) => void;
   onStartStopAgent?: (agent: Agent) => void;
+  onRetryAgentCreation?: (agent: Agent) => void;
   onEditAgent?: (agent: Agent, data: { name: string; description: string }) => void;
   onDeleteAgent?: (agent: Agent) => void;
   workspaces: Workspace[];
@@ -40,6 +41,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onSelectAgent,
   onCreateAgent,
   onStartStopAgent,
+  onRetryAgentCreation,
   onEditAgent,
   onDeleteAgent,
   workspaces,
@@ -373,6 +375,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             agent={agent}
                             onClick={() => onSelectAgent(agent)}
                             onStartStop={onStartStopAgent}
+                            onRetryCreation={onRetryAgentCreation}
                             onEdit={onEditAgent}
                             onDelete={onDeleteAgent}
                           />
