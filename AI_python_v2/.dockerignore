@@ -1,75 +1,13 @@
-﻿# =============================================================================
-# AI Service - Docker Ignore (Optimized)
-# =============================================================================
-
-# Python cache
-__pycache__/
+__pycache__
 *.pyc
 *.pyo
-*.pyd
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-*.egg-info/
-.eggs/
-
-# Virtual environments
-.venv/
-venv/
-env/
-ENV/
-
-# Environment files (secrets)
+*.env
 .env
 .env.*
-!.env.example
-
-# Data directories (mounted as volumes, not copied)
-chroma_db/
-rag_cache/
-user_data/
-crawled_data/
-data/
-
-# Version control
-.git/
-.gitignore
-.gitattributes
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS files
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Documentation (not needed in container)
-*.md
-docs/
-README*
-
-# Test files
-tests/
-test_*.py
-*_test.py
-pytest.ini
-.coverage
-htmlcov/
-
-# Build artifacts
-dist/
-build/
-*.egg
-
-# Backup files
-*.backup
-*.bak
-*.old
-
-# Logs
 *.log
-logs/
+.git
+.gitignore
+venv
+.venv
+*.md
+tests

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Page Index Service - ChromaDB Vector Storage (OPTIMIZED)
 - BATCH EMBEDDING for faster processing
 - Stores crawled pages with embeddings
@@ -25,6 +25,13 @@ logger = logging.getLogger(__name__)
 
 import httpx
 from openai import OpenAI
+
+# Voyage AI for alternative embeddings
+try:
+    import voyageai
+    VOYAGE_AVAILABLE = True
+except ImportError:
+    VOYAGE_AVAILABLE = False
 
 class SSLBypassOpenAIEmbedding:
     """Custom OpenAI embedding function with SSL bypass for corporate proxies"""
@@ -55,6 +62,89 @@ class SSLBypassOpenAIEmbedding:
     def embed_documents(self, input: List[str]) -> List[List[float]]:
         """Generate embeddings for documents"""
         return self.__call__(input)
+
+
+class SSLBypassVoyageEmbedding:
+    """Custom Voyage AI embedding function with SSL bypass for corporate proxies"""
+    
+    def __init__(self, api_key: str, model_name: str = "voyage-2"):
+        self.api_key = api_key
+        self.model_name = model_name
+        self._model_name = model_name
+        # Create Voyage client with SSL bypass
+        import requests
+        session = requests.Session()
+        session.verify = False
+        self.client = voyageai.Client(api_key=api_key)
+        # Monkey-patch the client's session to disable SSL
+        if hasattr(self.client, '_session'):
+            self.client._session.verify = False
+        # Alternative: Set environment variable
+        import os
+        os.environ['CURL_CA_BUNDLE'] = ''
+        os.environ['REQUESTS_CA_BUNDLE'] = ''
+        import urllib3
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    
+    def name(self) -> str:
+        """Return the name of the embedding function"""
+        return f"SSLBypassVoyage_{self._model_name}"
+    
+    def __call__(self, input: List[str]) -> List[List[float]]:
+        """Generate embeddings for input texts (used for indexing)"""
+        if not input:
+            return []
+        # Use requests with SSL bypass instead of voyageai client
+        import requests
+        response = requests.post(
+            "https://api.voyageai.com/v1/embeddings",
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json"
+            },
+            json={"input": input, "model": self.model_name},
+            verify=False
+        )
+        response.raise_for_status()
+        data = response.json()
+        return [item["embedding"] for item in data["data"]]
+    
+    def embed_query(self, input: List[str]) -> List[List[float]]:
+        """Generate embeddings for query (used for searching)"""
+        return self.__call__(input)
+    
+    def embed_documents(self, input: List[str]) -> List[List[float]]:
+        """Generate embeddings for documents"""
+        return self.__call__(input)
+
+
+def get_embedding_function():
+    """
+    Factory function to get embedding provider based on ENV.
+    Reads from ROOT .env via environment variables.
+    
+    ENV Variables:
+        EMBEDDING_PROVIDER: 'voyage' or 'openai' (default: 'openai')
+        VOYAGE_API_KEY: Voyage AI API key
+        OPENAI_API_KEY: OpenAI API key
+    """
+    provider = os.getenv("EMBEDDING_PROVIDER", "openai").lower()
+    
+    if provider == "voyage":
+        api_key = os.getenv("VOYAGE_API_KEY")
+        if not api_key:
+            raise ValueError("VOYAGE_API_KEY not set in environment")
+        if not VOYAGE_AVAILABLE:
+            raise ImportError("voyageai package not installed")
+        logger.info(f"Using Voyage AI embeddings (model: voyage-2)")
+        return SSLBypassVoyageEmbedding(api_key=api_key, model_name="voyage-2")
+    else:
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise ValueError("OPENAI_API_KEY not set in environment")
+        logger.info(f"Using OpenAI embeddings (model: text-embedding-3-small)")
+        return SSLBypassOpenAIEmbedding(api_key=api_key, model_name="text-embedding-3-small")
+
 
 
 
@@ -123,11 +213,8 @@ class PageIndex:
             )
         )
 
-        # Use OpenAI for embeddings
-        self.embedding_fn = SSLBypassOpenAIEmbedding(
-            api_key=os.getenv('OPENAI_API_KEY'),
-            model_name='text-embedding-3-small'
-        )
+        # Use embedding provider from ENV
+        self.embedding_fn = get_embedding_function()
 
         # Get or create collection
         self.collection = self.client.get_or_create_collection(
@@ -576,11 +663,8 @@ class MultiTenantPageIndex:
             )
         )
 
-        # Embedding function (shared across collections) - OpenAI
-        self.embedding_fn = SSLBypassOpenAIEmbedding(
-            api_key=os.getenv('OPENAI_API_KEY'),
-            model_name='text-embedding-3-small'
-        )
+        # Embedding function (shared across collections) - uses ENV provider
+        self.embedding_fn = get_embedding_function()
 
         # Cache of user indices
         self._user_indices: Dict[str, PageIndex] = {}

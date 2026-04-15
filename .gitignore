@@ -19,3 +19,16 @@ rag_cache/
 
 # AI Service env (contains secrets)
 AI_python_v2/.env
+
+# Backup files
+*.backup
+*.old
+
+# Test files
+test_*.json
+query_*.json
+ingest_*.json
+*_proof*.txt
+backend-logs.txt
+test.txt
+test_policy.txt
