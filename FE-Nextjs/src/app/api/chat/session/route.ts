@@ -8,7 +8,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://nest-app:8000';
+const BACKEND_API_URL =
+  process.env.BACKEND_URL ||
+  process.env.BACKEND_API_URL ||
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  'http://nest-app:8000';
 
 export async function POST(req: NextRequest) {
   try {
