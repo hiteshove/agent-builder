@@ -90,6 +90,25 @@ export const KnowledgeBase: React.FC = () => {
     return documents.filter(d => d.parentId === folderId).length;
   }, [documents]);
   const getFolderContents = useCallback((folderId: string) => documents.filter(d => d.parentId === folderId), [documents]);
+  const collectDescendantIds = useCallback((folderId: string): string[] => {
+    const descendants: string[] = [];
+    const stack = [folderId];
+
+    while (stack.length > 0) {
+      const currentId = stack.pop();
+      if (!currentId) continue;
+
+      const children = documents.filter((doc) => doc.parentId === currentId);
+      for (const child of children) {
+        descendants.push(child.id);
+        if (child.type === 'folder') {
+          stack.push(child.id);
+        }
+      }
+    }
+
+    return descendants;
+  }, [documents]);
 
   // Get folder path for display (e.g., "Home > Parent > Current")
   const getFolderPath = useCallback((folderId: string): string => {
@@ -198,9 +217,12 @@ export const KnowledgeBase: React.FC = () => {
       message: `Are you sure you want to delete ${selectedIds.size} item${selectedIds.size > 1 ? 's' : ''}? This action cannot be undone.`,
       confirmLabel: "Yes",
       action: async () => {
+        const idsToRemove = new Set(idsToDelete);
+        setDocuments((previous) => previous.filter((doc) => !idsToRemove.has(doc.id)));
         const response = await api.deleteKnowledgeBaseItems(idsToDelete);
         if (response.error) {
           toast.error(`Failed to delete items: ${response.error}`);
+          await refreshDocuments();
           return;
         }
 
@@ -255,12 +277,26 @@ export const KnowledgeBase: React.FC = () => {
         : `Are you sure you want to delete "${doc.name}"?`,
       confirmLabel: "Yes",
       action: async () => {
+        const idsToRemove = new Set<string>([doc.id]);
+        if (doc.type === 'folder') {
+          for (const descendantId of collectDescendantIds(doc.id)) {
+            idsToRemove.add(descendantId);
+          }
+        }
+        setDocuments((previous) => previous.filter((item) => !idsToRemove.has(item.id)));
+
         const response = await api.deleteKnowledgeBaseFile(doc.id);
         if (response.error) {
           toast.error(`Failed to delete: ${response.error}`);
+          await refreshDocuments();
           return;
         }
         if (selectedFile?.id === doc.id) setSelectedFile(null);
+        setSelectedIds((previous) => {
+          const next = new Set(previous);
+          idsToRemove.forEach((id) => next.delete(id));
+          return next;
+        });
         await refreshDocuments();
         toast.success("Deleted successfully");
       }

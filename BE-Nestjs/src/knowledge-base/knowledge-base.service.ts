@@ -152,10 +152,14 @@ export class KnowledgeBaseService {
         workspaceId: true,
         uploadedBy: true,
         mimeType: true,
+        deletedAt: true,
       },
     });
 
     if (!fileRecord) {
+      throw new NotFoundException('File not found');
+    }
+    if ((fileRecord as any).deletedAt) {
       throw new NotFoundException('File not found');
     }
 
@@ -176,7 +180,7 @@ export class KnowledgeBaseService {
 
     const uniqueItemIds = Array.from(new Set(itemIds));
     const items = await this.prisma.knowledgeBaseFile.findMany({
-      where: { id: { in: uniqueItemIds } },
+      where: { id: { in: uniqueItemIds }, deletedAt: null as any },
       select: { id: true, workspaceId: true },
     });
 
@@ -217,7 +221,7 @@ export class KnowledgeBaseService {
     await this.assertPermission(userId, workspaceId, 'KB_VIEW');
 
     const files = await this.prisma.knowledgeBaseFile.findMany({
-      where: { workspaceId },
+      where: { workspaceId, deletedAt: null as any },
       // @ts-ignore - 'name' and 'parentId' exist in updated Prisma schema
       select: {
         id: true,
@@ -243,6 +247,9 @@ export class KnowledgeBaseService {
     if (!file) {
       throw new NotFoundException('File not found');
     }
+    if ((file as any).deletedAt) {
+      throw new NotFoundException('File not found');
+    }
 
     await this.assertPermission(userId, file.workspaceId, 'KB_VIEW');
 
@@ -259,10 +266,14 @@ export class KnowledgeBaseService {
         filePath: true,
         workspaceId: true,
         mimeType: true,
+        deletedAt: true,
       },
     });
 
     if (!file) {
+      throw new NotFoundException('File not found');
+    }
+    if ((file as any).deletedAt) {
       throw new NotFoundException('File not found');
     }
 
@@ -295,10 +306,14 @@ export class KnowledgeBaseService {
         name: true,
         filePath: true,
         mimeType: true,
+        deletedAt: true,
       },
     });
 
     if (!file) {
+      throw new NotFoundException('File not found');
+    }
+    if ((file as any).deletedAt) {
       throw new NotFoundException('File not found');
     }
 
@@ -320,7 +335,7 @@ export class KnowledgeBaseService {
     await this.assertPermission(userId, workspaceId, 'KB_VIEW');
 
     const currentCount = await this.prisma.knowledgeBaseFile.count({
-      where: { workspaceId }
+      where: { workspaceId, deletedAt: null as any }
     });
 
     return {
@@ -455,6 +470,9 @@ export class KnowledgeBaseService {
       if (!parent) {
         throw new BadRequestException('Parent folder not found');
       }
+      if ((parent as any).deletedAt) {
+        throw new BadRequestException('Parent folder not found');
+      }
 
       if (parent.workspaceId !== workspaceId) {
         throw new BadRequestException('Parent folder is in different workspace');
@@ -502,6 +520,9 @@ export class KnowledgeBaseService {
     if (!item) {
       throw new NotFoundException('Item not found');
     }
+    if ((item as any).deletedAt) {
+      throw new NotFoundException('Item not found');
+    }
 
     await this.assertPermission(userId, item.workspaceId, 'KB_EDIT');
 
@@ -528,6 +549,9 @@ export class KnowledgeBaseService {
         });
 
         if (!parent) {
+          throw new BadRequestException('Target folder not found');
+        }
+        if ((parent as any).deletedAt) {
           throw new BadRequestException('Target folder not found');
         }
 
@@ -567,7 +591,7 @@ export class KnowledgeBaseService {
     await this.assertPermission(userId, workspaceId, 'KB_VIEW');
 
     const children = await this.prisma.knowledgeBaseFile.findMany({
-      where: { workspaceId, parentId },
+      where: { workspaceId, parentId, deletedAt: null as any },
       select: {
         id: true,
         filename: true,
@@ -590,7 +614,7 @@ export class KnowledgeBaseService {
     if (childIds.length > 0) {
       const grouped = await this.prisma.knowledgeBaseFile.groupBy({
         by: ['parentId'],
-        where: { workspaceId, parentId: { in: childIds } },
+        where: { workspaceId, parentId: { in: childIds }, deletedAt: null as any },
         _count: { _all: true },
       });
 
@@ -618,7 +642,7 @@ export class KnowledgeBaseService {
     const uniqueItemIds = Array.from(new Set(itemIds));
 
     const items = await this.prisma.knowledgeBaseFile.findMany({
-      where: { id: { in: uniqueItemIds } },
+      where: { id: { in: uniqueItemIds }, deletedAt: null as any },
       select: { id: true, workspaceId: true, mimeType: true, parentId: true },
     });
 
@@ -648,6 +672,9 @@ export class KnowledgeBaseService {
       if (!targetParent) {
         throw new BadRequestException('Target folder not found');
       }
+      if ((targetParent as any).deletedAt) {
+        throw new BadRequestException('Target folder not found');
+      }
       if (targetParent.workspaceId !== workspaceId) {
         throw new BadRequestException('Target folder is in different workspace');
       }
@@ -672,7 +699,7 @@ export class KnowledgeBaseService {
     });
 
     const updated = await this.prisma.knowledgeBaseFile.findMany({
-      where: { id: { in: uniqueItemIds } },
+      where: { id: { in: uniqueItemIds }, deletedAt: null as any },
       select: {
         id: true,
         filename: true,
@@ -722,7 +749,7 @@ export class KnowledgeBaseService {
       ids.add(currentId);
 
       const children = await this.prisma.knowledgeBaseFile.findMany({
-        where: { workspaceId, parentId: currentId },
+        where: { workspaceId, parentId: currentId, deletedAt: null as any },
         select: { id: true },
       });
 
