@@ -127,6 +127,26 @@ function AgentPageContent({ id }: { id: string }) {
 
     if (!agent) return null;
 
+    if (agent.status === 'error') {
+        return (
+            <div className="flex h-full items-center justify-center bg-[var(--bg-primary)] px-6">
+                <div className="max-w-xl rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-8 text-center">
+                    <h2 className="text-xl font-bold text-[var(--text-primary)]">Agent setup failed</h2>
+                    <p className="mt-3 text-sm text-[var(--text-muted)]">
+                        {agent.description || 'This agent failed during ingestion. Please go back and retry with existing or new knowledge base files.'}
+                    </p>
+                    <button
+                        onClick={() => router.push(`/dashboard${isMock ? '?mock=true' : ''}`)}
+                        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2 text-sm font-semibold text-[var(--text-inverse)] hover:opacity-90"
+                    >
+                        <ArrowLeft className="h-4 w-4" />
+                        Back to Dashboard
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     if (agent.type === 'chat' || !agent.type) {
         return (
             <ChatInterface

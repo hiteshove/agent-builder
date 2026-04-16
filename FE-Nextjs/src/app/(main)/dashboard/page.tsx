@@ -15,6 +15,8 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { api } from '@/lib/api-client';
 import { useMockMode, mockApi } from '@/lib/mock-mode';
 import { getCreationQueueRemainingMs, normalizeDashboardResponse, normalizeUpdatedAgent } from '@/lib/agent-contract';
+import { KnowledgeBasePickerModal } from '@/components/workflow/KnowledgeBasePickerModal';
+import type { KnowledgeBaseFile } from '@/types/api';
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed';
 const MIN_QUEUE_REFRESH_DELAY_MS = 5_000;
@@ -72,6 +74,9 @@ function DashboardContent() {
     const [nextQueueRefreshAtMs, setNextQueueRefreshAtMs] = useState<number | null>(null);
     const [queueRefreshBackoffStep, setQueueRefreshBackoffStep] = useState(0);
     const [currentTimeMs, setCurrentTimeMs] = useState(Date.now());
+    const [isRetryKbPickerOpen, setIsRetryKbPickerOpen] = useState(false);
+    const [retryTargetAgent, setRetryTargetAgent] = useState<Agent | null>(null);
+    const [kbFilesForRetry, setKbFilesForRetry] = useState<KnowledgeBaseFile[]>([]);
     const { canCreateWorkspace, canEditWorkspace, canDeleteWorkspace } = usePermissions();
     const completedQueueItemsRef = React.useRef<Set<string>>(new Set());
     const failedQueueItemsRef = React.useRef<Set<string>>(new Set());
@@ -378,7 +383,50 @@ function DashboardContent() {
         }
     };
 
-    const handleRetryAgentCreation = async (agent: Agent) => {
+    const handleRetryAgentCreation = async (agent: Agent, mode: 'existing' | 'new' = 'existing') => {
+        if (agent.status !== 'error') {
+            toast.info('Retry is only available for failed agents.');
+            return;
+        }
+
+        if (isMock) {
+            toast.info('Retry flow is disabled in mock mode.');
+            return;
+        }
+
+        const retryWithExisting = mode === 'existing'
+            ? true
+            : mode === 'new'
+                ? false
+                : window.confirm(
+                    'Retry with existing files?\n\nClick "OK" to reuse existing files.\nClick "Cancel" to choose new files.',
+                );
+
+        if (!retryWithExisting) {
+            if (!currentWorkspace?.id) {
+                toast.error('Workspace not found.');
+                return;
+            }
+            try {
+                const filesResponse = await api.getKnowledgeBaseFiles(currentWorkspace.id);
+                const files = (filesResponse.data ?? []).filter((item) => item.type !== 'folder');
+                if (!files.length) {
+                    toast.error('No knowledge base files available. Upload files first.');
+                    return;
+                }
+                setRetryTargetAgent(agent);
+                setKbFilesForRetry(files);
+                setIsRetryKbPickerOpen(true);
+            } catch (error) {
+                toast.error(getErrorMessage(error) || 'Failed to load knowledge base files');
+            }
+            return;
+        }
+
+        await triggerRetryAgentCreation(agent, undefined);
+    };
+
+    const triggerRetryAgentCreation = async (agent: Agent, selectedFileIds?: string[]) => {
         if (agent.status !== 'error') {
             toast.info('Retry is only available for failed agents.');
             return;
@@ -402,7 +450,9 @@ function DashboardContent() {
         }
 
         try {
-            const response = await api.retryAgentCreation(agent.id);
+            const response = await api.retryAgentCreation(agent.id, {
+                fileIds: selectedFileIds,
+            });
             const retryData = response.data;
             const queueItem = creationQueue.find((item) => item.agentId === agent.id);
             if (queueItem && retryData?.typeConfig) {
@@ -429,6 +479,21 @@ function DashboardContent() {
         }
     };
 
+    const handleRetryKbSelect = async (files: KnowledgeBaseFile[]) => {
+        setIsRetryKbPickerOpen(false);
+        const targetAgent = retryTargetAgent;
+        setRetryTargetAgent(null);
+        if (!targetAgent) {
+            return;
+        }
+        if (!files.length) {
+            toast.info('Retry cancelled.');
+            return;
+        }
+        const fileIds = files.map((file) => file.id);
+        await triggerRetryAgentCreation(targetAgent, fileIds);
+    };
+
     return (
         <>
             <ManageWorkspacesDialog
@@ -451,7 +516,13 @@ function DashboardContent() {
                 error={error}
                 creationQueue={creationQueue}
                 nextRefreshLabel={nextRefreshLabel}
-                onSelectAgent={(agent) => router.push(`/agent/${agent.id}${isMock ? '?mock=true' : ''}`)}
+                onSelectAgent={(agent) => {
+                    if (agent.status === 'error') {
+                        toast.error('This agent failed ingestion. Retry creation before opening chat.');
+                        return;
+                    }
+                    router.push(`/agent/${agent.id}${isMock ? '?mock=true' : ''}`);
+                }}
                 onCreateAgent={handleAgentCreated}
                 onStartStopAgent={handleStartStopAgent}
                 onRetryAgentCreation={handleRetryAgentCreation}
@@ -462,6 +533,16 @@ function DashboardContent() {
                 onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
                 onOpenManageWorkspaces={() => setIsManageWorkspacesOpen(true)}
                 onRefreshAgents={fetchAgents}
+            />
+            <KnowledgeBasePickerModal
+                isOpen={isRetryKbPickerOpen}
+                onClose={() => {
+                    setIsRetryKbPickerOpen(false);
+                    setRetryTargetAgent(null);
+                }}
+                onSelect={handleRetryKbSelect}
+                files={kbFilesForRetry}
+                initialSelected={[]}
             />
         </>
     );

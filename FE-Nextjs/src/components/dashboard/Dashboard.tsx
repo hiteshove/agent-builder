@@ -21,7 +21,7 @@ interface DashboardProps {
   onSelectAgent: (agent: Agent) => void;
   onCreateAgent: (agentData: Partial<Agent>) => void;
   onStartStopAgent?: (agent: Agent) => void;
-  onRetryAgentCreation?: (agent: Agent) => void;
+  onRetryAgentCreation?: (agent: Agent, mode?: 'existing' | 'new') => void;
   onEditAgent?: (agent: Agent, data: { name: string; description: string }) => void;
   onDeleteAgent?: (agent: Agent) => void;
   workspaces: Workspace[];

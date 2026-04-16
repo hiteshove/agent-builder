@@ -474,8 +474,13 @@ export const api = {
   /**
    * Retry failed agent creation/ingestion
    */
-  retryAgentCreation: async (agentId: string): Promise<ApiResponse<Agent>> => {
-    return post<Agent>(`/agents/${agentId}/retry-creation`, {});
+  retryAgentCreation: async (
+    agentId: string,
+    options?: { fileIds?: string[] }
+  ): Promise<ApiResponse<Agent>> => {
+    return post<Agent>(`/agents/${agentId}/retry-creation`, {
+      fileIds: options?.fileIds,
+    });
   },
 
   /**

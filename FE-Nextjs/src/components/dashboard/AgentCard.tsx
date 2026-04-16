@@ -35,7 +35,7 @@ interface AgentCardProps {
   agent: Agent;
   onClick: (agent: Agent) => void;
   onStartStop?: (agent: Agent) => void;
-  onRetryCreation?: (agent: Agent) => void;
+  onRetryCreation?: (agent: Agent, mode?: 'existing' | 'new') => void;
   onEdit?: (agent: Agent, data: { name: string; description: string }) => void;
   onDelete?: (agent: Agent) => void;
 }
@@ -83,7 +83,7 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
 
   const handleRetryClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onRetryCreation?.(agent);
+    onRetryCreation?.(agent, 'existing');
   };
 
   const handleEditSave = () => {
@@ -229,7 +229,7 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
               ) : agent.status === 'error' ? (
                 <span className="flex items-center gap-1.5 text-red-500 font-semibold text-[12px]">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  Agent setup failed. Check files/services and retry.
+                  {agent.description || 'Agent setup failed. Check files/services and retry.'}
                 </span>
               ) : agent.description}
             </p>
@@ -275,6 +275,28 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
             </div>
           </div>
           <DialogFooter>
+            {agent.status === 'error' && (
+              <>
+                <button
+                  onClick={() => {
+                    setIsEditModalOpen(false);
+                    onRetryCreation?.(agent, 'existing');
+                  }}
+                  className="px-4 py-2 rounded-lg text-amber-700 bg-amber-100 hover:bg-amber-200 transition-colors"
+                >
+                  Retry with existing files
+                </button>
+                <button
+                  onClick={() => {
+                    setIsEditModalOpen(false);
+                    onRetryCreation?.(agent, 'new');
+                  }}
+                  className="px-4 py-2 rounded-lg text-[var(--text-inverse)] bg-[var(--accent-primary)] hover:opacity-90 transition-colors"
+                >
+                  Retry with new files
+                </button>
+              </>
+            )}
             <button
               onClick={() => setIsEditModalOpen(false)}
               className="px-4 py-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] transition-colors"
