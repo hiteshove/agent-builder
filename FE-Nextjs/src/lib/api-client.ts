@@ -298,9 +298,6 @@ export const api = {
       formData,
       {
         skipCache: true,
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
       }
     );
   },

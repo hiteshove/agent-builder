@@ -364,7 +364,7 @@ export const KnowledgeBase: React.FC = () => {
   };
 
   // Allowed file types (matching backend)
-  const ALLOWED_FILE_TYPES = ['pdf', 'doc', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'csv'];
+  const ALLOWED_FILE_TYPES = ['pdf', 'csv', 'txt', 'text', 'md'];
 
   const validateFileType = (file: File): boolean => {
     const extension = file.name.split('.').pop()?.toLowerCase() || '';
@@ -411,7 +411,7 @@ export const KnowledgeBase: React.FC = () => {
     
     if (invalidFiles.length > 0) {
       const invalidNames = invalidFiles.map(f => f.name).join(', ');
-      toast.error(`Invalid file type(s): ${invalidNames}. Allowed: PDF, DOC, DOCX, TXT, JPG, JPEG, PNG, CSV`);
+      toast.error(`Invalid file type(s): ${invalidNames}. Allowed: PDF, CSV, TXT, TEXT, MD`);
     }
 
     if (validFiles.length === 0) {

@@ -75,6 +75,14 @@ const handleUnauthorized = (): void => {
 // Request interceptor to add auth token
 axiosInstance.interceptors.request.use(
   (config) => {
+    // Ensure multipart uploads are not forced to JSON content type.
+    if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+      if (config.headers) {
+        delete (config.headers as any)["Content-Type"];
+        delete (config.headers as any)["content-type"];
+      }
+    }
+
     const state = store.getState();
     let token = state.auth.token;
 

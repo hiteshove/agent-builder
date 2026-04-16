@@ -48,12 +48,19 @@ const makeRequest = async <T = unknown>(
   // Make the actual request
   const requestPromise = (async (): Promise<ApiResponse<T>> => {
     try {
+      const requestHeaders: Record<string, string> = { ...(headers || {}) };
+
+      // Let the browser/axios set multipart boundaries for FormData uploads.
+      if (typeof FormData !== "undefined" && data instanceof FormData) {
+        delete requestHeaders["Content-Type"];
+      }
+
       const response: AxiosResponse<T> = await axiosInstance.request({
         url: endpoint,
         method,
         data,
         params,
-        headers,
+        headers: requestHeaders,
       });
 
       return {
