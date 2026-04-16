@@ -161,6 +161,20 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     HardDrive, Github, FileText, MessageSquare, Trello, Cloud, Workflow, Database, Users, ListChecks
   };
 
+  const createdAtLabel = (() => {
+    if (!agent.createdAt) return "Unknown";
+    const parsed = new Date(agent.createdAt);
+    return Number.isNaN(parsed.getTime()) ? "Unknown" : parsed.toLocaleString();
+  })();
+
+  const knowledgeModeLabel = (() => {
+    const decisionTree = agent.workflowConfig?.logic?.decisionTree?.toLowerCase() ?? "";
+    return decisionTree.includes("page index") ? "Page Index" : "RAG";
+  })();
+
+  const sourceTypeLabel =
+    agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
+
   const loadKnowledgeBaseFiles = async () => {
     if (!currentWorkspace?.id) return;
     if (kbFilesLoadedForWorkspaceRef.current === currentWorkspace.id) return;
@@ -1336,6 +1350,25 @@ You can embed this agent on your website using the iframe code below:`,
               <Share2 className="w-4 h-4" />
               Share
             </button>
+          )}
+        </div>
+      </div>
+
+      <div className="border-b border-[var(--border-primary)] bg-[var(--bg-card)] px-10 py-3">
+        <div className="mx-auto flex max-w-[720px] flex-wrap items-center gap-2 text-xs">
+          <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+            Created: {createdAtLabel}
+          </span>
+          <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+            Mode: {knowledgeModeLabel}
+          </span>
+          <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+            Source: {sourceTypeLabel}
+          </span>
+          {agent.typeConfig?.sourcesDetail && (
+            <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+              Source Detail: {agent.typeConfig.sourcesDetail}
+            </span>
           )}
         </div>
       </div>

@@ -17,6 +17,22 @@ import { api } from '@/lib/api-client';
 import { MOCK_AGENTS } from '@/lib/mock-data/agents';
 import { normalizeAgent } from '@/lib/agent-contract';
 
+function formatDateLabel(dateValue?: string) {
+    if (!dateValue) return 'Unknown';
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) return 'Unknown';
+    return parsed.toLocaleString();
+}
+
+function getKnowledgeModeLabel(agent: Agent) {
+    const decisionTree = agent.workflowConfig?.logic?.decisionTree?.toLowerCase() ?? '';
+    return decisionTree.includes('page index') ? 'Page Index' : 'RAG';
+}
+
+function getSourceTypeLabel(agent: Agent) {
+    return agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || 'Not set';
+}
+
 function AgentPageContent({ id }: { id: string }) {
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -202,6 +218,25 @@ function AgentPageContent({ id }: { id: string }) {
                         <Share2 className="w-4 h-4" />
                         Share
                     </button>
+                </div>
+            </div>
+
+            <div className="border-b border-[var(--border-primary)] bg-[var(--bg-card)] px-10 py-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+                        Created: {formatDateLabel(agent.createdAt)}
+                    </span>
+                    <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+                        Mode: {getKnowledgeModeLabel(agent)}
+                    </span>
+                    <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+                        Source: {getSourceTypeLabel(agent)}
+                    </span>
+                    {agent.typeConfig?.sourcesDetail && (
+                        <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
+                            Source Detail: {agent.typeConfig.sourcesDetail}
+                        </span>
+                    )}
                 </div>
             </div>
 

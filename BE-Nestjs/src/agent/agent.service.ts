@@ -549,13 +549,22 @@ export class AgentService {
           isActive: agent.isActive,
           status: agent.status,
           executionCount: agent._count.executions,
+          createdAt: agent.createdAt,
           updatedAt: agent.updatedAt,
+          workflowConfig: agent.workflowConfig,
+          typeConfig: {
+            sourcesType: agent.typeConfig?.sourcesType,
+            sourcesDetail: agent.typeConfig?.sourcesDetail,
+            title: agent.typeConfig?.title,
+            description: agent.typeConfig?.description,
+            tags: agent.typeConfig?.tags ?? [],
+          },
         };
         if (agent.status === 'queued' && agent.queueJob) {
           return {
             ...base,
-            createdAt: agent.createdAt,
             typeConfig: {
+              ...(base.typeConfig ?? {}),
               estimatedCompletionAt: agent.queueJob.estimatedCompletionAt,
               estimatedQueueSeconds: agent.queueJob.estimatedQueueSeconds,
             },
@@ -635,6 +644,9 @@ export class AgentService {
       isActive: agent.isActive,
       status: agent.status,
       type: agent.type,
+      createdAt: agent.createdAt,
+      updatedAt: agent.updatedAt,
+      workflowConfig: agent.workflowConfig,
     };
 
     if (agent.typeConfig) {
