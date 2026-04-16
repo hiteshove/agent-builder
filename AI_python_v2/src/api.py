@@ -209,6 +209,28 @@ async def notify_nest_ingestion_callback(
     return False
 
 
+def build_ingestion_status_message(status: str, failure_reason: Optional[str] = None) -> str:
+    """Return a user-friendly ingestion status message for Nest callback payloads."""
+    if status == "failed":
+        return f"Agent setup failed: {failure_reason}" if failure_reason else "Agent setup failed."
+    if status == "ready":
+        return "Agent setup completed successfully."
+    if status == "running":
+        return "Agent ingestion is running."
+    if status == "queued":
+        return "Agent ingestion is queued."
+    return f"Ingestion status: {status}"
+
+
+def extract_failure_reason(file_results: List[Dict[str, Any]], fallback_error: Optional[str] = None) -> Optional[str]:
+    """Pick the most actionable failure reason from file-level errors, fallback to generic error."""
+    for result in file_results:
+        if result.get("status") == "failed" and result.get("error"):
+            filename = result.get("filename") or "unknown file"
+            return f"{filename}: {result.get('error')}"
+    return fallback_error
+
+
 # =============================================================================
 # STARTUP
 # =============================================================================
@@ -484,6 +506,7 @@ async def ingest_files(
                 ingestion_jobs[job_id]["status"] = "failed"
                 ingestion_jobs[job_id]["error"] = "No content extracted from files"
                 ingestion_jobs[job_id]["completedAt"] = datetime.now().isoformat()
+                failure_reason = extract_failure_reason(file_results, "No content extracted from files")
                 await notify_nest_ingestion_callback(
                     request.agentId,
                     {
@@ -496,6 +519,8 @@ async def ingest_files(
                         "filesProcessed": files_processed,
                         "totalChunksIndexed": 0,
                         "error": "No content extracted from files",
+                        "statusMessage": build_ingestion_status_message("failed", failure_reason),
+                        "failureReason": failure_reason,
                         "completedAt": ingestion_jobs[job_id]["completedAt"],
                         "files": file_results,
                     },
@@ -535,6 +560,7 @@ async def ingest_files(
                     "workspaceId": request.workspaceId,
                     "userId": request.userId,
                     "status": "ready",
+                    "statusMessage": build_ingestion_status_message("ready"),
                     "totalFiles": len(request.files),
                     "filesProcessed": files_processed,
                     "totalChunksIndexed": total_chunks,
@@ -551,6 +577,7 @@ async def ingest_files(
             ingestion_jobs[job_id]["status"] = "failed"
             ingestion_jobs[job_id]["error"] = str(e)
             ingestion_jobs[job_id]["completedAt"] = datetime.now().isoformat()
+            failure_reason = extract_failure_reason(file_results, str(e))
             await notify_nest_ingestion_callback(
                 request.agentId,
                 {
@@ -563,8 +590,10 @@ async def ingest_files(
                     "filesProcessed": ingestion_jobs[job_id].get("filesProcessed", 0),
                     "totalChunksIndexed": ingestion_jobs[job_id].get("chunksIndexed", 0),
                     "error": str(e),
+                    "statusMessage": build_ingestion_status_message("failed", failure_reason),
+                    "failureReason": failure_reason,
                     "completedAt": ingestion_jobs[job_id]["completedAt"],
-                    "files": [],
+                    "files": file_results,
                 },
             )
 
