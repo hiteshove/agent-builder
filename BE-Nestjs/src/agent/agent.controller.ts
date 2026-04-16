@@ -15,7 +15,8 @@ import {
   UpdateAgentDto, 
   QueryAgentDto,
   ExecuteAgentDto,
-  QueryExecutionDto
+  QueryExecutionDto,
+  RetryAgentCreationDto,
 } from './dto/agent.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -74,8 +75,12 @@ export class AgentController {
    * POST /agents/:id/retry-creation
    */
   @Post(':id/retry-creation')
-  retryCreation(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.agentService.retryCreation(id, user.id);
+  retryCreation(
+    @Param('id') id: string,
+    @Body() body: RetryAgentCreationDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.agentService.retryCreation(id, user.id, body);
   }
 
   /**

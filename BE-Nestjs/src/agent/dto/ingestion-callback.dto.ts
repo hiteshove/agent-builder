@@ -115,6 +115,14 @@ export class AgentIngestionCallbackDto {
 
   @IsOptional()
   @IsString()
+  statusMessage?: string;
+
+  @IsOptional()
+  @IsString()
+  failureReason?: string;
+
+  @IsOptional()
+  @IsString()
   completedAt?: string;
 
   @IsOptional()

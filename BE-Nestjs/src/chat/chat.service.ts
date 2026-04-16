@@ -19,6 +19,29 @@ export class ChatService {
     return this.configService.get<string>('ANTHROPIC_API_KEY');
   }
 
+  private isPageIndexMode(workflowConfig: any): boolean {
+    const decisionTree = workflowConfig?.logic?.decisionTree;
+    return typeof decisionTree === 'string' && decisionTree.toLowerCase().includes('page index');
+  }
+
+  private buildSearchModeResponse(aiData: any): string {
+    const results = Array.isArray(aiData?.results) ? aiData.results : [];
+    if (!results.length) {
+      return 'I could not find matching indexed content for this question.';
+    }
+
+    const topResults = results.slice(0, 3);
+    const bulletList = topResults
+      .map((item: any, index: number) => {
+        const title = item?.title || `Result ${index + 1}`;
+        const snippet = item?.contentSnippet || 'No snippet available.';
+        return `- **${title}**: ${snippet}`;
+      })
+      .join('\n');
+
+    return `I found these relevant indexed results:\n${bulletList}`;
+  }
+
   async startSession(dto: StartChatSessionDto, userId: string) {
     const agent = await this.prisma.agent.findFirst({
       where: {
@@ -106,7 +129,7 @@ export class ChatService {
 
     const agent = await this.prisma.agent.findUnique({
       where: { id: session.agentId },
-      select: { workspaceId: true, status: true },
+      select: { workspaceId: true, status: true, workflowConfig: true },
     });
     if (!agent) throw new NotFoundException('Agent not found');
 
@@ -118,7 +141,9 @@ export class ChatService {
       },
     });
 
-    const aiQueryUrl = `${this.getAiBaseUrl()}/agents/${session.agentId}/query`;
+    const isPageIndexMode = this.isPageIndexMode(agent.workflowConfig);
+    const queryPath = isPageIndexMode ? 'query/search' : 'query/rag';
+    const aiQueryUrl = `${this.getAiBaseUrl()}/agents/${session.agentId}/${queryPath}`;
     const anthropicApiKey = this.getAnthropicApiKey();
     try {
       const response = await axios.post(
@@ -142,11 +167,27 @@ export class ChatService {
       );
 
       const aiData = response.data || {};
+      const rawSources = (Array.isArray(aiData?.sources) ? aiData.sources : aiData?.results) || [];
+      const mappedSources = Array.isArray(rawSources)
+        ? rawSources.map((item: any, index: number) => ({
+            title:
+              item?.title ||
+              item?.fileName ||
+              item?.file_name ||
+              item?.source ||
+              `Result ${index + 1}`,
+            url: item?.url || item?.sourceUrl || item?.fileUrl,
+          }))
+        : [];
+      const responseText = isPageIndexMode
+        ? this.buildSearchModeResponse(aiData)
+        : aiData.answer || 'No response generated.';
+
       const botMessage = await (this.prisma as any).chatMessage.create({
         data: {
           sessionId: session.id,
           role: 'bot',
-          response: aiData.answer || 'No response generated.',
+          response: responseText,
           products: null,
           suggestions: null,
           categoryLabel: null,
@@ -159,6 +200,7 @@ export class ChatService {
         sessionId: session.id,
         response: botMessage.response,
         timestamp: botMessage.timestamp,
+        sources: mappedSources,
         suggestions: [],
         products: [],
       };

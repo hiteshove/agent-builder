@@ -139,3 +139,10 @@ export class QueryExecutionDto {
   @IsString()
   status?: string;
 }
+
+export class RetryAgentCreationDto {
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  fileIds?: string[];
+}

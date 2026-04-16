@@ -9,7 +9,8 @@ import {
   UpdateAgentDto, 
   QueryAgentDto,
   ExecuteAgentDto,
-  QueryExecutionDto
+  QueryExecutionDto,
+  RetryAgentCreationDto,
 } from './dto/agent.dto';
 import { CreateAgentTemplateDto, UpdateAgentTemplateDto } from './dto/agent-template.dto';
 import { AGENT_INGESTION_JOB, AGENT_INGESTION_QUEUE } from './queues/agent-ingestion.constants';
@@ -202,6 +203,15 @@ export class AgentService {
     const now = new Date();
     const completedAt = callback.completedAt ? new Date(callback.completedAt) : now;
     const files = callback.files ?? [];
+    const firstFileError = files.find((file) => file.error)?.error;
+    const failureReason = callback.failureReason ?? callback.error ?? firstFileError;
+    const statusMessage =
+      callback.statusMessage ??
+      (callback.status === 'failed'
+        ? `Agent setup failed${failureReason ? `: ${failureReason}` : '.'}`
+        : callback.status === 'ready'
+          ? 'Agent setup completed successfully.'
+          : `Ingestion status: ${callback.status}`);
     const totals = {
       totalFiles: callback.totalFiles ?? files.length,
       filesProcessed: callback.filesProcessed ?? files.length,
@@ -225,7 +235,7 @@ export class AgentService {
           totalFiles: totals.totalFiles,
           filesProcessed: totals.filesProcessed,
           totalChunks: totals.totalChunks,
-          error: callback.error,
+          error: failureReason,
           completedAt: callback.status === 'ready' || callback.status === 'failed' ? completedAt : null,
         },
         update: {
@@ -235,7 +245,7 @@ export class AgentService {
           totalFiles: totals.totalFiles,
           filesProcessed: totals.filesProcessed,
           totalChunks: totals.totalChunks,
-          error: callback.error,
+          error: failureReason,
           completedAt: callback.status === 'ready' || callback.status === 'failed' ? completedAt : null,
         },
       });
@@ -260,7 +270,14 @@ export class AgentService {
       }
 
       const metadataPatch = callback.agentMetaDataPatch ?? {};
-      const hasMetaPatch = Object.keys(metadataPatch).length > 0;
+      const metaPatchWithStatusMessage =
+        callback.status === 'failed'
+          ? {
+              ...metadataPatch,
+              description: metadataPatch.description ?? statusMessage,
+            }
+          : metadataPatch;
+      const hasMetaPatch = Object.keys(metaPatchWithStatusMessage).length > 0;
       if (hasMetaPatch) {
         const existingMeta = await (tx as any).agentMetaData.findUnique({
           where: { agentId },
@@ -270,13 +287,13 @@ export class AgentService {
         if (existingMeta) {
           await (tx as any).agentMetaData.update({
             where: { agentId },
-            data: metadataPatch,
+            data: metaPatchWithStatusMessage,
           });
         } else {
           await (tx as any).agentMetaData.create({
             data: {
               agentId,
-              ...metadataPatch,
+              ...metaPatchWithStatusMessage,
             },
           });
         }
@@ -322,10 +339,12 @@ export class AgentService {
       ingestionRunId: run.id,
       externalJobId: callback.jobId,
       status: callback.status,
+      statusMessage,
+      failureReason,
     };
   }
 
-  async retryCreation(id: string, userId: string) {
+  async retryCreation(id: string, userId: string, retryDto?: RetryAgentCreationDto) {
     const agent = await this.prisma.agent.findUnique({
       where: { id },
       select: { id: true, workspaceId: true, status: true, name: true },
@@ -345,15 +364,23 @@ export class AgentService {
       throw new BadRequestException('Retry is only available for failed agents');
     }
 
-    const linkedFiles = await (this.prisma as any).agentKnowledgeBaseFile.findMany({
-      where: { agentId: id },
-      select: { knowledgeBaseFileId: true },
-    });
-    if (!linkedFiles.length) {
-      throw new BadRequestException('No knowledge base files linked to this agent');
+    const requestedFileIds = retryDto?.fileIds?.filter(Boolean) ?? [];
+    const hasRequestedFileIds = requestedFileIds.length > 0;
+    let fileIds: string[] = [];
+
+    if (hasRequestedFileIds) {
+      fileIds = [...new Set(requestedFileIds)];
+    } else {
+      const linkedFiles = await (this.prisma as any).agentKnowledgeBaseFile.findMany({
+        where: { agentId: id },
+        select: { knowledgeBaseFileId: true },
+      });
+      if (!linkedFiles.length) {
+        throw new BadRequestException('No knowledge base files linked to this agent');
+      }
+      fileIds = linkedFiles.map((file) => file.knowledgeBaseFileId);
     }
 
-    const fileIds = linkedFiles.map((file) => file.knowledgeBaseFileId);
     const kbFiles = await this.prisma.knowledgeBaseFile.findMany({
       where: {
         id: { in: fileIds },
@@ -371,6 +398,9 @@ export class AgentService {
     if (!kbFiles.length) {
       throw new BadRequestException('Linked knowledge base files are no longer available');
     }
+    if (kbFiles.length !== fileIds.length) {
+      throw new BadRequestException('Some selected knowledge base files are not available');
+    }
 
     const ingestionFiles: AgentIngestionSourceFile[] = kbFiles.map((file) => ({
       fileId: file.id,
@@ -381,6 +411,19 @@ export class AgentService {
 
     const estimatedQueueSeconds = 240;
     const estimatedCompletionAt = new Date(Date.now() + estimatedQueueSeconds * 1000);
+
+    if (hasRequestedFileIds) {
+      await (this.prisma as any).agentKnowledgeBaseFile.deleteMany({
+        where: { agentId: id },
+      });
+      await (this.prisma as any).agentKnowledgeBaseFile.createMany({
+        data: fileIds.map((knowledgeBaseFileId) => ({
+          agentId: id,
+          knowledgeBaseFileId,
+        })),
+        skipDuplicates: true,
+      });
+    }
 
     await (this.prisma as any).agent.update({
       where: { id },
@@ -463,6 +506,7 @@ export class AgentService {
         where: whereClause,
         include: {
           queueJob: true,
+          typeConfig: true,
           _count: { select: { executions: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -495,7 +539,11 @@ export class AgentService {
         const base = {
           id: agent.id,
           name: agent.name,
-          description: agent.description,
+          description:
+            agent.status === 'error'
+              ? agent.typeConfig?.description ||
+                'Agent setup failed. Check file access and AI service logs, then retry.'
+              : agent.description,
           type: agent.type,
           role: agent.role,
           isActive: agent.isActive,
