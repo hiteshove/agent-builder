@@ -1,8 +1,10 @@
 ﻿"""
-RAG Engine - Retrieval Augmented Generation (ENHANCED REASONING)
+RAG Engine - Retrieval Augmented Generation (ENHANCED REASONING + RERANKER + CONVERSATIONAL)
 - Retrieves relevant documents from Page Index
 - Generates answers using Claude
-- ðŸ†• ENHANCED REASONING with Chain of Thought
+- ENHANCED REASONING with Chain of Thought
+- RERANKER for better relevance (Voyage AI)
+- QUERY CLASSIFICATION for conversational responses
 - CACHING for performance and cost savings
 - GUARDRAILS to prevent hallucination
 - Source attribution and confidence scoring
@@ -13,6 +15,7 @@ import json
 import hashlib
 import logging
 import re
+import time
 from typing import List, Dict, Any, Optional
 from dataclasses import dataclass, asdict, field
 from datetime import datetime
@@ -20,8 +23,13 @@ from pathlib import Path
 from difflib import SequenceMatcher
 
 import httpx
+import requests
+import urllib3
 from anthropic import Anthropic
 from page_index import PageIndex, SearchResult
+
+# Disable SSL warnings for corporate proxy
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -33,8 +41,8 @@ logger = logging.getLogger(__name__)
 
 class RAGCache:
     """Query cache for RAG responses - saves LLM calls"""
-    
-    def __init__(self, 
+
+    def __init__(self,
                  cache_dir: str = "./rag_cache",
                  ttl_seconds: int = 86400,
                  similarity_threshold: float = 0.85):
@@ -42,7 +50,7 @@ class RAGCache:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.ttl_seconds = ttl_seconds
         self.similarity_threshold = similarity_threshold
-        
+
         self.cache: Dict[str, Dict] = {}
         self.stats = {
             "total_queries": 0,
@@ -54,7 +62,7 @@ class RAGCache:
         }
         
         self._load_cache()
-    
+
     def _load_cache(self):
         """Load cache from disk"""
         cache_file = self.cache_dir / "cache.json"
@@ -67,7 +75,7 @@ class RAGCache:
                 logger.info(f"Loaded {len(self.cache)} cached queries")
             except Exception as e:
                 logger.error(f"Failed to load cache: {e}")
-    
+
     def _save_cache(self):
         """Save cache to disk"""
         cache_file = self.cache_dir / "cache.json"
@@ -76,11 +84,11 @@ class RAGCache:
                 json.dump({"cache": self.cache, "stats": self.stats}, f)
         except Exception as e:
             logger.error(f"Failed to save cache: {e}")
-    
+
     def _normalize_query(self, query: str) -> str:
         """Normalize query for comparison"""
         words = query.lower().strip().split()
-        stop_words = {'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 
+        stop_words = {'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been',
                       'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will',
                       'would', 'could', 'should', 'may', 'might', 'must', 'shall',
                       'can', 'need', 'dare', 'ought', 'used', 'to', 'of', 'in',
@@ -91,23 +99,23 @@ class RAGCache:
                       'who', 'whom', 'this', 'that', 'these', 'those', 'am'}
         words = [w for w in words if w not in stop_words and len(w) > 1]
         return ' '.join(sorted(words))
-    
+
     def _get_hash(self, query: str, user_id: str) -> str:
         """Generate hash for query + user"""
         normalized = self._normalize_query(query)
         key = f"{user_id}:{normalized}"
         return hashlib.md5(key.encode()).hexdigest()
-    
+
     def _check_expiry(self, entry: Dict) -> bool:
         """Check if cache entry is expired"""
         cached_at = datetime.fromisoformat(entry.get("cached_at", "2000-01-01"))
         age = (datetime.now() - cached_at).total_seconds()
         return age < self.ttl_seconds
-    
+
     def get(self, query: str, user_id: str) -> Optional[tuple]:
         """Get cached response"""
         self.stats["total_queries"] += 1
-        
+
         query_hash = self._get_hash(query, user_id)
         if query_hash in self.cache:
             entry = self.cache[query_hash]
@@ -117,31 +125,31 @@ class RAGCache:
                 self.stats["llm_calls_saved"] += 1
                 logger.info(f"Cache EXACT hit for query")
                 return entry["response"], "exact"
-        
+
         normalized_query = self._normalize_query(query)
         for cached_hash, entry in self.cache.items():
             if not self._check_expiry(entry):
                 continue
             if entry.get("user_id") != user_id:
                 continue
-            
+
             cached_normalized = entry.get("normalized_query", "")
             similarity = SequenceMatcher(None, normalized_query, cached_normalized).ratio()
-            
+
             if similarity >= self.similarity_threshold:
                 self.stats["cache_hits"] += 1
                 self.stats["similar_hits"] += 1
                 self.stats["llm_calls_saved"] += 1
                 logger.info(f"Cache SIMILAR hit ({similarity:.2%} similar)")
                 return entry["response"], "similar"
-        
+
         self.stats["cache_misses"] += 1
         return None, None
     
     def set(self, query: str, user_id: str, response: Dict):
         """Store response in cache"""
         query_hash = self._get_hash(query, user_id)
-        
+
         self.cache[query_hash] = {
             "query": query,
             "normalized_query": self._normalize_query(query),
@@ -194,32 +202,35 @@ class RAGSource:
     relevance_score: float
     upload_id: str = ""
     doc_type: str = ""
-    
+
     def to_dict(self) -> Dict:
         return asdict(self)
 
 
 @dataclass
 class ReasoningDetails:
-    """ðŸ†• Enhanced reasoning breakdown"""
-    retrieval_summary: str  # What was retrieved
-    relevance_analysis: str  # How relevant the sources are
-    sources_breakdown: List[Dict]  # Details about each source
-    confidence_factors: str  # What affects confidence
-    answer_derivation: str  # How answer was generated
-    llm_reasoning: str  # Chain of thought from LLM
-    
+    """Enhanced reasoning breakdown"""
+    retrieval_summary: str
+    relevance_analysis: str
+    sources_breakdown: List[Dict]
+    confidence_factors: str
+    answer_derivation: str
+    llm_reasoning: str
+    query_type: str = "specific"
+    reranked: bool = False
+
     def to_dict(self) -> Dict:
         return asdict(self)
-    
+
     def to_string(self) -> str:
         """Convert to readable string"""
         parts = [
-            f"ðŸ“¥ Retrieval: {self.retrieval_summary}",
-            f"ðŸ“Š Relevance: {self.relevance_analysis}",
-            f"ðŸŽ¯ Confidence: {self.confidence_factors}",
-            f"ðŸ’¡ Derivation: {self.answer_derivation}",
-            f"ðŸ§  LLM Reasoning: {self.llm_reasoning}"
+            f"Retrieval: {self.retrieval_summary}",
+            f"Relevance: {self.relevance_analysis}",
+            f"Query Type: {self.query_type}",
+            f"Reranked: {self.reranked}",
+            f"Confidence: {self.confidence_factors}",
+            f"Derivation: {self.answer_derivation}"
         ]
         return " | ".join(parts)
 
@@ -229,11 +240,11 @@ class RAGResponse:
     """Response from RAG Engine"""
     query: str
     answer: str
-    confidence: int  # 0-100
-    grounded: bool  # Is answer grounded in sources?
+    confidence: int
+    grounded: bool
     sources: List[RAGSource]
-    reasoning: str  # Simple string for backward compatibility
-    reasoning_details: Optional[Dict] = None  # ðŸ†• Enhanced reasoning
+    reasoning: str
+    reasoning_details: Optional[Dict] = None
     retrieved_count: int = 0
     tokens_used: int = 0
     latency_ms: int = 0
@@ -241,7 +252,9 @@ class RAGResponse:
     cache_hit_type: str = None
     guardrail_triggered: bool = False
     guardrail_reason: str = None
-    
+    query_type: str = "specific"
+    reranked: bool = False
+
     def to_dict(self) -> Dict:
         result = asdict(self)
         result["sources"] = [s.to_dict() if hasattr(s, 'to_dict') else s for s in self.sources]
@@ -249,16 +262,160 @@ class RAGResponse:
 
 
 # ============================================================================
-# RAG ENGINE WITH ENHANCED REASONING
+# RERANKER CLASS
+# ============================================================================
+
+class VoyageReranker:
+    """Voyage AI Reranker for better relevance ordering"""
+    
+    def __init__(self, api_key: str = None):
+        self.api_key = api_key or os.getenv("VOYAGE_API_KEY")
+        self.api_url = "https://api.voyageai.com/v1/rerank"
+        self.enabled = bool(self.api_key)
+        
+        if self.enabled:
+            logger.info("Voyage Reranker initialized")
+        else:
+            logger.warning("Voyage Reranker disabled - no API key")
+    
+    def rerank(self, query: str, documents: List[Dict], top_k: int = 5) -> List[Dict]:
+        """
+        Rerank documents using Voyage AI rerank-2 model
+        
+        Args:
+            query: User query
+            documents: List of document dicts with 'content' key
+            top_k: Number of top results to return
+        
+        Returns:
+            Reranked list of documents (top_k)
+        """
+        if not self.enabled or not documents:
+            return documents[:top_k]
+        
+        try:
+            # Extract content for reranking
+            doc_contents = [doc.get("content", str(doc))[:2000] for doc in documents]
+            
+            response = requests.post(
+                self.api_url,
+                headers={
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "query": query,
+                    "documents": doc_contents,
+                    "model": "rerank-2",
+                    "top_k": min(top_k, len(documents))
+                },
+                verify=False,
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                reranked_indices = [item["index"] for item in result.get("data", [])]
+                reranked_docs = [documents[i] for i in reranked_indices]
+                logger.info(f"Reranked {len(documents)} docs -> top {len(reranked_docs)}")
+                return reranked_docs
+            else:
+                logger.warning(f"Rerank failed: {response.status_code} - using original order")
+                return documents[:top_k]
+                
+        except Exception as e:
+            logger.warning(f"Rerank error: {e} - using original order")
+            return documents[:top_k]
+
+
+# ============================================================================
+# QUERY CLASSIFIER
+# ============================================================================
+
+class QueryClassifier:
+    """Classify queries as vague or specific for conversational responses"""
+    
+    VAGUE_PATTERNS = [
+        "tell me about",
+        "what is",
+        "what are", 
+        "explain",
+        "describe",
+        "information on",
+        "information about",
+        "details about",
+        "everything about",
+        "overview of",
+        "summary of",
+        "help me with",
+        "help me understand",
+        "can you tell",
+        "i want to know",
+        "what do you know",
+        "show me",
+    ]
+    
+    SPECIFIC_INDICATORS = [
+        "how much",
+        "how many",
+        "what price",
+        "what cost",
+        "when did",
+        "when was",
+        "when will",
+        "where is",
+        "where are",
+        "who is",
+        "who are",
+        "which one",
+        "compare",
+        "difference between",
+        "vs",
+        "versus",
+    ]
+    
+    @classmethod
+    def classify(cls, query: str) -> str:
+        """
+        Classify query as 'vague' or 'specific'
+        
+        Returns:
+            'vague' - needs clarification
+            'specific' - can answer directly
+        """
+        query_lower = query.lower().strip()
+        
+        # Check for specific indicators first
+        for pattern in cls.SPECIFIC_INDICATORS:
+            if pattern in query_lower:
+                return "specific"
+        
+        # Check for vague patterns
+        for pattern in cls.VAGUE_PATTERNS:
+            if query_lower.startswith(pattern) or f" {pattern}" in query_lower:
+                # Short queries with vague patterns are definitely vague
+                if len(query.split()) <= 6:
+                    return "vague"
+                return "vague"
+        
+        # Short queries without specific context are likely vague
+        if len(query.split()) <= 3:
+            return "vague"
+        
+        return "specific"
+
+
+# ============================================================================
+# RAG ENGINE WITH RERANKER + CONVERSATIONAL
 # ============================================================================
 
 class RAGEngine:
-    """RAG Engine with Caching, Guardrails, and Enhanced Reasoning"""
-    
-    # ðŸ†• ENHANCED SYSTEM PROMPT with Chain of Thought
-    SYSTEM_PROMPT = """You are a helpful AI assistant that answers questions based ONLY on the provided context.
+    """RAG Engine with Caching, Guardrails, Reranker, and Conversational Responses"""
 
-CRITICAL GUARDRAILS - YOU MUST FOLLOW:
+    # SPECIFIC QUERY SYSTEM PROMPT (Team's updated guardrails)
+    SYSTEM_PROMPT_SPECIFIC = """You are a helpful AI assistant that answers questions based ONLY on the provided context.
+
+CRITICAL GUARDRAILS:
 1. ONLY use information explicitly stated in the CONTEXT below
 2. NEVER make up, invent, or hallucinate any information
 3. If the context doesn't contain the answer, say "I don't have enough information to answer this question based on the indexed content."
@@ -272,14 +429,10 @@ CONTEXT FROM INDEXED CONTENT:
 {context}
 
 RESPONSE FORMAT:
-You MUST respond in the following format with both sections:
-
 <reasoning>
-Explain your thought process here:
-- What relevant information did you find in the context?
-- How does this information answer the user's question?
-- What sources are you using and why?
-- Any limitations or gaps in the available information?
+- What relevant information did you find?
+- How does this answer the question?
+- Any limitations in available information?
 </reasoning>
 
 <answer>
@@ -288,6 +441,36 @@ Your actual answer to the user's question here.
 - Cite sources for each claim using [Source: title]
 - Never output full URLs in the answer text
 - If context is insufficient, clearly state what information is missing
+</answer>"""
+
+    # VAGUE QUERY SYSTEM PROMPT (Conversational)
+    SYSTEM_PROMPT_VAGUE = """You are a helpful, conversational AI assistant. The user's query is VAGUE or BROAD.
+
+CRITICAL RULES:
+1. DO NOT dump all information at once
+2. First, briefly acknowledge what topics/items you found
+3. Ask ONE clarifying question to understand what the user wants
+4. Be friendly and conversational
+5. ONLY use information from the CONTEXT below
+
+CONTEXT FROM INDEXED CONTENT:
+{context}
+
+EXAMPLES OF GOOD RESPONSES:
+- "I found information about several products: Product A, Product B, and Product C. Which one would you like to know more about?"
+- "I can see details about pricing, features, and specifications. What aspect are you most interested in?"
+- "There's quite a bit of information here! Are you looking for [option A], [option B], or something else?"
+
+RESPONSE FORMAT:
+<reasoning>
+- Is query vague? YES
+- What topics/items are available?
+- What clarifying question should I ask?
+</reasoning>
+
+<answer>
+Brief acknowledgment + ONE clarifying question.
+Keep it short and conversational.
 </answer>"""
 
     GUARDRAIL_PHRASES = [
@@ -306,12 +489,14 @@ Your actual answer to the user's question here.
                  page_index: PageIndex,
                  api_key: str = None,
                  model: str = "claude-sonnet-4-20250514",
-                 max_context_chunks: int = 10,
-                 max_tokens: int = 1500,  # Increased for reasoning
+                 max_context_chunks: int = 7,
+                 max_tokens: int = 1500,
                  cache_enabled: bool = True,
-                 cache_dir: str = "./rag_cache"):
-        """Initialize RAG Engine with cache"""
+                 cache_dir: str = "./rag_cache",
+                 reranker_enabled: bool = True):
+        """Initialize RAG Engine with reranker and conversational features"""
         self.page_index = page_index
+        
         # SSL bypass for corporate proxy
         http_client = httpx.Client(verify=False)
         self.client = Anthropic(
@@ -322,132 +507,117 @@ Your actual answer to the user's question here.
         self.max_context_chunks = max_context_chunks
         self.max_tokens = max_tokens
         
+        # Cache
         self.cache_enabled = cache_enabled
         self.cache = RAGCache(cache_dir=cache_dir) if cache_enabled else None
         
-        logger.info(f"RAG Engine initialized with ENHANCED REASONING (cache={'enabled' if cache_enabled else 'disabled'})")
+        # Reranker
+        self.reranker_enabled = reranker_enabled
+        self.reranker = VoyageReranker() if reranker_enabled else None
+        
+        # Query classifier
+        self.classifier = QueryClassifier()
+        
+        logger.info(f"RAG Engine initialized (cache={cache_enabled}, reranker={reranker_enabled})")
     
     def _build_context(self, search_results: List[SearchResult]) -> str:
         """Build context string from search results"""
         if not search_results:
             return "NO RELEVANT CONTENT FOUND IN INDEX."
-        
+
         context_parts = []
         for i, result in enumerate(search_results[:self.max_context_chunks], 1):
             context_parts.append(f"""
 --- SOURCE {i} ---
 Title: {result.title}
-URL: {result.url}
-Relevance Score: {result.score:.2%}
+Relevance: {result.score:.1%}
 Content: {result.content}
 ---""")
-        
+
         return "\n".join(context_parts)
-    
+
     def _parse_llm_response(self, raw_response: str) -> tuple:
-        """
-        ðŸ†• Parse LLM response to extract reasoning and answer
-        Returns: (answer, llm_reasoning)
-        """
-        # Try to extract reasoning section
+        """Parse LLM response to extract reasoning and answer"""
         reasoning_match = re.search(r'<reasoning>(.*?)</reasoning>', raw_response, re.DOTALL)
         llm_reasoning = reasoning_match.group(1).strip() if reasoning_match else ""
-        
-        # Try to extract answer section
+
         answer_match = re.search(r'<answer>(.*?)</answer>', raw_response, re.DOTALL)
         if answer_match:
             answer = answer_match.group(1).strip()
         else:
-            # Fallback: if no tags, use the whole response as answer
-            # Remove reasoning tags if present
             answer = re.sub(r'<reasoning>.*?</reasoning>', '', raw_response, flags=re.DOTALL).strip()
             if not answer:
                 answer = raw_response.strip()
-        
+
         return answer, llm_reasoning
     
-    def _build_enhanced_reasoning(self, 
+    def _build_enhanced_reasoning(self,
                                    search_results: List[SearchResult],
                                    llm_reasoning: str,
                                    answer: str,
                                    confidence: int,
-                                   guardrail_triggered: bool) -> ReasoningDetails:
-        """
-        ðŸ†• Build comprehensive reasoning details (Option B + C)
-        """
+                                   guardrail_triggered: bool,
+                                   query_type: str,
+                                   reranked: bool) -> ReasoningDetails:
+        """Build comprehensive reasoning details"""
         # Retrieval Summary
         retrieval_summary = f"Retrieved {len(search_results)} chunks"
         if search_results:
             unique_sources = len(set(r.title for r in search_results))
-            retrieval_summary += f" from {unique_sources} unique source(s)"
-            doc_types = set(r.metadata.get("doc_type", "unknown") for r in search_results)
-            retrieval_summary += f" (types: {', '.join(doc_types)})"
-        
+            retrieval_summary += f" from {unique_sources} source(s)"
+
         # Relevance Analysis
         if search_results:
             scores = [r.score for r in search_results]
             avg_score = sum(scores) / len(scores)
-            max_score = max(scores)
-            min_score = min(scores)
-            
             quality = "Excellent" if avg_score > 0.7 else "Good" if avg_score > 0.5 else "Moderate" if avg_score > 0.3 else "Low"
-            relevance_analysis = f"{quality} match quality. Average: {avg_score:.1%}, Range: {min_score:.1%} - {max_score:.1%}"
+            relevance_analysis = f"{quality} match ({avg_score:.1%} avg)"
         else:
             relevance_analysis = "No relevant sources found"
-        
+
         # Sources Breakdown
         sources_breakdown = []
-        for i, r in enumerate(search_results[:5], 1):  # Top 5
+        for i, r in enumerate(search_results[:3], 1):
             sources_breakdown.append({
                 "rank": i,
-                "title": r.title[:50] + "..." if len(r.title) > 50 else r.title,
+                "title": r.title[:50],
                 "relevance": f"{r.score:.1%}",
-                "type": r.metadata.get("doc_type", "unknown"),
-                "preview": r.content[:100] + "..." if len(r.content) > 100 else r.content
+                "preview": r.content[:80] + "..."
             })
-        
+
         # Confidence Factors
         confidence_factors = []
-        if confidence >= 80:
-            confidence_factors.append("High relevance scores")
-        elif confidence >= 60:
-            confidence_factors.append("Moderate relevance scores")
+        if confidence >= 70:
+            confidence_factors.append("High relevance")
+        elif confidence >= 50:
+            confidence_factors.append("Moderate relevance")
         else:
-            confidence_factors.append("Lower relevance scores")
-        
-        if len(search_results) >= 3:
-            confidence_factors.append("Multiple supporting sources")
-        elif len(search_results) == 1:
-            confidence_factors.append("Single source (limited corroboration)")
-        
+            confidence_factors.append("Lower relevance")
+
+        if reranked:
+            confidence_factors.append("Reranked for accuracy")
         if guardrail_triggered:
-            confidence_factors.append("âš ï¸ Guardrail triggered - possible information gap")
-        
-        confidence_factors_str = "; ".join(confidence_factors)
-        
+            confidence_factors.append("Info gap detected")
+
         # Answer Derivation
-        if guardrail_triggered:
-            answer_derivation = "Answer indicates insufficient information in indexed content"
-        elif len(search_results) >= 3:
-            answer_derivation = "Answer synthesized from multiple corroborating sources"
-        elif len(search_results) == 1:
-            answer_derivation = "Answer derived from single source"
+        if query_type == "vague":
+            answer_derivation = "Conversational response with clarification question"
+        elif guardrail_triggered:
+            answer_derivation = "Insufficient information response"
         else:
-            answer_derivation = "No sources available for answer generation"
-        
-        # LLM Reasoning (from Chain of Thought)
-        if not llm_reasoning:
-            llm_reasoning = "LLM did not provide explicit reasoning"
-        
+            answer_derivation = "Direct answer from sources"
+
         return ReasoningDetails(
             retrieval_summary=retrieval_summary,
             relevance_analysis=relevance_analysis,
             sources_breakdown=sources_breakdown,
-            confidence_factors=confidence_factors_str,
+            confidence_factors="; ".join(confidence_factors),
             answer_derivation=answer_derivation,
-            llm_reasoning=llm_reasoning
+            llm_reasoning=llm_reasoning or "N/A",
+            query_type=query_type,
+            reranked=reranked
         )
-    
+
     def _calculate_confidence(self, search_results: List[SearchResult], answer: str) -> int:
         """Calculate confidence score"""
         if not search_results:
@@ -474,33 +644,33 @@ Content: {result.content}
         if any(phrase in answer.lower() for phrase in self.GUARDRAIL_PHRASES):
             return True, "Insufficient information in indexed content"
         
-        if len(answer.strip()) < 20 and "error" in answer.lower():
-            return True, "Answer generation issue"
-        
         return False, None
-    
-    def query(self, 
+
+    def query(self,
               user_query: str,
               user_id: str = "default",
-              n_results: int = 5,
+              n_results: int = 10,
               skip_cache: bool = False) -> RAGResponse:
         """
-        Process a RAG query with caching, guardrails, and ENHANCED REASONING
+        Process a RAG query with reranking and conversational responses
         """
-        import time
         start_time = time.time()
-        
-        # Step 1: Check cache
+
+        # Step 1: Classify query
+        query_type = self.classifier.classify(user_query)
+        logger.info(f"Query classified as: {query_type}")
+
+        # Step 2: Check cache
         if self.cache_enabled and not skip_cache:
             cached_response, hit_type = self.cache.get(user_query, user_id)
             if cached_response:
                 cached_response["cache_hit"] = True
                 cached_response["cache_hit_type"] = hit_type
                 cached_response["latency_ms"] = int((time.time() - start_time) * 1000)
-                
-                sources = [RAGSource(**s) if isinstance(s, dict) else s 
+
+                sources = [RAGSource(**s) if isinstance(s, dict) else s
                           for s in cached_response.get("sources", [])]
-                
+
                 return RAGResponse(
                     query=cached_response.get("query", user_query),
                     answer=cached_response.get("answer", ""),
@@ -515,31 +685,34 @@ Content: {result.content}
                     cache_hit=True,
                     cache_hit_type=hit_type,
                     guardrail_triggered=cached_response.get("guardrail_triggered", False),
-                    guardrail_reason=cached_response.get("guardrail_reason")
+                    guardrail_reason=cached_response.get("guardrail_reason"),
+                    query_type=cached_response.get("query_type", "specific"),
+                    reranked=cached_response.get("reranked", False)
                 )
-        
-        # Step 2: Retrieve relevant documents
+
+        # Step 3: Retrieve more candidates for reranking
         search_results = self.page_index.search(
             query=user_query,
             n_results=n_results
         )
-        
-        logger.info(f"Retrieved {len(search_results)} documents")
-        
-        # Step 3: Handle no results (guardrail)
+        logger.info(f"Retrieved {len(search_results)} candidates")
+
+        # Step 4: Handle no results
         if not search_results:
             empty_reasoning = ReasoningDetails(
-                retrieval_summary="No documents matched the query",
-                relevance_analysis="N/A - no results",
+                retrieval_summary="No documents matched",
+                relevance_analysis="N/A",
                 sources_breakdown=[],
-                confidence_factors="No sources available",
-                answer_derivation="Cannot generate answer without sources",
-                llm_reasoning="Query did not match any indexed content"
+                confidence_factors="No sources",
+                answer_derivation="Cannot answer",
+                llm_reasoning="No content found",
+                query_type=query_type,
+                reranked=False
             )
-            
-            response = RAGResponse(
+
+            return RAGResponse(
                 query=user_query,
-                answer="I couldn't find any relevant information in your indexed content to answer this question. Please ensure you have uploaded documents or crawled pages that contain information related to your query.",
+                answer="I couldn't find any relevant information in your indexed content. Please ensure you have uploaded documents related to your query.",
                 confidence=0,
                 grounded=False,
                 sources=[],
@@ -548,94 +721,106 @@ Content: {result.content}
                 retrieved_count=0,
                 latency_ms=int((time.time() - start_time) * 1000),
                 guardrail_triggered=True,
-                guardrail_reason="No relevant content found"
+                guardrail_reason="No content found",
+                query_type=query_type,
+                reranked=False
             )
-            return response
-        
-        # Step 4: Build context
+
+        # Step 5: Rerank results
+        reranked = False
+        if self.reranker and self.reranker.enabled and len(search_results) > 3:
+            # Convert to dicts for reranker
+            docs_for_rerank = [{"content": r.content, "result": r} for r in search_results]
+            reranked_docs = self.reranker.rerank(user_query, docs_for_rerank, top_k=5)
+            search_results = [d["result"] for d in reranked_docs]
+            reranked = True
+            logger.info(f"Reranked to top {len(search_results)} results")
+        else:
+            search_results = search_results[:self.max_context_chunks]
+
+        # Step 6: Build context
         context = self._build_context(search_results)
-        
-        # Step 5: Generate answer with Claude (with Chain of Thought)
+
+        # Step 7: Select system prompt based on query type
+        if query_type == "vague":
+            system_prompt = self.SYSTEM_PROMPT_VAGUE.format(context=context)
+        else:
+            system_prompt = self.SYSTEM_PROMPT_SPECIFIC.format(context=context)
+
+        # Step 8: Generate answer with Claude
         try:
             llm_response = self.client.messages.create(
                 model=self.model,
                 max_tokens=self.max_tokens,
-                system=self.SYSTEM_PROMPT.format(context=context),
+                system=system_prompt,
                 messages=[{"role": "user", "content": user_query}]
             )
-            
+
             raw_response = llm_response.content[0].text
             tokens_used = llm_response.usage.input_tokens + llm_response.usage.output_tokens
-            
-            # ðŸ†• Parse response to extract answer and reasoning
             answer, llm_reasoning = self._parse_llm_response(raw_response)
-            
+
         except Exception as e:
             logger.error(f"LLM error: {e}")
-            error_reasoning = ReasoningDetails(
-                retrieval_summary=f"Retrieved {len(search_results)} chunks",
-                relevance_analysis="N/A - LLM error",
-                sources_breakdown=[],
-                confidence_factors="LLM call failed",
-                answer_derivation="Error during answer generation",
-                llm_reasoning=f"Error: {str(e)}"
-            )
-            
             return RAGResponse(
                 query=user_query,
                 answer=f"Error generating answer: {str(e)}",
                 confidence=0,
                 grounded=False,
                 sources=[],
-                reasoning=error_reasoning.to_string(),
-                reasoning_details=error_reasoning.to_dict(),
+                reasoning=f"LLM Error: {e}",
                 retrieved_count=len(search_results),
                 latency_ms=int((time.time() - start_time) * 1000),
                 guardrail_triggered=True,
-                guardrail_reason="LLM error"
+                guardrail_reason="LLM error",
+                query_type=query_type,
+                reranked=reranked
             )
-        
-        # Step 6: Check guardrails
+
+        # Step 9: Check guardrails
         guardrail_triggered, guardrail_reason = self._check_guardrails(answer, search_results)
+
+        # Step 10: Build sources (DEDUPLICATED by title)
+        seen_titles = set()
+        sources = []
+        for r in search_results:
+            if r.title not in seen_titles:
+                seen_titles.add(r.title)
+                sources.append(
+                    RAGSource(
+                        url=r.url,
+                        title=r.title,
+                        content_snippet=r.content[:200] + "..." if len(r.content) > 200 else r.content,
+                        relevance_score=r.score,
+                        upload_id=r.metadata.get("upload_id", ""),
+                        doc_type=r.metadata.get("doc_type", "")
+                    )
+                )
         
-        # Step 7: Build sources
-        sources = [
-            RAGSource(
-                url=r.url,
-                title=r.title,
-                content_snippet=r.content[:200] + "..." if len(r.content) > 200 else r.content,
-                relevance_score=r.score,
-                upload_id=r.metadata.get("upload_id", ""),
-                doc_type=r.metadata.get("doc_type", "")
-            )
-            for r in search_results
-        ]
-        
-        # Step 8: Calculate confidence
+        # Step 11: Calculate confidence
         confidence = self._calculate_confidence(search_results, answer)
         
-        # Step 9: ðŸ†• Build ENHANCED reasoning (Option B + C)
+        # Step 12: Build reasoning
         reasoning_details = self._build_enhanced_reasoning(
             search_results=search_results,
             llm_reasoning=llm_reasoning,
             answer=answer,
             confidence=confidence,
-            guardrail_triggered=guardrail_triggered
+            guardrail_triggered=guardrail_triggered,
+            query_type=query_type,
+            reranked=reranked
         )
-        
-        # Simple reasoning string for backward compatibility
-        simple_reasoning = reasoning_details.to_string()
         
         latency_ms = int((time.time() - start_time) * 1000)
         
-        # Step 10: Create response
+        # Step 13: Create response
         response = RAGResponse(
             query=user_query,
             answer=answer,
             confidence=confidence,
             grounded=not guardrail_triggered,
             sources=sources,
-            reasoning=simple_reasoning,
+            reasoning=reasoning_details.to_string(),
             reasoning_details=reasoning_details.to_dict(),
             retrieved_count=len(search_results),
             tokens_used=tokens_used,
@@ -643,23 +828,24 @@ Content: {result.content}
             cache_hit=False,
             cache_hit_type=None,
             guardrail_triggered=guardrail_triggered,
-            guardrail_reason=guardrail_reason
+            guardrail_reason=guardrail_reason,
+            query_type=query_type,
+            reranked=reranked
         )
-        
-        # Step 11: Store in cache
+
+        # Step 14: Store in cache
         if self.cache_enabled:
             self.cache.set(user_query, user_id, response.to_dict())
-        
-        logger.info(f"âœ… Query processed with enhanced reasoning in {latency_ms}ms")
-        
+
+        logger.info(f"Query processed in {latency_ms}ms (type={query_type}, reranked={reranked})")
         return response
-    
+
     def get_cache_stats(self) -> Dict:
         """Get cache statistics"""
         if self.cache:
             return self.cache.get_stats()
         return {"cache_enabled": False}
-    
+
     def invalidate_cache(self, user_id: str = None):
         """Invalidate cache for user"""
         if self.cache:
@@ -672,33 +858,33 @@ class ConversationalRAG:
     def __init__(self, rag_engine: RAGEngine):
         self.rag_engine = rag_engine
         self.conversations: Dict[str, List[Dict]] = {}
-    
+
     def chat(self, session_id: str, user_message: str, user_id: str = "default") -> RAGResponse:
         """Chat with history context"""
         if session_id not in self.conversations:
             self.conversations[session_id] = []
-        
+
         history = self.conversations[session_id]
-        
+
         if history:
             recent = history[-3:]
             context = " | ".join([f"{m['role']}: {m['content'][:100]}" for m in recent])
             enhanced_query = f"[Previous context: {context}] Current question: {user_message}"
         else:
             enhanced_query = user_message
-        
+
         response = self.rag_engine.query(enhanced_query, user_id)
-        
+
         history.append({"role": "user", "content": user_message})
         history.append({"role": "assistant", "content": response.answer})
         self.conversations[session_id] = history[-10:]
-        
+
         return response
-    
+
     def clear_history(self, session_id: str):
         if session_id in self.conversations:
             del self.conversations[session_id]
-    
+
     def get_history(self, session_id: str) -> List[Dict]:
         return self.conversations.get(session_id, [])
 
@@ -707,5 +893,12 @@ class ConversationalRAG:
 def create_rag_engine(page_index: PageIndex,
                      api_key: str = None,
                      model: str = "claude-sonnet-4-20250514",
-                     cache_enabled: bool = True) -> RAGEngine:
-    return RAGEngine(page_index, api_key, model, cache_enabled=cache_enabled)
+                     cache_enabled: bool = True,
+                     reranker_enabled: bool = True) -> RAGEngine:
+    return RAGEngine(
+        page_index, 
+        api_key, 
+        model, 
+        cache_enabled=cache_enabled,
+        reranker_enabled=reranker_enabled
+    )

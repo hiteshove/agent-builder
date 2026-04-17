@@ -417,51 +417,58 @@ class PageIndex:
                n_results: int = 5,
                filter_metadata: Dict[str, Any] = None) -> List[SearchResult]:
         """
-        Search for relevant pages
-
-        Args:
-            query: Search query
-            n_results: Number of results to return
-            filter_metadata: Optional metadata filter
-
-        Returns:
-            List of search results
+        HYBRID SEARCH: Vector + Keyword boosting for better accuracy
         """
-        # Build where clause for filtering
-        where = None
-        if filter_metadata:
-            where = filter_metadata
-
-        # Query the collection
+        where = filter_metadata if filter_metadata else None
+        fetch_k = min(n_results * 3, 20)
+        
         results = self.collection.query(
             query_texts=[query],
-            n_results=n_results,
+            n_results=fetch_k,
             where=where,
             include=["documents", "metadatas", "distances"]
         )
-
-        # Convert to SearchResult objects
+        
+        query_lower = query.lower()
+        query_keywords = [w.strip() for w in query_lower.replace(',', ' ').replace('-', ' ').split() if len(w.strip()) > 2]
+        
         search_results = []
-
         if results["ids"] and results["ids"][0]:
             for i, doc_id in enumerate(results["ids"][0]):
                 metadata = results["metadatas"][0][i] if results["metadatas"] else {}
                 distance = results["distances"][0][i] if results["distances"] else 0
-
-                # Convert distance to similarity score (ChromaDB uses L2 distance)
-                # Lower distance = higher similarity
-                score = 1 / (1 + distance)
-
+                content = results["documents"][0][i]
+                content_lower = content.lower()
+                title_lower = metadata.get("title", "").lower()
+                
+                vector_score = 1 / (1 + distance)
+                keyword_matches = 0
+                exact_match_boost = 0
+                
+                for keyword in query_keywords:
+                    if keyword in content_lower:
+                        keyword_matches += 1
+                    if keyword in title_lower:
+                        keyword_matches += 0.5
+                    if len(keyword) >= 4:
+                        if keyword in content_lower or keyword.replace('-', '') in content_lower.replace('-', ''):
+                            exact_match_boost += 0.3
+                
+                keyword_boost = min(0.5, keyword_matches * 0.1) + exact_match_boost
+                hybrid_score = min(1.0, vector_score + keyword_boost)
+                
                 search_results.append(SearchResult(
                     page_id=metadata.get("page_id", doc_id),
                     url=metadata.get("url", ""),
                     title=metadata.get("title", ""),
-                    content=results["documents"][0][i],
-                    score=score,
+                    content=content,
+                    score=hybrid_score,
                     metadata=metadata
                 ))
-
-        return search_results
+        
+        search_results.sort(key=lambda x: x.score, reverse=True)
+        logger.info(f"Hybrid search: {len(search_results)} candidates, top {n_results} returned")
+        return search_results[:n_results]
 
     def get_page(self, page_id: str) -> Optional[Dict]:
         """Get all chunks for a specific page"""
