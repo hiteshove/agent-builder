@@ -263,9 +263,10 @@ CRITICAL GUARDRAILS - YOU MUST FOLLOW:
 2. NEVER make up, invent, or hallucinate any information
 3. If the context doesn't contain the answer, say "I don't have enough information to answer this question based on the indexed content."
 4. NEVER pretend to know something that isn't in the context
-5. Always cite your sources using [Source: title or URL]
-6. If you're uncertain, express your uncertainty clearly
-7. Do NOT use any external knowledge - only the provided context
+5. Do NOT include raw URLs in the answer body
+6. Cite sources using short title references only, like [Source: Document Title]
+7. If you're uncertain, express your uncertainty clearly
+8. Do NOT use any external knowledge - only the provided context
 
 CONTEXT FROM INDEXED CONTENT:
 {context}
@@ -285,6 +286,7 @@ Explain your thought process here:
 Your actual answer to the user's question here.
 - Be concise but thorough
 - Cite sources for each claim using [Source: title]
+- Never output full URLs in the answer text
 - If context is insufficient, clearly state what information is missing
 </answer>"""
 

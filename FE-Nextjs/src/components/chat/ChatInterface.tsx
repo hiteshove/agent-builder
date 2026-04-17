@@ -224,9 +224,10 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
   });
 
   const mapChatResponseToMessage = (response: ChatMessageResponse): Message => ({
+    // Keep answer text user-friendly: source URLs should live in structured source cards.
     id: response.messageId,
     role: response.role === "user" ? "user" : "agent",
-    content: response.response,
+    content: response.response.replace(/https?:\/\/\S+/g, ''),
     timestamp: new Date(response.timestamp),
     thought: response.role === "user" ? undefined : "Analyzing input...",
     sources: response.sources,
