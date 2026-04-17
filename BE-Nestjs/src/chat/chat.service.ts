@@ -42,6 +42,79 @@ export class ChatService {
     return `I found these relevant indexed results:\n${bulletList}`;
   }
 
+  private cleanSourceTitle(rawTitle: string): string {
+    const title = (rawTitle || '').trim();
+    if (!title) return 'Source';
+
+    // Remove AI-generated type suffixes like " - csv", " - pdf", etc.
+    return title
+      .replace(/\s*-\s*(csv|pdf|txt|text|md)\s*$/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  private shouldExposeSourceUrl(url?: string): boolean {
+    if (!url) return false;
+    const normalized = String(url).trim().toLowerCase();
+    if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) return false;
+
+    // Hide internal/private download URLs from end-user chat cards.
+    if (
+      normalized.includes('localhost:') ||
+      normalized.includes('nest-app:') ||
+      normalized.includes('ai-service:') ||
+      normalized.includes('/knowledge-base/ingestion-download')
+    ) {
+      return false;
+    }
+
+    return true;
+  }
+
+  private mapAndNormalizeSources(rawSources: any[]): Array<{ title: string; url?: string }> {
+    const mapped = rawSources.map((item: any, index: number) => {
+      const rawTitle =
+        item?.title ||
+        item?.fileName ||
+        item?.file_name ||
+        item?.source ||
+        `Result ${index + 1}`;
+      const title = this.cleanSourceTitle(rawTitle);
+      const rawUrl = item?.url || item?.sourceUrl || item?.fileUrl;
+      const url = this.shouldExposeSourceUrl(rawUrl) ? rawUrl : undefined;
+      return { title, url };
+    });
+
+    // Deduplicate repetitive chunk-level sources (same file repeated many times).
+    const seen = new Set<string>();
+    const deduped = mapped.filter((source) => {
+      const key = `${source.title.toLowerCase()}|${source.url || ''}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    // Hide local/file-only sources from chat entirely.
+    const publicOnly = deduped.filter((source) => Boolean(source.url));
+
+    // Keep UI concise.
+    return publicOnly.slice(0, 3);
+  }
+
+  private sanitizeChatResponseText(responseText: string): string {
+    if (!responseText) return '';
+
+    return responseText
+      // Remove any inline source citations.
+      .replace(/\[Source:\s*[^\]]+\]/gi, '')
+      // Remove any raw URLs that may still leak from model output.
+      .replace(/https?:\/\/\S+/gi, '')
+      // Normalize whitespace left by removals.
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   async startSession(dto: StartChatSessionDto, userId: string) {
     const agent = await this.prisma.agent.findFirst({
       where: {
@@ -168,20 +241,11 @@ export class ChatService {
 
       const aiData = response.data || {};
       const rawSources = (Array.isArray(aiData?.sources) ? aiData.sources : aiData?.results) || [];
-      const mappedSources = Array.isArray(rawSources)
-        ? rawSources.map((item: any, index: number) => ({
-            title:
-              item?.title ||
-              item?.fileName ||
-              item?.file_name ||
-              item?.source ||
-              `Result ${index + 1}`,
-            url: item?.url || item?.sourceUrl || item?.fileUrl,
-          }))
-        : [];
-      const responseText = isPageIndexMode
+      const mappedSources = Array.isArray(rawSources) ? this.mapAndNormalizeSources(rawSources) : [];
+      const responseTextRaw = isPageIndexMode
         ? this.buildSearchModeResponse(aiData)
         : aiData.answer || 'No response generated.';
+      const responseText = this.sanitizeChatResponseText(responseTextRaw);
 
       const botMessage = await (this.prisma as any).chatMessage.create({
         data: {

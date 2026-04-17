@@ -172,8 +172,16 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({
     return decisionTree.includes("page index") ? "Page Index" : "RAG";
   })();
 
-  const sourceTypeLabel =
+  const rawSourceType =
     agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
+  const sourceTypeLabel =
+    rawSourceType === "Not set"
+      ? rawSourceType
+      : String(rawSourceType)
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/\b\w/g, (char) => char.toUpperCase());
 
   const loadKnowledgeBaseFiles = async () => {
     if (!currentWorkspace?.id) return;
@@ -1643,18 +1651,28 @@ You can embed this agent on your website using the iframe code below:`,
                               Sources
                             </p>
                             <div className="flex flex-col gap-2">
-                              {msg.sources.map((source) => (
-                                <a
-                                  key={`${msg.id}-${source.title}`}
-                                  href={source.url || '#'}
-                                  target={source.url ? "_blank" : undefined}
-                                  rel={source.url ? "noopener noreferrer" : undefined}
-                                  className="flex items-center gap-2 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-4 py-3 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-primary)]"
-                                >
-                                  <Link className="h-4 w-4 text-[var(--accent-primary)]" />
-                                  <span className="truncate">{source.title}</span>
-                                </a>
-                              ))}
+                              {msg.sources.map((source) =>
+                                source.url ? (
+                                  <a
+                                    key={`${msg.id}-${source.title}`}
+                                    href={source.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-4 py-3 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-primary)]"
+                                  >
+                                    <Link className="h-4 w-4 text-[var(--accent-primary)]" />
+                                    <span className="truncate">{source.title}</span>
+                                  </a>
+                                ) : (
+                                  <div
+                                    key={`${msg.id}-${source.title}`}
+                                    className="flex items-center gap-2 rounded-2xl border border-[var(--border-primary)] bg-[var(--bg-tertiary)] px-4 py-3 text-sm text-[var(--text-primary)]"
+                                  >
+                                    <FileText className="h-4 w-4 text-[var(--accent-primary)]" />
+                                    <span className="truncate">{source.title}</span>
+                                  </div>
+                                ),
+                              )}
                             </div>
                           </div>
                         )}
