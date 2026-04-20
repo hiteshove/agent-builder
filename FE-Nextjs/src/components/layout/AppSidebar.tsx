@@ -227,193 +227,232 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             You do not have permission to view workspaces.
           </div>
         ) : (
-        <div className="relative">
-          {/* Workspace Menu Dropdown */}
-          <AnimatePresence>
-            {isWorkspaceMenuOpen && (
-              <>
-                {/* Backdrop */}
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setIsWorkspaceMenuOpen(false)}
-                />
+          <div className="relative">
+            {/* Workspace Menu Dropdown */}
+            <AnimatePresence>
+              {isWorkspaceMenuOpen && (
+                <>
+                  {/* Backdrop */}
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsWorkspaceMenuOpen(false)}
+                  />
 
-                {/* Dropdown Panel */}
-                <motion.div
-                  initial={{ opacity: 0, x: -10, scale: 0.95 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={{ opacity: 0, x: -10, scale: 0.95 }}
-                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                  className={cn(
-                    "absolute left-0 bottom-full mb-2 z-50",
-                    "bg-[#12121A] border border-white/10",
-                    "rounded-[20px] shadow-2xl overflow-hidden",
-                    isExpanded ? "w-[216px]" : "w-[240px]"
-                  )}
-                >
-                  {/* Workspace List */}
-                  <div className="p-2 max-h-[280px] overflow-y-auto custom-scrollbar-dark">
-                    {workspaces.map((workspace) => {
-                      const WorkspaceIcon = iconMap[workspace.icon];
-                      const isActive = workspace.id === currentWorkspace.id;
+                  {/* Dropdown Panel */}
+                  <motion.div
+                    initial={{ opacity: 0, x: -10, scale: 0.95 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: -10, scale: 0.95 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    className={cn(
+                      "absolute left-0 bottom-full mb-2 z-50",
+                      "bg-[#12121A] border border-white/10",
+                      "rounded-[20px] shadow-2xl overflow-hidden",
+                      isExpanded ? "w-[216px]" : "w-[240px]"
+                    )}
+                  >
+                    {/* Workspace List */}
+                    <div className="p-2 max-h-[280px] overflow-y-auto custom-scrollbar-dark">
+                      {workspaces.map((workspace) => {
+                        const WorkspaceIcon = iconMap[workspace.icon];
+                        const isActive = workspace.id === currentWorkspace.id;
 
-                      return (
+                        return (
+                          <button
+                            key={workspace.id}
+                            onClick={() => {
+                              onSelectWorkspace(workspace);
+                              setIsWorkspaceMenuOpen(false);
+                            }}
+                            className={cn(
+                              "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
+                              "transition-all duration-200 group relative",
+                              isActive
+                                ? "bg-white/10"
+                                : "hover:bg-white/5"
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
+                                "transition-all duration-200"
+                              )}
+                              style={{ backgroundColor: `${workspace.color}${isActive ? '30' : '20'}` }}
+                            >
+                              <WorkspaceIcon
+                                className="w-4 h-4"
+                                style={{ color: workspace.color }}
+                              />
+                            </div>
+
+                            <div className="flex-1 flex flex-col items-start min-w-0">
+                              <span className={cn(
+                                "text-[13px] font-semibold leading-none mb-1 truncate w-full text-left",
+                                isActive ? "text-white" : "text-zinc-300"
+                              )}>
+                                {workspace.name}
+                              </span>
+                              <span className="text-[10px] text-zinc-500 leading-none">
+                                {workspace?.agentCount ?? 0} {workspace?.agentCount === 1 ? 'agent' : 'agents'}
+                              </span>
+                            </div>
+
+                            {isActive && (
+                              <motion.div
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                className="shrink-0"
+                              >
+                                <Check className="w-4 h-4 text-emerald-400" />
+                              </motion.div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* New Workspace & Manage Workspaces */}
+                    <div className="p-2 pt-0">
+                      {canCreateWorkspace && (
                         <button
-                          key={workspace.id}
                           onClick={() => {
-                            onSelectWorkspace(workspace);
+                            onOpenManageWorkspaces();
                             setIsWorkspaceMenuOpen(false);
                           }}
                           className={cn(
                             "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
-                            "transition-all duration-200 group relative",
-                            isActive
-                              ? "bg-white/10"
-                              : "hover:bg-white/5"
+                            "hover:bg-white/5",
+                            "transition-all duration-200 group"
                           )}
                         >
-                          <div
-                            className={cn(
-                              "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
-                              "transition-all duration-200"
-                            )}
-                            style={{ backgroundColor: `${workspace.color}${isActive ? '30' : '20'}` }}
-                          >
-                            <WorkspaceIcon
-                              className="w-4 h-4"
-                              style={{ color: workspace.color }}
-                            />
-                          </div>
-
-                          <div className="flex-1 flex flex-col items-start min-w-0">
-                            <span className={cn(
-                              "text-[13px] font-semibold leading-none mb-1 truncate w-full text-left",
-                              isActive ? "text-white" : "text-zinc-300"
-                            )}>
-                              {workspace.name}
-                            </span>
-                            <span className="text-[10px] text-zinc-500 leading-none">
-                              {workspace.agentCount} {workspace.agentCount === 1 ? 'agent' : 'agents'}
-                            </span>
-                          </div>
-
-                          {isActive && (
-                            <motion.div
-                              initial={{ scale: 0 }}
-                              animate={{ scale: 1 }}
-                              className="shrink-0"
-                            >
-                              <Check className="w-4 h-4 text-emerald-400" />
-                            </motion.div>
-                          )}
+                          <Plus className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
+                          <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
+                            New workspace
+                          </span>
                         </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* New Workspace & Manage Workspaces */}
-                  <div className="p-2 pt-0">
-                    {canCreateWorkspace && (
-                      <button
-                        onClick={() => {
-                          onOpenManageWorkspaces();
-                          setIsWorkspaceMenuOpen(false);
-                        }}
-                        className={cn(
-                          "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
-                          "hover:bg-white/5",
-                          "transition-all duration-200 group"
-                        )}
-                      >
-                        <Plus className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                        <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
-                          New workspace
-                        </span>
-                      </button>
-                    )}
-                    {canManageWorkspaces && (
-                      <button
-                        onClick={() => {
-                          onOpenManageWorkspaces();
-                          setIsWorkspaceMenuOpen(false);
-                        }}
-                        className={cn(
-                          "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
-                          "hover:bg-white/5",
-                          "transition-all duration-200 group"
-                        )}
-                      >
-                        <MoreVertical className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
-                        <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
-                          Manage workspaces
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                </motion.div>
-              </>
-            )}
-          </AnimatePresence>
-
-          {/* Workspace Trigger Button */}
-          <button
-            onClick={() => setIsWorkspaceMenuOpen(!isWorkspaceMenuOpen)}
-            className={cn(
-              "w-full flex items-center rounded-xl bg-white/5 hover:bg-white/10 transition-all p-2",
-              isWorkspaceMenuOpen && "bg-white/10 ring-1 ring-white/10",
-              !isExpanded && "justify-center",
-              isExpanded ? "h-14" : "h-10"
-            )}
-          >
-            {(() => {
-              const WorkspaceIcon = iconMap[currentWorkspace?.icon ?? 'folder'];
-              return (
-                <>
-                  <div
-                    className={cn(
-                      "rounded-full flex items-center justify-center shrink-0",
-                      isExpanded ? "w-10 h-10" : "w-6 h-6"
-                    )}
-                    style={{ backgroundColor: `${currentWorkspace?.color}30` }}
-                  >
-                    <WorkspaceIcon
-                      className={isExpanded ? "w-5 h-5" : "w-3.5 h-3.5"}
-                      style={{ color: currentWorkspace?.color }}
-                    />
-                  </div>
-                  {isExpanded && (
-                    <motion.div
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      className="ml-3 overflow-hidden flex-1"
-                    >
-                      <p className="text-xs font-semibold text-white truncate leading-none mb-1">
-                        {currentWorkspace?.name}
-                      </p>
-                      <p className="text-[10px] text-zinc-500 font-medium leading-none">
-                        {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
-                      </p>
-                    </motion.div>
-                  )}
-                  {isExpanded && (
-                    <ChevronDown
-                      className={cn(
-                        "w-3.5 h-3.5 text-zinc-500 transition-transform duration-300",
-                        isWorkspaceMenuOpen && "rotate-180 text-white"
                       )}
-                    />
-                  )}
+                      {canManageWorkspaces && (
+                        <button
+                          onClick={() => {
+                            onOpenManageWorkspaces();
+                            setIsWorkspaceMenuOpen(false);
+                          }}
+                          className={cn(
+                            "w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px]",
+                            "hover:bg-white/5",
+                            "transition-all duration-200 group"
+                          )}
+                        >
+                          <MoreVertical className="w-4 h-4 text-zinc-400 group-hover:text-white transition-colors" />
+                          <span className="text-[13px] font-medium text-zinc-400 group-hover:text-white transition-colors">
+                            Manage workspaces
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  </motion.div>
                 </>
-              );
-            })()}
-          </button>
-        </div>
+              )}
+            </AnimatePresence>
+
+            {/* Workspace Trigger Button */}
+            <button
+              onClick={() => setIsWorkspaceMenuOpen(!isWorkspaceMenuOpen)}
+              className={cn(
+                "w-full flex items-center rounded-xl bg-white/5 hover:bg-white/10 transition-all p-2",
+                isWorkspaceMenuOpen && "bg-white/10 ring-1 ring-white/10",
+                !isExpanded && "justify-center",
+                isExpanded ? "h-14" : "h-10"
+              )}
+            >
+              {(() => {
+                const WorkspaceIcon = iconMap[currentWorkspace?.icon ?? 'folder'];
+                return (
+                  <>
+                    <div
+                      className={cn(
+                        "rounded-full flex items-center justify-center shrink-0",
+                        isExpanded ? "w-10 h-10" : "w-6 h-6"
+                      )}
+                      style={{ backgroundColor: `${currentWorkspace?.color}30` }}
+                    >
+                      <WorkspaceIcon
+                        className={isExpanded ? "w-5 h-5" : "w-3.5 h-3.5"}
+                        style={{ color: currentWorkspace?.color }}
+                      />
+                    </div>
+                    {isExpanded && (
+                      <motion.div
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="ml-3 overflow-hidden flex-1"
+                      >
+                        <p className="text-xs font-semibold text-white truncate leading-none mb-1">
+                          {currentWorkspace?.name}
+                        </p>
+                        <p className="text-[10px] text-zinc-500 font-medium leading-none">
+                          {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
+                        </p>
+                      </motion.div>
+                    )}
+                    {isExpanded && (
+                      <ChevronDown
+                        className={cn(
+                          "w-3.5 h-3.5 text-zinc-500 transition-transform duration-300",
+                          isWorkspaceMenuOpen && "rotate-180 text-white"
+                        )}
+                      />
+                    )}
+                  </>
+                );
+              })()}
+            </button>
+          </div>
         )}
       </div>
 
       {/* Profile Section */}
       <div className="mt-auto pb-4 w-full px-3 relative">
-
+        <AnimatePresence>
+          {isProfileMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setIsProfileMenuOpen(false)}
+              />
+              <motion.div
+                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                className={cn(
+                  "absolute bottom-16 left-3 bg-[#12121A] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50",
+                  isExpanded ? "w-[216px]" : "w-[180px]"
+                )}
+              >
+                <div className="p-1.5 flex flex-col gap-0.5">
+                  <button
+                    onClick={() => {
+                      router.push('/settings');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className="flex items-center gap-3 px-3 py-2 text-zinc-400 hover:text-white hover:bg-white/5 rounded-lg transition-all text-sm group"
+                  >
+                    <Settings className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
+                    <span>Settings</span>
+                  </button>
+                  <div className="h-px bg-white/5 my-1 mx-2" />
+                  <button
+                    onClick={handleLogout}
+                    className="flex items-center gap-3 px-3 py-2 text-red-400/80 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all text-sm group"
+                  >
+                    <LogOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
 
         <div
           onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}

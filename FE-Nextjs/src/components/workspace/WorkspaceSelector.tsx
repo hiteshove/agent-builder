@@ -46,7 +46,7 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
           isOpen && "border-zinc-200 shadow-[0_4px_20px_rgba(0,0,0,0.02)] ring-1 ring-zinc-100"
         )}
       >
-        <div 
+        <div
           className="w-8 h-8 rounded-full flex items-center justify-center"
           style={{ backgroundColor: `${currentWorkspace?.color}15` }}
         >
@@ -60,11 +60,11 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
             {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
           </span>
         </div>
-        <ChevronDown 
+        <ChevronDown
           className={cn(
             "w-4 h-4 text-zinc-400 transition-transform duration-300 ml-2",
             isOpen && "rotate-180"
-          )} 
+          )}
         />
       </button>
 
@@ -73,11 +73,11 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
         {isOpen && (
           <>
             {/* Backdrop */}
-            <div 
-              className="fixed inset-0 z-40" 
+            <div
+              className="fixed inset-0 z-40"
               onClick={() => setIsOpen(false)}
             />
-            
+
             {/* Dropdown Panel */}
             <motion.div
               initial={{ opacity: 0, y: -10, scale: 0.95 }}
@@ -103,7 +103,7 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
                 {workspaces.map((workspace) => {
                   const WorkspaceIcon = iconMap[workspace.icon];
                   const isActive = workspace.id === currentWorkspace.id;
-                  
+
                   return (
                     <button
                       key={workspace.id}
@@ -114,24 +114,24 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
                       className={cn(
                         "w-full flex items-center gap-3 px-3 py-3 rounded-[16px]",
                         "transition-all duration-200 group relative",
-                        isActive 
-                          ? "bg-zinc-50" 
+                        isActive
+                          ? "bg-zinc-50"
                           : "hover:bg-zinc-50/50"
                       )}
                     >
-                      <div 
+                      <div
                         className={cn(
                           "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
                           "transition-all duration-200"
                         )}
                         style={{ backgroundColor: `${workspace.color}${isActive ? '20' : '15'}` }}
                       >
-                        <WorkspaceIcon 
-                          className="w-5 h-5" 
-                          style={{ color: workspace.color }} 
+                        <WorkspaceIcon
+                          className="w-5 h-5"
+                          style={{ color: workspace.color }}
                         />
                       </div>
-                      
+
                       <div className="flex-1 flex flex-col items-start min-w-0">
                         <span className={cn(
                           "text-[14px] font-semibold leading-none mb-1.5 truncate w-full text-left",
@@ -143,7 +143,7 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
                           {workspace.agentCount} {workspace.agentCount === 1 ? 'agent' : 'agents'}
                         </span>
                       </div>
-                      
+
                       {isActive && (
                         <motion.div
                           initial={{ scale: 0 }}

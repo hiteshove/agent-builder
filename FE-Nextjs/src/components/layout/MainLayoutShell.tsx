@@ -63,13 +63,13 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
             }
             try {
                 setIsLoading(true);
-                
+
                 // Fetch companies first
                 const companiesResponse = await api.getMyCompanies();
                 if (companiesResponse.data) {
                     setCompanies(companiesResponse.data);
                 }
-                
+
                 // Fetch workspaces
                 const response = await api.getWorkspaces();
                 if (response.data && response.data.length > 0) {
@@ -79,7 +79,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                         name: ws.name,
                         icon: 'folder',
                         color: '#10b981',
-                        agentCount: 0,
+                        agentCount: ws?._count?.agents,
                     }));
                     dispatch(setWorkspaces(mappedWorkspaces));
                     if (!currentWorkspace) {
@@ -110,7 +110,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
             toast.error("No company found. Please contact support.");
             return;
         }
-        
+
         setIsCreatingWorkspace(true);
         try {
             const company = companies[0]; // Use the first company
@@ -150,7 +150,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
             toast.error("No company found. Please contact support.");
             return;
         }
-        
+
         try {
             const company = companies[0]; // Use the first company
             const response = await api.createWorkspace({
@@ -184,7 +184,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
         try {
             // Call API (optional - may not exist yet)
             // await api.updateWorkspace(workspaceId, data);
-            
+
             dispatch(updateWorkspace({ id: workspaceId, data }));
             toast.success("Workspace updated!");
         } catch (e) {
@@ -202,7 +202,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
         try {
             // Call API (optional - may not exist yet)
             // await api.deleteWorkspace(workspaceId);
-            
+
             dispatch(removeWorkspace(workspaceId));
             toast.success("Workspace deleted!");
         } catch (e) {

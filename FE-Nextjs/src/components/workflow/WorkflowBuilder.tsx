@@ -136,7 +136,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
 
     // Step 3: Only require Decision tree and Safety guardrails (API connectors is hidden)
     if (stepId === 3) {
-      return formData['Decision tree']?.trim().length > 0 && formData['Safety guardrails']?.trim().length > 0;
+      return formData['Decision tree']?.trim().length > 0;
     }
 
     if (stepId === 4) {

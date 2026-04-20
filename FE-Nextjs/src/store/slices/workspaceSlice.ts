@@ -6,6 +6,9 @@ export interface Workspace {
     icon: 'folder' | 'briefcase' | 'code' | 'users';
     color: string;
     agentCount: number;
+    _count?: {
+        agents: number;
+    }
 }
 
 interface WorkspaceState {

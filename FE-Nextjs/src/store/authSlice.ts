@@ -39,10 +39,9 @@ const authSlice = createSlice({
     setToken: (state, action: PayloadAction<string | null>) => {
       state.token = action.payload;
     },
-    
+
     setWorkspaces: (state, action: PayloadAction<Workspace[]>) => {
       state.workspaces = action.payload;
-      console.log(action.payload);
       // No longer persisting to session storage
 
       // Ensure current workspace stays in sync with available list
@@ -57,12 +56,12 @@ const authSlice = createSlice({
         state.currentWorkspace = action.payload[0];
       }
     },
-    
+
     setCurrentWorkspace: (state, action: PayloadAction<Workspace>) => {
       state.currentWorkspace = action.payload;
       // No longer persisting to session storage
     },
-    
+
     clearAuth: (state) => {
       state.token = null;
       state.user = null;
@@ -72,16 +71,16 @@ const authSlice = createSlice({
       state.error = null;
       // No session storage to clear - only token is managed by api-client
     },
-    
+
     setLoading: (state, action: PayloadAction<boolean>) => {
       state.isLoading = action.payload;
     },
-    
+
     setError: (state, action: PayloadAction<string>) => {
       state.error = action.payload;
       state.isLoading = false;
     },
-    
+
     clearError: (state) => {
       state.error = null;
     },
@@ -90,14 +89,14 @@ const authSlice = createSlice({
   },
 });
 
-export const { 
-  setUser, 
+export const {
+  setUser,
   setToken,
-  setWorkspaces, 
-  setCurrentWorkspace, 
-  clearAuth, 
-  setLoading, 
-  setError, 
+  setWorkspaces,
+  setCurrentWorkspace,
+  clearAuth,
+  setLoading,
+  setError,
   clearError
 } = authSlice.actions;
 
