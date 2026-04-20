@@ -303,6 +303,8 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
     );
   }
 
+  const isEmailTaken = inviteEmail ? members.some(m => m.user.email.toLowerCase() === inviteEmail.toLowerCase()) : false;
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
       <div>
@@ -339,11 +341,14 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
                     type="email"
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] transition-all text-sm"
+                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 transition-all text-sm ${isEmailTaken ? 'border-amber-500/50 focus:ring-amber-500/50' : 'border-[var(--border-primary)] focus:ring-[var(--border-focus)]'}`}
                     placeholder="colleague@company.com"
                     required
                   />
                 </div>
+                {isEmailTaken && (
+                  <p className="text-[10px] text-amber-500 font-medium">This user is already part of the team.</p>
+                )}
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-[var(--text-primary)]">Role</label>
@@ -475,7 +480,7 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
             <Button
               type="submit"
               className="rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] hover:bg-[var(--accent-primary-hover)] px-6 py-2.5 text-sm disabled:opacity-50"
-              disabled={inviting || !inviteEmail}
+              disabled={inviting || !inviteEmail || isEmailTaken}
             >
               {inviting ? (
                 <>

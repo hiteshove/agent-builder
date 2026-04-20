@@ -119,6 +119,13 @@ export const api = {
   },
 
   /**
+   * Update current authenticated user profile
+   */
+  updateMe: async (formData: FormData): Promise<ApiResponse<User>> => {
+    return patch<User>("/users/me", formData);
+  },
+
+  /**
    * Logout current user
    */
   logout: (): void => {

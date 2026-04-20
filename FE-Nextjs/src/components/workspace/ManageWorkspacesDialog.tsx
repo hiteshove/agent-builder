@@ -9,8 +9,8 @@ interface ManageWorkspacesDialogProps {
   onClose: () => void;
   workspaces: Workspace[];
   currentWorkspace: Workspace;
-  onCreateWorkspace: (workspace: { name: string; icon: string; color: string }) => void;
-  onEditWorkspace?: (workspaceId: string, data: { name: string; color: string }) => void;
+  onCreateWorkspace: (workspace: { name: string; icon: string; color: string }) => Promise<boolean>;
+  onEditWorkspace?: (workspaceId: string, data: { name: string; color: string }) => Promise<boolean>;
   onDeleteWorkspace?: (workspaceId: string) => void;
   canCreateWorkspace?: boolean;
   canEditWorkspace?: boolean;
@@ -58,23 +58,37 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
   const [editWorkspaceName, setEditWorkspaceName] = useState('');
   const [editWorkspaceColor, setEditWorkspaceColor] = useState('');
   
+  // Submission state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  
   // Delete confirmation state
   const [deletingWorkspaceId, setDeletingWorkspaceId] = useState<string | null>(null);
 
-  const handleCreate = () => {
-    if (!canCreateWorkspace) {
+  const handleCreate = async () => {
+    if (!canCreateWorkspace || isSubmitting) {
       return;
     }
 
     if (newWorkspaceName.trim()) {
-      onCreateWorkspace({
+      setIsSubmitting(true);
+      setError(null);
+      const success = await onCreateWorkspace({
         name: newWorkspaceName.trim(),
         icon: 'folder',
         color: selectedColor,
       });
-      setNewWorkspaceName('');
-      setSelectedColor('#6366f1');
-      setIsCreating(false);
+      
+      setIsSubmitting(false);
+      
+      if (success) {
+        setNewWorkspaceName('');
+        setSelectedColor('#6366f1');
+        setIsCreating(false);
+        setError(null);
+      } else {
+        setError("Failed to create workspace. Please check the details and try again.");
+      }
     }
   };
 
@@ -100,21 +114,32 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
     setEditWorkspaceName(workspace.name);
     setEditWorkspaceColor(workspace.color);
     setIsCreating(false);
+    setError(null);
   };
   
-  const handleSaveEdit = () => {
-    if (!canEditWorkspace) {
+  const handleSaveEdit = async () => {
+    if (!canEditWorkspace || isSubmitting) {
       return;
     }
 
     if (editingWorkspaceId && editWorkspaceName.trim()) {
-      onEditWorkspace?.(editingWorkspaceId, {
+      setIsSubmitting(true);
+      setError(null);
+      const success = await onEditWorkspace?.(editingWorkspaceId, {
         name: editWorkspaceName.trim(),
         color: editWorkspaceColor,
       });
-      setEditingWorkspaceId(null);
-      setEditWorkspaceName('');
-      setEditWorkspaceColor('');
+      
+      setIsSubmitting(false);
+
+      if (success) {
+        setEditingWorkspaceId(null);
+        setEditWorkspaceName('');
+        setEditWorkspaceColor('');
+        setError(null);
+      } else {
+        setError("Failed to update workspace. Please try again.");
+      }
     }
   };
   
@@ -245,20 +270,30 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
                         </div>
                       </div>
 
+                      {/* Error Message */}
+                      {error && (
+                        <div className="text-xs text-red-500 bg-red-500/10 border border-red-500/20 px-4 py-2 rounded-xl">
+                          {error}
+                        </div>
+                      )}
+
                       {/* Action Buttons */}
                       <div className="flex gap-3 pt-2">
                         <button
                           onClick={handleCreate}
-                          disabled={!newWorkspaceName.trim()}
                           className={cn(
                             "flex-1 px-6 py-3 rounded-2xl",
-                            "text-base font-bold transition-all",
-                            newWorkspaceName.trim()
+                            "text-base font-bold transition-all flex items-center justify-center",
+                            newWorkspaceName.trim() && !isSubmitting
                               ? "bg-white text-zinc-950 hover:bg-zinc-100"
                               : "bg-white/50 text-zinc-950/50 cursor-not-allowed"
                           )}
                         >
-                          Create workspace
+                          {isSubmitting ? (
+                            <div className="w-5 h-5 border-2 border-zinc-950/20 border-t-zinc-950 rounded-full animate-spin" />
+                          ) : (
+                            "Create workspace"
+                          )}
                         </button>
                         <button
                           onClick={handleCancel}
@@ -378,19 +413,29 @@ export const ManageWorkspacesDialog: React.FC<ManageWorkspacesDialogProps> = ({
                                 </div>
                               </div>
 
+                              {/* Error Message */}
+                              {error && (
+                                <div className="text-xs text-red-500 bg-red-500/10 border border-red-500/20 px-4 py-2 rounded-xl">
+                                  {error}
+                                </div>
+                              )}
+
                               <div className="flex gap-3 pt-2">
                                 <button
                                   onClick={handleSaveEdit}
-                                  disabled={!editWorkspaceName.trim()}
                                   className={cn(
                                     "flex-1 px-6 py-3 rounded-2xl",
-                                    "text-base font-bold transition-all",
-                                    editWorkspaceName.trim()
+                                    "text-base font-bold transition-all flex items-center justify-center",
+                                    editWorkspaceName.trim() && !isSubmitting
                                       ? "bg-white text-zinc-950 hover:bg-zinc-100"
                                       : "bg-white/50 text-zinc-950/50 cursor-not-allowed"
                                   )}
                                 >
-                                  Save changes
+                                  {isSubmitting ? (
+                                    <div className="w-5 h-5 border-2 border-zinc-950/20 border-t-zinc-950 rounded-full animate-spin" />
+                                  ) : (
+                                    "Save changes"
+                                  )}
                                 </button>
                                 <button
                                   onClick={handleCancelEdit}

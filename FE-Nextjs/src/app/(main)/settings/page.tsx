@@ -12,6 +12,7 @@ import { clearAgents } from '@/store/slices/agentSlice';
 import { clearConnectors } from '@/store/slices/connectorSlice';
 import { clearWorkflows } from '@/store/slices/workflowSlice';
 import { RootState } from '@/store';
+import { toast } from 'sonner';
 
 export default function SettingsPage() {
     const { data: session } = useSession();
@@ -47,12 +48,34 @@ export default function SettingsPage() {
         router.refresh();
     };
 
-    const handleUpdateProfile = async (data: { displayName?: string; avatarUrl?: string | null }) => {
-        // Dispatch Redux action to update profile state (persists to localStorage)
-        dispatch(updateProfile({
-            displayName: data.displayName,
-            avatarUrl: data.avatarUrl,
-        }));
+    const handleUpdateProfile = async (data: { displayName?: string; avatarUrl?: string | null; avatarFile?: File | null }) => {
+        try {
+            const formData = new FormData();
+            if (data.displayName) {
+                formData.append('name', data.displayName);
+            }
+            if (data.avatarFile) {
+                formData.append('avatar', data.avatarFile);
+            }
+
+            const response = await api.updateMe(formData);
+            
+            if (response.error) {
+                toast.error(response.error || "Failed to update profile");
+                return;
+            }
+
+            // Dispatch Redux action to update profile state (persists to localStorage)
+            dispatch(updateProfile({
+                displayName: data.displayName,
+                avatarUrl: response.data?.profilePictureUrl || data.avatarUrl,
+            }));
+            
+            toast.success("Profile updated successfully!");
+        } catch (error) {
+            console.error("Failed to update profile", error);
+            toast.error("An unexpected error occurred while updating profile");
+        }
     };
 
     return (

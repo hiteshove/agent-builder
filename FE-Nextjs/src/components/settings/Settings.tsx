@@ -40,7 +40,7 @@ interface SettingsProps {
   };
   onSignOut: () => void;
   onBack?: () => void;
-  onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
+  onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null; avatarFile?: File | null }) => void;
 }
 
 type SettingsSection = 'profile' | 'appearance' | 'ai' | 'workspace' | 'team' | 'security' | 'billing' | 'connectors';
@@ -66,10 +66,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
   const availableSections = useMemo<SettingsSection[]>(() => {
     const sectionIds: SettingsSection[] = ['profile', 'appearance', 'ai'];
 
-    if (canViewWorkspaceSettings) {
-      sectionIds.push('workspace');
-    }
-
+    // Workspace tab removed per requirements
     if (canViewTeamSettings) {
       sectionIds.push('team');
     }
@@ -96,6 +93,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
   // Profile state - initialized from Redux profile (which was initialized from session + localStorage)
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl || null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,11 +103,13 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
       // Create a local URL for preview
       const localUrl = URL.createObjectURL(file);
       setAvatarUrl(localUrl);
+      setAvatarFile(file);
     }
   };
 
   const handleRemoveAvatar = () => {
     setAvatarUrl(null);
+    setAvatarFile(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -119,7 +119,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     setIsSaving(true);
     try {
       if (onUpdateProfile) {
-        await onUpdateProfile({ displayName, avatarUrl });
+        await onUpdateProfile({ displayName, avatarUrl, avatarFile });
       }
     } finally {
       setIsSaving(false);
@@ -128,13 +128,15 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
 
   const hasChanges =
     displayName !== (user?.displayName || '') ||
-    avatarUrl !== (user?.avatarUrl || null);
+    avatarUrl !== (user?.avatarUrl || null) ||
+    avatarFile !== null;
 
   const sections = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'ai', label: 'AI configuration', icon: Cpu },
-    ...(canViewWorkspaceSettings ? [{ id: 'workspace', label: 'Workspace', icon: Building2 }] : []),
+    // Workspace removed
+
     ...(canViewTeamSettings ? [{ id: 'team', label: 'Team', icon: Users }] : []),
     { id: 'connectors', label: 'Connectors', icon: Plug },
     { id: 'security', label: 'Security', icon: ShieldCheck },

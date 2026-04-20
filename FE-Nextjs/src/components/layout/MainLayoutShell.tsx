@@ -140,7 +140,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
         }
     };
 
-    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
+    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }): Promise<boolean> => {
         if (!canCreateWorkspace) {
             toast.error("You do not have permission to create workspaces.");
             return;
@@ -158,6 +158,11 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                 companyId: company.id,
             });
 
+            if (response.error) {
+                toast.error("Failed to create workspace");
+                return false;
+            }
+
             const newWorkspace: Workspace = {
                 id: response.data?.id || Math.random().toString(36).substr(2, 9),
                 name: workspaceData.name,
@@ -168,28 +173,36 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
 
             dispatch(addWorkspace(newWorkspace));
             dispatch(setCurrentWorkspace(newWorkspace));
-            toast.success("Workspace created!");
+            toast.success("Workspace created successfully!");
+            return true;
         } catch (e) {
             console.error("Failed to create workspace", e);
-            toast.error("Failed to create workspace");
+            toast.error("An unexpected error occurred while creating workspace");
+            return false;
         }
     };
 
-    const handleEditWorkspace = async (workspaceId: string, data: { name: string; color: string }) => {
+    const handleEditWorkspace = async (workspaceId: string, data: { name: string; color: string }): Promise<boolean> => {
         if (!canEditWorkspace) {
             toast.error("You do not have permission to edit workspaces.");
             return;
         }
 
         try {
-            // Call API (optional - may not exist yet)
-            // await api.updateWorkspace(workspaceId, data);
+            const response = await api.updateWorkspace(workspaceId, data);
+
+            if (response.error) {
+                toast.error("Failed to update workspace");
+                return false;
+            }
 
             dispatch(updateWorkspace({ id: workspaceId, data }));
-            toast.success("Workspace updated!");
+            toast.success("Workspace updated successfully!");
+            return true;
         } catch (e) {
             console.error("Failed to update workspace", e);
-            toast.error("Failed to update workspace");
+            toast.error("An unexpected error occurred while updating workspace");
+            return false;
         }
     };
 
@@ -200,14 +213,18 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
         }
 
         try {
-            // Call API (optional - may not exist yet)
-            // await api.deleteWorkspace(workspaceId);
+            const response = await api.deleteWorkspace(workspaceId);
+
+            if (response.error) {
+                toast.error("Failed to delete workspace");
+                return;
+            }
 
             dispatch(removeWorkspace(workspaceId));
-            toast.success("Workspace deleted!");
+            toast.success("Workspace deleted successfully!");
         } catch (e) {
             console.error("Failed to delete workspace", e);
-            toast.error("Failed to delete workspace");
+            toast.error("An unexpected error occurred while deleting workspace");
         }
     };
 
