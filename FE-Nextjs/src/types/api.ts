@@ -101,6 +101,7 @@ export type User = {
   permissions?: Permission[];
   createdAt?: string;
   updatedAt?: string;
+  profilePictureUrl?: string;
 };
 
 // ============================================================================
@@ -132,6 +133,9 @@ export type Workspace = {
   createdAt: string;
   updatedAt: string;
   ownerId: string;
+  _count?: {
+    agents: number;
+  };
 };
 
 export type CreateWorkspaceRequest = {
@@ -500,7 +504,7 @@ export type DeleteAgentResponse = {
 export type CompanyMemberRole = 'owner' | 'admin' | 'member';
 export type InviteStatus = 'PENDING' | 'USED' | 'REVOKED' | 'EXPIRED';
 
-export type Permission = 
+export type Permission =
   | 'AGENT_CREATE'
   | 'AGENT_VIEW'
   | 'AGENT_EDIT'

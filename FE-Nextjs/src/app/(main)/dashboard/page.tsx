@@ -277,30 +277,42 @@ function DashboardContent() {
         ? formatRefreshCountdownLabel(nextRefreshRemainingMs)
         : null;
 
-    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }) => {
+    const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }): Promise<boolean> => {
         if (!canCreateWorkspace) {
             toast.error("You do not have permission to create workspaces.");
-            return;
+            return false;
         }
-        const newWorkspace: Workspace = {
-            id: Math.random().toString(36).substr(2, 9),
-            name: workspaceData.name,
-            icon: workspaceData.icon as Workspace['icon'],
-            color: workspaceData.color,
-            agentCount: 0,
-        };
-        dispatch(addWorkspace(newWorkspace));
-        dispatch(setCurrentWorkspace(newWorkspace));
-        toast.success("Workspace created");
+        try {
+            const newWorkspace: Workspace = {
+                id: Math.random().toString(36).substr(2, 9),
+                name: workspaceData.name,
+                icon: workspaceData.icon as Workspace['icon'],
+                color: workspaceData.color,
+                agentCount: 0,
+            };
+            dispatch(addWorkspace(newWorkspace));
+            dispatch(setCurrentWorkspace(newWorkspace));
+            toast.success("Workspace created");
+            return true;
+        } catch (error) {
+            console.error('Failed to create workspace:', error);
+            return false;
+        }
     };
 
-    const handleEditWorkspace = (workspaceId: string, data: { name: string; color: string }) => {
+    const handleEditWorkspace = async (workspaceId: string, data: { name: string; color: string }): Promise<boolean> => {
         if (!canEditWorkspace) {
             toast.error("You do not have permission to edit workspaces.");
-            return;
+            return false;
         }
-        dispatch(updateWorkspace({ id: workspaceId, data }));
-        toast.success("Workspace updated!");
+        try {
+            dispatch(updateWorkspace({ id: workspaceId, data }));
+            toast.success("Workspace updated!");
+            return true;
+        } catch (error) {
+            console.error('Failed to update workspace:', error);
+            return false;
+        }
     };
 
     const handleDeleteWorkspace = (workspaceId: string) => {

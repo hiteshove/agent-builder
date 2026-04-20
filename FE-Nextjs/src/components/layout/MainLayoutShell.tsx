@@ -79,7 +79,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
                         name: ws.name,
                         icon: 'folder',
                         color: '#10b981',
-                        agentCount: ws?._count?.agents,
+                        agentCount: ws?._count?.agents || 0,
                     }));
                     dispatch(setWorkspaces(mappedWorkspaces));
                     if (!currentWorkspace) {
@@ -143,12 +143,12 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     const handleCreateWorkspace = async (workspaceData: { name: string; icon: string; color: string }): Promise<boolean> => {
         if (!canCreateWorkspace) {
             toast.error("You do not have permission to create workspaces.");
-            return;
+            return false;
         }
 
         if (companies.length === 0) {
             toast.error("No company found. Please contact support.");
-            return;
+            return false;
         }
 
         try {
@@ -185,7 +185,7 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     const handleEditWorkspace = async (workspaceId: string, data: { name: string; color: string }): Promise<boolean> => {
         if (!canEditWorkspace) {
             toast.error("You do not have permission to edit workspaces.");
-            return;
+            return false;
         }
 
         try {
