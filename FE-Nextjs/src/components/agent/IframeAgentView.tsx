@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Agent } from '@/types/api';
+import type { KnowledgeBaseFile } from '@/types/api';
 import {
     Copy,
     Check,
@@ -14,10 +15,19 @@ import {
     X,
     Bot,
     Calendar,
+    FileText,
+    File,
+    Clock,
+    Database,
+    Eye,
+    Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ChatInterface } from '../chat/ChatInterface';
 import { chatService } from '@/lib/chat-service';
+import { api } from '@/lib/api-client';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import type { ChatProduct, ChatSource, ChatSuggestion } from '@/types/api';
 import {
     findBestFaqMatch,
@@ -65,22 +75,24 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
     const isEmbedMode = mode === 'embed';
     const isMock = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mock') === 'true';
 
-    // Select the correct website config based on the agent's crawled URL
+    // Select the correct website config based on the agent's crawled URL (mock mode only)
     const mockConfig = getMockWebsiteConfig(
         agent.typeConfig?.websiteUrl || agent.typeConfig?.iframeUrl || agent.typeConfig?.sourcesDetail
     );
 
-    // Prioritize real data if not in mock mode
+    // Always prioritize real agent data; fall back to mock config only in mock mode
     const displayInfo = {
-        name: !isMock ? agent.name : mockConfig.websiteInfo.name,
-        description: !isMock ? agent.description : mockConfig.websiteInfo.description,
-        url: !isMock ? (agent.typeConfig?.websiteUrl || agent.typeConfig?.sourcesDetail || mockConfig.websiteInfo.url) : mockConfig.websiteInfo.url,
-        title: !isMock ? (agent.typeConfig?.title || agent.name) : mockConfig.websiteInfo.title,
-        tags: !isMock ? (agent.typeConfig?.tags || []) : mockConfig.websiteInfo.features.map(f => f.label),
-        iframeUrl: agent.typeConfig?.iframeUrl || agent.typeConfig?.websiteUrl || mockConfig.websiteInfo.url
+        name: agent.name,
+        description: agent.description || (isMock ? mockConfig.websiteInfo.description : ''),
+        url: agent.typeConfig?.websiteUrl || agent.typeConfig?.sourcesDetail || (isMock ? mockConfig.websiteInfo.url : ''),
+        title: agent.typeConfig?.title || agent.name,
+        tags: agent.typeConfig?.tags || (isMock ? mockConfig.websiteInfo.features.map(f => f.label) : []),
+        iframeUrl: agent.typeConfig?.iframeUrl || agent.typeConfig?.websiteUrl || (isMock ? mockConfig.websiteInfo.url : ''),
     };
 
     const publicAgentId = agent.typeConfig?.shareId || agent.id;
+
+    const currentWorkspace = useSelector((state: RootState) => state.workspace.currentWorkspace);
 
     const [copied, setCopied] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
@@ -90,6 +102,14 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
     const [inputValue, setInputValue] = useState('');
     const [isTyping, setIsTyping] = useState(false);
     const chatEndRef = useRef<HTMLDivElement>(null);
+
+    // KB file resolution: map UUIDs → real KnowledgeBaseFile objects
+    const [resolvedKbFiles, setResolvedKbFiles] = useState<KnowledgeBaseFile[]>([]);
+    const [kbFilesLoading, setKbFilesLoading] = useState(false);
+    const [previewFile, setPreviewFile] = useState<KnowledgeBaseFile | null>(null);
+    const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+    const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
+    const [previewLoading, setPreviewLoading] = useState(false);
 
     // AI Service chat session management
     const [chatSessionId, setChatSessionId] = useState<string | null>(null);
@@ -223,7 +243,54 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
         setInputValue('');
         setIsTyping(true);
 
-        // Try AI service first, fall back to FAQ matching
+        // Mock mode: use FAQ matching
+        if (isMock) {
+            setTimeout(() => {
+                const match = findBestFaqMatch(trimmed, mockConfig.faqDatabase);
+                const wantsTopSellers = isTopSellerQuery(trimmed);
+                let products: TopSellerProduct[] | undefined;
+
+                if (match?.topSellerCategory) {
+                    products = mockConfig.topSellersDb[match.topSellerCategory];
+                }
+
+                const categoryLabel = match?.topSellerCategory
+                    ? match.topSellerCategory === 'ac'
+                        ? 'A/C Compressor'
+                        : match.topSellerCategory === 'driveline'
+                            ? 'Drive Axle'
+                            : match.topSellerCategory.charAt(0).toUpperCase() + match.topSellerCategory.slice(1)
+                    : '';
+
+                const catInfo = match?.topSellerCategory ? mockConfig.categoryUrls[match.topSellerCategory] : undefined;
+
+                let botContent: string;
+                if (wantsTopSellers && products) {
+                    botContent = `Here are the **top 3 best-selling ${categoryLabel}** products on ${displayInfo.name}:`;
+                } else if (match) {
+                    botContent = products
+                        ? `${match.answer}\n\nHere are some popular **${categoryLabel}** products:`
+                        : match.answer;
+                } else {
+                    botContent = mockConfig.fallbackResponse;
+                }
+
+                const botMsg: ChatMessage = {
+                    id: `bot-${Date.now()}`,
+                    role: 'bot',
+                    content: botContent,
+                    timestamp: new Date(),
+                    products,
+                    categoryUrl: products ? catInfo?.url : undefined,
+                    categoryLabel: products ? catInfo?.label : undefined,
+                };
+                setMessages((prev) => [...prev, botMsg]);
+                setIsTyping(false);
+            }, 600 + Math.random() * 400);
+            return;
+        }
+
+        // Real mode: use AI service only
         if (chatSessionId) {
             try {
                 const chatRes = await chatService.sendMessage(chatSessionId, trimmed);
@@ -235,66 +302,156 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                     products: chatRes.products?.map(mapChatProduct),
                     sources: chatRes.sources,
                     categoryLabel: chatRes.categoryLabel,
-                    categoryUrl: chatRes.categoryUrl
+                    categoryUrl: chatRes.categoryUrl,
                 };
                 setMessages((prev) => [...prev, botMsg]);
                 setIsTyping(false);
 
-                // Refresh suggestions after message (non-critical)
                 if (chatRes.suggestions && chatRes.suggestions.length > 0) {
                     setChatSuggestions(chatRes.suggestions);
                 }
                 return;
             } catch (err) {
-                console.warn('AI chat message failed, falling back to FAQ:', err);
+                console.error('AI chat message failed:', err);
+                toast.error('Failed to get a response. Please try again.');
+                setMessages((prev) => [
+                    ...prev,
+                    {
+                        id: `bot-error-${Date.now()}`,
+                        role: 'bot',
+                        content: 'Sorry, I encountered an error while processing your request. Please try again.',
+                        timestamp: new Date(),
+                    },
+                ]);
+                setIsTyping(false);
+                return;
             }
         }
 
-        // Fallback: FAQ-based matching (original logic)
-        setTimeout(() => {
-            const match = findBestFaqMatch(trimmed, mockConfig.faqDatabase);
-            const wantsTopSellers = isTopSellerQuery(trimmed);
-            let products: TopSellerProduct[] | undefined;
-
-            // Show products whenever the matched FAQ has a category
-            if (match?.topSellerCategory) {
-                products = mockConfig.topSellersDb[match.topSellerCategory];
-            }
-
-            const categoryLabel = match?.topSellerCategory
-                ? match.topSellerCategory === 'ac'
-                    ? 'A/C Compressor'
-                    : match.topSellerCategory === 'driveline'
-                        ? 'Drive Axle'
-                        : match.topSellerCategory.charAt(0).toUpperCase() + match.topSellerCategory.slice(1)
-                : '';
-
-            const catInfo = match?.topSellerCategory ? mockConfig.categoryUrls[match.topSellerCategory] : undefined;
-
-            let botContent: string;
-            if (wantsTopSellers && products) {
-                botContent = `Here are the **top 3 best-selling ${categoryLabel}** products on ${displayInfo.name}:`;
-            } else if (match) {
-                botContent = products
-                    ? `${match.answer}\n\nHere are some popular **${categoryLabel}** products:`
-                    : match.answer;
-            } else {
-                botContent = mockConfig.fallbackResponse;
-            }
-
-            const botMsg: ChatMessage = {
-                id: `bot-${Date.now()}`,
+        // No session available yet
+        toast.error('Chat session is not ready yet. Please wait a moment and try again.');
+        setMessages((prev) => [
+            ...prev,
+            {
+                id: `bot-nosession-${Date.now()}`,
                 role: 'bot',
-                content: botContent,
+                content: 'The chat session is still initializing. Please wait a moment and try again.',
                 timestamp: new Date(),
-                products,
-                categoryUrl: products ? catInfo?.url : undefined,
-                categoryLabel: products ? catInfo?.label : undefined,
-            };
-            setMessages((prev) => [...prev, botMsg]);
-            setIsTyping(false);
-        }, 600 + Math.random() * 400);
+            },
+        ]);
+        setIsTyping(false);
     };
+
+    // ---------------------------------------------------------------------------
+    // Time-ago helper
+    // ---------------------------------------------------------------------------
+    function timeAgo(dateStr?: string): string {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return '';
+        const now = new Date();
+        const diffMs = now.getTime() - date.getTime();
+        const diffSec = Math.floor(diffMs / 1000);
+        const diffMin = Math.floor(diffSec / 60);
+        const diffHr = Math.floor(diffMin / 60);
+        const diffDay = Math.floor(diffHr / 24);
+        const diffMonth = Math.floor(diffDay / 30);
+        if (diffMonth >= 1) {
+            return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+        if (diffDay >= 1) return diffDay === 1 ? 'yesterday' : `${diffDay} days ago`;
+        if (diffHr >= 1) return diffHr === 1 ? '1 hour ago' : `${diffHr} hours ago`;
+        if (diffMin >= 1) return diffMin === 1 ? '1 min ago' : `${diffMin} mins ago`;
+        return 'just now';
+    }
+
+    // KB source resolution
+    const sourcesType = (agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || '').toLowerCase();
+    const isLocalSource = sourcesType === 'local' || sourcesType === 'file upload' || sourcesType === 'file_upload';
+    const kbFileIds: string[] = agent.workflowConfig?.knowledgeBase?.files ?? [];
+    const sourcesDetail = agent.typeConfig?.sourcesDetail || agent.workflowConfig?.knowledgeBase?.sourceUrl || '';
+
+    // Fetch real file metadata for KB file IDs
+    useEffect(() => {
+        if (isEmbedMode || isMock || kbFileIds.length === 0) return;
+        const workspaceId = agent.workspaceId || currentWorkspace?.id;
+        if (!workspaceId) return;
+        let cancelled = false;
+        setKbFilesLoading(true);
+        api.getKnowledgeBaseFiles(workspaceId)
+            .then((res) => {
+                if (cancelled) return;
+                const all = res.data ?? [];
+                // Filter to only files that are referenced by this agent
+                const matched = all.filter((f) => kbFileIds.includes(f.id));
+                setResolvedKbFiles(matched.length > 0 ? matched : []);
+            })
+            .catch(() => { /* silently ignore */ })
+            .finally(() => { if (!cancelled) setKbFilesLoading(false); });
+        return () => { cancelled = true; };
+    }, [agent.id, agent.workspaceId, currentWorkspace?.id, kbFileIds.join(','), isMock, isEmbedMode]);
+
+    // Open file preview — handles text/CSV/image/PDF
+    const handlePreviewFile = async (file: KnowledgeBaseFile) => {
+        setPreviewFile(file);
+        setPreviewBlobUrl(null);
+        setPreviewTextContent(null);
+        setPreviewLoading(true);
+
+        const ext = (file.name || file.filename || '').split('.').pop()?.toLowerCase() ?? '';
+        const mime = file.mimeType?.toLowerCase() ?? '';
+        const isText = mime.startsWith('text/') || ['txt', 'md', 'csv', 'json', 'xml', 'html', 'js', 'ts', 'py'].includes(ext);
+
+        try {
+            const token = (await import('@/lib/cookie-utils')).getAuthToken();
+            const base = process.env.NEXT_PUBLIC_API_BASE_URL || '/api';
+            const res = await fetch(`${base}/knowledge-base/download/${file.id}`, {
+                headers: { Authorization: `Bearer ${token || ''}` },
+            });
+
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const blob = await res.blob();
+            if (isText) {
+                const text = await blob.text();
+                setPreviewTextContent(text);
+            } else {
+                setPreviewBlobUrl(window.URL.createObjectURL(blob));
+            }
+        } catch {
+            // leave both null → "Preview unavailable" state
+        } finally {
+            setPreviewLoading(false);
+        }
+    };
+
+    const closePreview = () => {
+        if (previewBlobUrl) window.URL.revokeObjectURL(previewBlobUrl);
+        setPreviewFile(null);
+        setPreviewBlobUrl(null);
+        setPreviewTextContent(null);
+    };
+
+    // File icon by extension
+    function getFileIcon(filename: string) {
+        const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+        if (['pdf', 'doc', 'docx', 'txt', 'md', 'csv', 'xlsx', 'xls'].includes(ext)) {
+            return <FileText className="w-3.5 h-3.5 flex-shrink-0" />;
+        }
+        return <File className="w-3.5 h-3.5 flex-shrink-0" />;
+    }
+
+    // Previewable types
+    function isPreviewable(file: KnowledgeBaseFile): boolean {
+        const ext = (file.name || file.filename || '').split('.').pop()?.toLowerCase() ?? '';
+        const mime = file.mimeType?.toLowerCase() ?? '';
+        return (
+            mime.startsWith('image/') ||
+            mime === 'application/pdf' ||
+            mime.startsWith('text/') ||
+            ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'txt', 'md', 'csv'].includes(ext)
+        );
+    }
 
     // Render markdown-like bold text
     const renderBotText = (text: string) => {
@@ -330,81 +487,186 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                     <div className="max-w-2xl w-full">
                         {/* Website Card */}
                         <div className="bg-[var(--bg-card)] rounded-[24px] border border-[var(--border-primary)] overflow-hidden shadow-xl">
-                            {/* Website Header */}
-                            <div className="p-8 pb-6">
-                                <div className="flex items-center gap-3 mb-6">
-                                    <div className="w-10 h-10 rounded-xl bg-[var(--accent-secondary)]/10 flex items-center justify-center border border-[var(--border-primary)]">
-                                        {(() => {
-                                            const raw = agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
-                                            return raw.toLowerCase() === 'local' ? (
-                                                <BookOpen className="w-5 h-5 text-[var(--accent-secondary)]" />
+                            {/* ── Card Header ── */}
+                            <div className="px-8 pt-7 pb-5">
+
+                                {/* Row 1: source icon + type pill + date (top-right) */}
+                                <div className="flex items-start justify-between gap-4 mb-5">
+                                    <div className="flex items-center gap-3">
+                                        {/* Source icon bubble */}
+                                        <div className="w-10 h-10 rounded-xl bg-[var(--accent-secondary)]/10 flex items-center justify-center border border-[var(--accent-secondary)]/20 flex-shrink-0">
+                                            {isLocalSource ? (
+                                                <Database className="w-5 h-5 text-[var(--accent-secondary)]" />
                                             ) : (
                                                 <Globe className="w-5 h-5 text-[var(--accent-secondary)]" />
-                                            );
-                                        })()}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-xs text-[var(--text-muted)] font-medium truncate">
-                                            {displayInfo.url}
-                                            {(() => {
-                                                const raw = agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
-                                                const sourceLabel = raw === "Not set" ? raw : String(raw).replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, char => char.toUpperCase());
-                                                const modeLabel = (agent.workflowConfig?.logic?.decisionTree?.toLowerCase() ?? "").includes("page index") ? "Page Index" : "RAG";
-                                                return ` • ${sourceLabel} • ${modeLabel}`;
-                                            })()}
-                                        </p>
-                                    </div>
-                                    {(() => {
-                                        const raw = agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
-                                        if (raw.toLowerCase() !== 'local' && displayInfo.url) {
-                                            return (
+                                            )}
+                                        </div>
+
+                                        {/* Source label */}
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                {/* Source type badge */}
+                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+                                                    {isLocalSource ? (
+                                                        <BookOpen className="w-3 h-3" />
+                                                    ) : (
+                                                        <Globe className="w-3 h-3" />
+                                                    )}
+                                                    {sourcesType
+                                                        ? String(sourcesType).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+                                                        : isLocalSource ? 'File Upload' : 'Web'}
+                                                </span>
+                                                {/* Knowledge mode badge */}
+                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--accent-secondary)]/10 border border-[var(--accent-secondary)]/20 text-[10px] font-bold uppercase tracking-widest text-[var(--accent-secondary)]">
+                                                    <Sparkles className="w-3 h-3" />
+                                                    {(agent.workflowConfig?.logic?.decisionTree?.toLowerCase() ?? '').includes('page index') ? 'Page Index' : 'RAG'}
+                                                </span>
+                                            </div>
+
+                                            {/* Web URL (if not local) */}
+                                            {!isLocalSource && displayInfo.url && (
                                                 <a
                                                     href={displayInfo.url}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                                                    className="mt-1.5 flex items-center gap-1 text-xs text-[var(--text-muted)] hover:text-[var(--accent-secondary)] transition-colors max-w-xs"
                                                 >
-                                                    <ExternalLink className="w-4 h-4" />
+                                                    <span className="truncate">{displayInfo.url}</span>
+                                                    <ExternalLink className="w-3 h-3 flex-shrink-0" />
                                                 </a>
-                                            );
-                                        }
-                                        return null;
-                                    })()}
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    {/* ── Creation / update date (top-right) ── */}
+                                    {(agent.createdAt || agent.updatedAt) && (
+                                        <div className="flex-shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-[var(--text-muted)]" title={agent.updatedAt ? `Updated: ${new Date(agent.updatedAt).toLocaleString()}` : `Created: ${new Date(agent.createdAt!).toLocaleString()}`}>
+                                            <Clock className="w-3 h-3 flex-shrink-0" />
+                                            <span className="text-[11px] font-semibold whitespace-nowrap">
+                                                {timeAgo(agent.updatedAt || agent.createdAt)}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
 
-                                {/* Title Area */}
+                                {/* Row 2: Agent title */}
                                 <h1
-                                    className="text-3xl font-bold text-[var(--text-primary)] mb-1 tracking-tight"
+                                    className="text-[28px] font-bold text-[var(--text-primary)] mb-3 tracking-tight leading-tight"
                                     style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
                                 >
                                     {displayInfo.title}
                                 </h1>
-                                <div className="text-xs text-[var(--text-muted)] mb-5 flex items-center gap-1.5 font-medium">
-                                    <Calendar className="w-3.5 h-3.5" />
-                                    {agent.createdAt ? `Created ${new Date(agent.createdAt).toLocaleString()}` : "Created date unknown"}
-                                </div>
-                                <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-6">
-                                    {displayInfo.description}
-                                </p>
 
-                                {/* Feature Badges / Tags */}
-                                <div className="flex flex-wrap gap-2">
-                                    {displayInfo.tags.map((tag) => (
-                                        <div
-                                            key={tag}
-                                            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)]"
-                                        >
-                                            {!isMock ? (
-                                                <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-secondary)]" />
-                                            ) : (
-                                                <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
-                                            )}
-                                            <span className="text-xs font-medium text-[var(--text-secondary)]">
-                                                {tag}
+                                {/* Description */}
+                                {displayInfo.description && (
+                                    <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-5">
+                                        {displayInfo.description}
+                                    </p>
+                                )}
+
+                                {/* ── KB Source files ── */}
+                                {(kbFileIds.length > 0 || (isLocalSource && sourcesDetail)) && (
+                                    <div className="mb-5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)] overflow-hidden">
+                                        <div className="px-4 py-2.5 border-b border-[var(--border-primary)] flex items-center gap-2">
+                                            <BookOpen className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                                            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+                                                Knowledge Base
+                                            </span>
+                                            <span className="ml-auto text-[10px] font-semibold text-[var(--text-muted)] bg-[var(--bg-tertiary)] px-2 py-0.5 rounded-full">
+                                                {kbFilesLoading ? '…' : resolvedKbFiles.length > 0
+                                                    ? `${resolvedKbFiles.length} file${resolvedKbFiles.length > 1 ? 's' : ''}`
+                                                    : kbFileIds.length > 0
+                                                        ? `${kbFileIds.length} file${kbFileIds.length > 1 ? 's' : ''}`
+                                                        : '1 file'}
                                             </span>
                                         </div>
-                                    ))}
-                                </div>
+                                        <div className="p-2 flex flex-col gap-1">
+                                            {kbFilesLoading ? (
+                                                // Loading skeletons
+                                                Array.from({ length: Math.min(kbFileIds.length, 3) }).map((_, i) => (
+                                                    <div key={i} className="flex items-center gap-2.5 px-3 py-2 rounded-lg animate-pulse">
+                                                        <div className="w-7 h-7 rounded-lg bg-[var(--bg-tertiary)] flex-shrink-0" />
+                                                        <div className="flex-1 h-3.5 bg-[var(--bg-tertiary)] rounded" />
+                                                        <div className="w-12 h-5 bg-[var(--bg-tertiary)] rounded-full" />
+                                                    </div>
+                                                ))
+                                            ) : resolvedKbFiles.length > 0 ? (
+                                                // Resolved real files with name + preview
+                                                resolvedKbFiles.map((file) => {
+                                                    const displayName = file.name || file.filename || file.id;
+                                                    const ext = displayName.split('.').pop()?.toLowerCase() ?? '';
+                                                    const canPreview = isPreviewable(file);
+                                                    return (
+                                                        <div key={file.id} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--bg-tertiary)] transition-colors group">
+                                                            <div className="w-7 h-7 rounded-lg bg-[var(--accent-secondary)]/10 border border-[var(--accent-secondary)]/20 flex items-center justify-center flex-shrink-0 text-[var(--accent-secondary)]">
+                                                                {getFileIcon(displayName)}
+                                                            </div>
+                                                            <span className="text-xs font-medium text-[var(--text-secondary)] truncate group-hover:text-[var(--text-primary)] transition-colors flex-1 min-w-0">
+                                                                {displayName}
+                                                            </span>
+                                                            {ext && (
+                                                                <span className="flex-shrink-0 text-[9px] font-bold uppercase tracking-wider text-[var(--text-muted)] bg-[var(--bg-card)] px-1.5 py-0.5 rounded border border-[var(--border-primary)]">
+                                                                    {ext}
+                                                                </span>
+                                                            )}
+                                                            {canPreview && (
+                                                                <button
+                                                                    onClick={() => handlePreviewFile(file)}
+                                                                    className="flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg bg-[var(--accent-secondary)]/10 border border-[var(--accent-secondary)]/20 text-[var(--accent-secondary)] text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity hover:bg-[var(--accent-secondary)]/20"
+                                                                >
+                                                                    <Eye className="w-3 h-3" />
+                                                                    Preview
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })
+                                            ) : kbFileIds.length > 0 ? (
+                                                // Fallback: raw UUIDs couldn't be resolved
+                                                kbFileIds.map((id, i) => (
+                                                    <div key={i} className="flex items-center gap-2.5 px-3 py-2 rounded-lg">
+                                                        <div className="w-7 h-7 rounded-lg bg-[var(--bg-tertiary)] flex items-center justify-center flex-shrink-0 text-[var(--text-muted)]">
+                                                            <File className="w-3.5 h-3.5" />
+                                                        </div>
+                                                        <span className="text-xs font-mono text-[var(--text-muted)] truncate">{id}</span>
+                                                    </div>
+                                                ))
+                                            ) : sourcesDetail ? (
+                                                <div className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-[var(--bg-tertiary)] transition-colors group">
+                                                    <div className="w-7 h-7 rounded-lg bg-[var(--accent-secondary)]/10 border border-[var(--accent-secondary)]/20 flex items-center justify-center flex-shrink-0 text-[var(--accent-secondary)]">
+                                                        {getFileIcon(sourcesDetail)}
+                                                    </div>
+                                                    <span className="text-xs font-medium text-[var(--text-secondary)] truncate group-hover:text-[var(--text-primary)] transition-colors">
+                                                        {sourcesDetail.includes('/') || sourcesDetail.includes('http')
+                                                            ? sourcesDetail.split('/').pop() || sourcesDetail
+                                                            : sourcesDetail}
+                                                    </span>
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Tags / Badges — real data only */}
+                                {displayInfo.tags.length > 0 && (
+                                    <div className="flex flex-wrap gap-2">
+                                        {displayInfo.tags.map((tag) => (
+                                            <div
+                                                key={tag}
+                                                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--border-primary)]"
+                                            >
+                                                {isMock ? (
+                                                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent-secondary)]" />
+                                                ) : (
+                                                    <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-secondary)]" />
+                                                )}
+                                                <span className="text-xs font-medium text-[var(--text-secondary)]">
+                                                    {tag}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
 
                             {/* Chat Prompt Bar */}
@@ -538,24 +800,31 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                             </div>
                         </div>
 
-                        {/* Example Questions / AI Suggestions (only show when no messages) */}
+                        {/* Suggested / Example Questions (only show when no messages yet) */}
                         {!hasUserMessages && (
                             <div className="mb-6">
-                                <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.15em] mb-4">
-                                    {chatSuggestions.length > 0 ? 'Suggested Questions' : 'Example Questions'}
-                                </p>
-                                <div className="flex flex-col gap-2.5">
-                                    {/* Show AI suggestions if available, otherwise show hardcoded examples */}
-                                    {(chatSuggestions.length > 0 ? chatSuggestions.map(s => s.text) : (isMock ? mockConfig.exampleQuestions : [])).map((question, index) => (
-                                        <button
-                                            key={index}
-                                            onClick={() => handleSendMessage(question)}
-                                            className="text-left px-4 py-3 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] hover:border-[var(--border-focus)] transition-all"
-                                        >
-                                            {question}
-                                        </button>
-                                    ))}
-                                </div>
+                                {/* Use AI suggestions if available; in mock mode fall back to hardcoded examples */}
+                                {(chatSuggestions.length > 0 || (isMock && mockConfig.exampleQuestions.length > 0)) && (
+                                    <>
+                                        <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-[0.15em] mb-4">
+                                            {chatSuggestions.length > 0 ? 'Suggested Questions' : 'Example Questions'}
+                                        </p>
+                                        <div className="flex flex-col gap-2.5">
+                                            {(chatSuggestions.length > 0
+                                                ? chatSuggestions.map(s => s.text)
+                                                : mockConfig.exampleQuestions
+                                            ).map((question, index) => (
+                                                <button
+                                                    key={index}
+                                                    onClick={() => handleSendMessage(question)}
+                                                    className="text-left px-4 py-3 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-primary)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] hover:border-[var(--border-focus)] transition-all"
+                                                >
+                                                    {question}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
 
@@ -798,6 +1067,124 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                     }
                 }
             `}</style>
+
+            {/* ── KB File Preview Modal ── */}
+            {previewFile && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm"
+                    onClick={closePreview}
+                >
+                    <div
+                        className="w-full max-w-4xl max-h-[90vh] flex flex-col bg-[var(--bg-card)] rounded-2xl border border-[var(--border-primary)] shadow-2xl overflow-hidden"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal header */}
+                        <div className="flex items-center gap-3 px-5 py-4 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)]">
+                            <div className="w-8 h-8 rounded-lg bg-[var(--accent-secondary)]/10 border border-[var(--accent-secondary)]/20 flex items-center justify-center text-[var(--accent-secondary)]">
+                                {getFileIcon(previewFile.name || previewFile.filename || '')}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                                    {previewFile.name || previewFile.filename || 'File Preview'}
+                                </p>
+                                <p className="text-xs text-[var(--text-muted)]">
+                                    {previewFile.mimeType || 'Unknown type'}{previewFile.fileSize ? ` · ${(previewFile.fileSize / 1024).toFixed(0)} KB` : ''}
+                                </p>
+                            </div>
+                            <button
+                                onClick={closePreview}
+                                className="w-8 h-8 rounded-lg hover:bg-[var(--bg-tertiary)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Modal body */}
+                        <div className="flex-1 overflow-auto min-h-[400px] max-h-[70vh] flex items-center justify-center bg-[var(--bg-primary)]">
+                            {previewLoading ? (
+                                <div className="flex flex-col items-center gap-3 text-[var(--text-muted)]">
+                                    <Loader2 className="w-8 h-8 animate-spin" />
+                                    <p className="text-sm font-medium">Loading preview…</p>
+                                </div>
+                            ) : previewTextContent !== null ? (
+                                // ── Text / CSV inline renderer ──
+                                (() => {
+                                    const fname = previewFile?.name || previewFile?.filename || '';
+                                    const ext = fname.split('.').pop()?.toLowerCase() ?? '';
+                                    if (ext === 'csv') {
+                                        // Parse CSV into table
+                                        const lines = previewTextContent.trim().split('\n');
+                                        const headers = lines[0]?.split(',').map(h => h.replace(/^"|"$/g, '').trim()) ?? [];
+                                        const rows = lines.slice(1).map(l => l.split(',').map(c => c.replace(/^"|"$/g, '').trim()));
+                                        return (
+                                            <div className="w-full h-full overflow-auto p-4">
+                                                <table className="w-full text-xs border-collapse">
+                                                    <thead>
+                                                        <tr>
+                                                            {headers.map((h, i) => (
+                                                                <th key={i} className="text-left px-3 py-2 bg-[var(--bg-tertiary)] border border-[var(--border-primary)] font-bold text-[var(--text-primary)] whitespace-nowrap">
+                                                                    {h}
+                                                                </th>
+                                                            ))}
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {rows.map((row, ri) => (
+                                                            <tr key={ri} className="hover:bg-[var(--bg-tertiary)]/50">
+                                                                {row.map((cell, ci) => (
+                                                                    <td key={ci} className="px-3 py-1.5 border border-[var(--border-primary)] text-[var(--text-secondary)]">
+                                                                        {cell}
+                                                                    </td>
+                                                                ))}
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                                <p className="text-[10px] text-[var(--text-muted)] mt-2 text-right">{rows.length} rows · {headers.length} columns</p>
+                                            </div>
+                                        );
+                                    }
+                                    // Generic text / markdown / code
+                                    return (
+                                        <div className="w-full h-full overflow-auto p-4">
+                                            <pre className="text-xs text-[var(--text-secondary)] font-mono leading-relaxed whitespace-pre-wrap break-words">
+                                                {previewTextContent}
+                                            </pre>
+                                        </div>
+                                    );
+                                })()
+                            ) : previewBlobUrl ? (
+                                (() => {
+                                    const mime = previewFile?.mimeType?.toLowerCase() ?? '';
+                                    const ext = (previewFile?.name || previewFile?.filename || '').split('.').pop()?.toLowerCase() ?? '';
+                                    if (mime.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+                                        return (
+                                            <img
+                                                src={previewBlobUrl}
+                                                alt={previewFile?.name || 'Preview'}
+                                                className="max-w-full max-h-full object-contain rounded"
+                                            />
+                                        );
+                                    }
+                                    return (
+                                        <iframe
+                                            src={previewBlobUrl}
+                                            className="w-full h-full min-h-[500px] border-0"
+                                            title={previewFile?.name || 'Preview'}
+                                        />
+                                    );
+                                })()
+                            ) : (
+                                <div className="flex flex-col items-center gap-3 text-[var(--text-muted)]">
+                                    <File className="w-10 h-10" />
+                                    <p className="text-sm font-medium">Preview unavailable</p>
+                                    <p className="text-xs text-center max-w-xs">Could not load this file. Try downloading it instead.</p>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { Agent } from "@/types/api";
 import { getQueuedAgentEtaLabel } from '@/lib/agent-contract';
 import { ImageWithFallback } from '@/components/ui/image-with-fallback';
-import { AgentAnalyticsDialog } from '@/components/agent/AgentAnalyticsDialog';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,8 +42,10 @@ interface AgentCardProps {
 }
 
 export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartStop, onRetryCreation, onOpenWorkflowBuilder, onDelete }) => {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const isMock = searchParams.get('mock') === 'true';
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
   const queuedEtaLabel = getQueuedAgentEtaLabel(agent);
 
   const isError = agent.status === 'error';
@@ -92,7 +94,7 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
 
   const handleAnalyticsClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsAnalyticsOpen(true);
+    router.push(`/agent/${agent.id}?tab=analytics${isMock ? '&mock=true' : ''}`);
   };
 
   const handleCardClick = () => {
@@ -298,13 +300,6 @@ export const AgentCard: React.FC<AgentCardProps> = ({ agent, onClick, onStartSto
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {/* Analytics Dialog */}
-      <AgentAnalyticsDialog
-        agent={agent}
-        isOpen={isAnalyticsOpen}
-        onClose={() => setIsAnalyticsOpen(false)}
-      />
     </>
   );
 };

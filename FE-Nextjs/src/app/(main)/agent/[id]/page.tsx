@@ -12,7 +12,7 @@ import { ApiAgentView } from '@/components/agent/ApiAgentView';
 import { toast } from 'sonner';
 import { Agent } from '@/types/api';
 import { ArrowLeft, Trash2, Share2, Loader2, BookOpen, Globe, Calendar, Sparkles, BarChart3 } from 'lucide-react';
-import { AgentAnalyticsDialog } from '@/components/agent/AgentAnalyticsDialog';
+import { AgentAnalyticsPage } from '@/components/agent/AgentAnalyticsPage';
 import { AgentDashboardView } from '@/components/agent/AgentDashboardView';
 import { api } from '@/lib/api-client';
 import { MOCK_AGENTS } from '@/lib/mock-data/agents';
@@ -38,11 +38,12 @@ function AgentPageContent({ id }: { id: string }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const isMock = searchParams.get('mock') === 'true';
+    const initAnalytics = searchParams.get('tab') === 'analytics';
     const dispatch = useDispatch();
     const agents = useSelector((state: RootState) => state.agent.agents);
     const [agent, setAgent] = useState<Agent | null>(null);
     const [loading, setLoading] = useState(true);
-    const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
+    const [showAnalytics, setShowAnalytics] = useState(initAnalytics);
     const fetchAttempted = useRef(false);
 
     useEffect(() => {
@@ -217,12 +218,16 @@ function AgentPageContent({ id }: { id: string }) {
                         <Trash2 className="w-5 h-5" />
                     </button>
                     <button
-                        onClick={() => setIsAnalyticsOpen(true)}
-                        className="px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[14px] font-bold hover:bg-[var(--bg-tertiary)] transition-all flex items-center gap-2"
-                        title="View Analytics"
+                        onClick={() => setShowAnalytics((v) => !v)}
+                        className={`px-5 py-2.5 rounded-full border text-[14px] font-bold transition-all flex items-center gap-2 ${
+                            showAnalytics
+                                ? 'bg-[var(--accent-primary)]/10 border-[var(--accent-primary)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20'
+                                : 'bg-[var(--bg-secondary)] border-[var(--border-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
+                        }`}
+                        title={showAnalytics ? 'Close Analytics' : 'View Analytics'}
                     >
                         <BarChart3 className="w-4 h-4" />
-                        Analytics
+                        {showAnalytics ? 'Close Analytics' : 'Analytics'}
                     </button>
                     <button
                         onClick={() => handleShare(agent.id)}
@@ -235,17 +240,17 @@ function AgentPageContent({ id }: { id: string }) {
             </div>
 
             <div className="flex-1 overflow-hidden relative">
-                {agent.type === 'voice' && <VoiceAgentView agent={agent} />}
-                {agent.type === 'iframe' && <IframeAgentView agent={agent} />}
-                {agent.type === 'api' && <ApiAgentView agent={agent} />}
-                {agent.type === 'dashboard' && <AgentDashboardView agent={agent} />}
+                {showAnalytics ? (
+                    <AgentAnalyticsPage agent={agent} />
+                ) : (
+                    <>
+                        {agent.type === 'voice' && <VoiceAgentView agent={agent} />}
+                        {agent.type === 'iframe' && <IframeAgentView agent={agent} />}
+                        {agent.type === 'api' && <ApiAgentView agent={agent} />}
+                        {agent.type === 'dashboard' && <AgentDashboardView agent={agent} />}
+                    </>
+                )}
             </div>
-
-            <AgentAnalyticsDialog
-                agent={agent}
-                isOpen={isAnalyticsOpen}
-                onClose={() => setIsAnalyticsOpen(false)}
-            />
         </div>
     );
 }
