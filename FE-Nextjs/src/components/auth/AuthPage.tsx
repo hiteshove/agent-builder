@@ -29,6 +29,8 @@ interface AuthPageProps {
 export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [isEmailTouched, setIsEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
@@ -37,18 +39,145 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
 
+  const validateEmail = (value: string): string => {
+    const trimmedEmail = value.trim();
+
+    if (!trimmedEmail) {
+      return 'Email is required';
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      return 'Please enter a valid email address';
+    }
+
+    return '';
+  };
+
+  const handleEmailChange = (value: string) => {
+    setEmail(value);
+    setIsEmailTouched(true);
+    setEmailError(validateEmail(value));
+  };
+
+  const handleEmailBlur = () => {
+    setIsEmailTouched(true);
+    setEmailError(validateEmail(email));
+  };
+
+  const getFriendlyAuthErrorMessage = (
+    rawError: string | undefined,
+    status: number | undefined,
+    mode: 'login' | 'signup'
+  ): string => {
+    const normalizedError = (rawError || '').toLowerCase();
+
+    if (status === 400) {
+      return mode === 'login'
+        ? 'Please check your email and password and try again.'
+        : 'Please check your details and try again.';
+    }
+
+    if (status === 401) {
+      return 'Incorrect email or password.';
+    }
+
+    if (status === 403) {
+      return 'Your account is not allowed to access this workspace.';
+    }
+
+    if (status === 404 && mode === 'login') {
+      return 'No account found with this email.';
+    }
+
+    if (status === 409) {
+      return mode === 'signup'
+        ? 'An account with this email already exists.'
+        : 'This account already exists. Please sign in.';
+    }
+
+    if (status && status >= 500) {
+      return 'Something went wrong on our side. Please try again in a moment.';
+    }
+
+    if (
+      normalizedError.includes('network') ||
+      normalizedError.includes('failed to fetch') ||
+      normalizedError.includes('timeout')
+    ) {
+      return 'Unable to connect right now. Please check your internet and try again.';
+    }
+
+    if (normalizedError.includes('status code 400')) {
+      return mode === 'login'
+        ? 'Please check your email and password and try again.'
+        : 'Please check your details and try again.';
+    }
+
+    if (normalizedError.includes('status code 401')) {
+      return 'Incorrect email or password.';
+    }
+
+    if (normalizedError.includes('already exists')) {
+      return 'An account with this email already exists.';
+    }
+
+    if (normalizedError.includes('must be an email')) {
+      return 'Please enter a valid email address.';
+    }
+
+    if (normalizedError.includes('password') && normalizedError.includes('8')) {
+      return 'Password must be at least 8 characters long.';
+    }
+
+    if (normalizedError.includes('fullname') && normalizedError.includes('empty')) {
+      return 'Please enter your full name.';
+    }
+
+    if (normalizedError.includes('companyname') && normalizedError.includes('empty')) {
+      return 'Please enter your company name.';
+    }
+
+    if (normalizedError.includes('agreetoterms')) {
+      return 'Please agree to the Terms of Service and Privacy Policy.';
+    }
+
+    if (normalizedError.includes('invalid credentials')) {
+      return 'Incorrect email or password.';
+    }
+
+    if (rawError && !normalizedError.includes('request failed with status code')) {
+      return rawError;
+    }
+
+    return mode === 'login'
+      ? 'Unable to sign in right now. Please try again.'
+      : 'Unable to create your account right now. Please try again.';
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+
+    const trimmedEmail = email.trim();
+    const currentEmailError = validateEmail(trimmedEmail);
+    if (currentEmailError) {
+      setIsEmailTouched(true);
+      setEmailError(currentEmailError);
+      toast.error(currentEmailError);
+      return;
+    }
+
+    setEmailError('');
     
     // Validation for login
     if (isLogin) {
-      if (!email || !password) {
+      if (!password) {
         toast.error("Please fill in all fields");
         return;
       }
     } else {
       // Validation for signup
-      if (!email || !password || !fullName || !companyName) {
+      if (!password || !fullName.trim() || !companyName.trim()) {
         toast.error("Please fill in all fields");
         return;
       }
@@ -63,12 +192,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     try {
       if (isLogin) {
         const result = await api.login({
-          email,
+          email: trimmedEmail,
           password,
         });
 
         if (result?.error) {
-          throw new Error(result.error);
+          toast.error(getFriendlyAuthErrorMessage(result.error, result.status, 'login'));
+          return;
         }
 
         // Fetch user profile from backend
@@ -92,15 +222,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
       } else {
         // Use the new signup endpoint with company creation
         const response = await api.signup({
-          workEmail: email,
+          workEmail: trimmedEmail,
           password,
-          fullName,
-          companyName,
+          fullName: fullName.trim(),
+          companyName: companyName.trim(),
           agreeToTerms,
         });
 
         if (response.error) {
-          throw new Error(response.error);
+          toast.error(getFriendlyAuthErrorMessage(response.error, response.status, 'signup'));
+          return;
         }
 
         toast.success("Account created successfully!");
@@ -123,8 +254,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
         router.refresh();
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Authentication failed";
-      toast.error(message);
+      const fallbackMessage = isLogin
+        ? 'Unable to sign in right now. Please try again.'
+        : 'Unable to create your account right now. Please try again.';
+      const technicalMessage = err instanceof Error ? err.message : undefined;
+      toast.error(getFriendlyAuthErrorMessage(technicalMessage, undefined, isLogin ? 'login' : 'signup') || fallbackMessage);
       console.error("Auth error:", err);
     } finally {
       setIsLoading(false);
@@ -232,12 +366,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
                   <Mail className={styles.inputIcon} />
                   <input 
                     type="email" 
-                    className={styles.inputField}
+                    className={`${styles.inputField} ${emailError ? styles.inputFieldError : ''}`}
                     placeholder={isLogin ? "name@company.com" : "you@company.com"}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => handleEmailChange(e.target.value)}
+                    onBlur={handleEmailBlur}
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? 'auth-email-error' : undefined}
                   />
                 </div>
+                {emailError && (
+                  <p id="auth-email-error" className={styles.fieldError} role="alert">
+                    {emailError}
+                  </p>
+                )}
               </div>
 
               {/* Company Name Field - Only for signup */}
@@ -261,12 +403,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
 
               {/* Password Field */}
               <div className={styles.inputGroup}>
-                <div className={styles.labelRow}>
+                {/* <div className={styles.labelRow}>
                   <label className={styles.labelText}>Password</label>
                   {isLogin && (
                     <span className={styles.forgotPassword}>Forgot Password?</span>
                   )}
-                </div>
+                </div> */}
                 <div className={styles.inputWrapper}>
                   <Lock className={styles.inputIcon} />
                   <input 
@@ -312,25 +454,33 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
               </button>
 
               {/* Divider */}
-              <div className={styles.divider}>
+              {/* <div className={styles.divider}>
                 <div className={styles.line} />
                 <span>Or continue with</span>
                 <div className={styles.line} />
-              </div>
+              </div> */}
 
               {/* SSO Buttons */}
-              <div className={styles.ssoButtons}>
+              {/* <div className={styles.ssoButtons}>
                 <div className={styles.ssoButton} onClick={() => handleOAuth('google')}>
                   <Chrome size={20} />
                   <span className={styles.ssoText}>SSO</span>
                 </div>
-              </div>
+              </div> */}
           </div>
 
           {/* Footer */}
           <div className={styles.footer}>
             <span>{isLogin ? "Don't have an account?" : "Already have an account?"}</span>
-            <span className={styles.linkText} onClick={() => setIsLogin(!isLogin)}>
+            <span
+              className={styles.linkText}
+              onClick={() => {
+                setIsLogin(!isLogin);
+                if (isEmailTouched) {
+                  setEmailError(validateEmail(email));
+                }
+              }}
+            >
               {isLogin ? "Sign up for free" : "Sign in instead"}
             </span>
           </div>

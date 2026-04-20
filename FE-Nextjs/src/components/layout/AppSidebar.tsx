@@ -413,46 +413,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       {/* Profile Section */}
       <div className="mt-auto pb-4 w-full px-3 relative">
-        <AnimatePresence>
-          {isProfileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className={cn(
-                "absolute bottom-16 left-3 bg-[#12121A] border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50",
-                isExpanded ? "w-[216px]" : "w-[180px]"
-              )}
-            >
-              <div className="p-1.5 flex flex-col gap-0.5">
-                <button
-                  className="flex items-center gap-3 px-3 py-2 text-zinc-400 hover:text-white hover:bg-white/5 rounded-lg transition-all text-sm group"
-                >
-                  <UserPlus className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
-                  <span>Add account</span>
-                </button>
-                <button
-                  onClick={() => {
-                    router.push('/settings');
-                    setIsProfileMenuOpen(false);
-                  }}
-                  className="flex items-center gap-3 px-3 py-2 text-zinc-400 hover:text-white hover:bg-white/5 rounded-lg transition-all text-sm group"
-                >
-                  <Settings className="w-4 h-4 text-zinc-500 group-hover:text-white transition-colors" />
-                  <span>Settings</span>
-                </button>
-                <div className="h-px bg-white/5 my-1 mx-2" />
-                <button
-                  onClick={handleLogout}
-                  className="flex items-center gap-3 px-3 py-2 text-red-400/80 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all text-sm group"
-                >
-                  <LogOut className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                  <span>Log out</span>
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+
 
         <div
           onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
