@@ -563,7 +563,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
             ))}
           </div>
 
-          <div className="mt-auto pt-6 px-4">
+          {/* <div className="mt-auto pt-6 px-4">
             <div className="p-4 rounded-[24px] bg-[var(--bg-tertiary)] border border-[var(--border-secondary)]">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] mb-2">Workspace</p>
               <div className="flex items-center gap-2 mb-3">
@@ -575,7 +575,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
               </div>
               <Button variant="outline" className="w-full rounded-xl text-[10px] h-8 bg-[var(--bg-card)] border-[var(--border-primary)]">Manage workspace</Button>
             </div>
-          </div>
+          </div> */}
         </div>
 
         {/* Settings Content */}

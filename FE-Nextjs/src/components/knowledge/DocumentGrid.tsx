@@ -3,7 +3,7 @@
 import React from "react";
 import { MoreVertical, Trash2, Download, Edit3, FolderPlus, Eye, CheckSquare, Square } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate, formatRelativeTime } from "@/lib/utils";
 import { KnowledgeBaseFile } from "@/types/api";
 import { FileIcon } from "./FileIcon";
 
@@ -77,6 +77,14 @@ export const DocumentGrid: React.FC<DocumentGridProps> = ({
                         <p className="text-xs text-[var(--text-muted)] mt-1">
                             {doc.type === 'folder' ? `${getFolderCount(doc.id)} items` : formatFileSize(doc.size || doc.fileSize || 0)}
                         </p>
+                        {doc.uploadedAt && (
+                            <p
+                                className="text-xs text-[var(--text-muted)] mt-0.5 cursor-default"
+                                title={formatDate(doc.uploadedAt)}
+                            >
+                                {formatRelativeTime(doc.uploadedAt)}
+                            </p>
+                        )}
 
                         {/* Action Menu */}
                         {!isSelectionMode && (

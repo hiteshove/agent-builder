@@ -124,7 +124,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             />
           </motion.div>
         ) : (
-          <main className="flex-1 overflow-y-auto bg-[var(--bg-secondary)] custom-scrollbar w-full relative">
+          <main className="flex-1 overflow-y-scroll bg-[var(--bg-secondary)]">
             {/* Aurora Background Ported from Home */}
             <div className="absolute inset-0 pointer-events-none z-0">
               <motion.div
@@ -172,7 +172,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div className="absolute inset-0 opacity-[0.02] mix-blend-overlay pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
             </div>
 
-            <div className="relative z-10 p-12 md:p-14 lg:p-16 flex flex-col gap-12 max-w-full mx-auto">
+            <div className="relative z-10 p-12 md:p-14 lg:p-16 flex flex-col gap-12 max-w-full mx-auto overflow-y-auto h-fit">
               {/* Aesthetic Hero Header */}
               <header className="relative w-full">
                 <motion.div
@@ -364,7 +364,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <h3 className="text-lg font-bold text-[var(--text-primary)]">No agents yet</h3>
                         <p className="text-sm text-[var(--text-muted)] max-w-sm">Create your first agent to get started with AI-powered automation.</p>
                       </div>
-                       <button
+                      <button
                         onClick={() => handleOpenWorkflowBuilder()}
                         className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] text-sm font-semibold hover:opacity-90 transition-all active:scale-95"
                       >
@@ -376,7 +376,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                   {/* Agent Grid */}
                   {!error && (visibleAgents.length > 0 || !loading) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12 overflow-y-auto">
                       {filteredAgents.map((agent, i) => (
                         <motion.div
                           key={agent.id}

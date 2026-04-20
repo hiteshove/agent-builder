@@ -235,8 +235,14 @@ export class KnowledgeBaseController {
     @Param() getFileDto: GetFileDto,
     @CurrentUser() user: any,
     @Res() res: Response,
+    @Query('preview') preview?: string,
   ) {
     const file = await this.knowledgeBaseService.getDownloadFile(getFileDto.fileId, user.id);
+    
+    if (preview === 'true') {
+      return res.sendFile(file.filePath);
+    }
+    
     return res.download(file.filePath, file.filename);
   }
 

@@ -70,7 +70,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     status: number | undefined,
     mode: 'login' | 'signup'
   ): string => {
-    const normalizedError = (rawError || '').toLowerCase();
+    const normalizedError = (rawError || 'Something went wrong on our side. Please try again in a moment.');
 
     if (status === 400) {
       return mode === 'login'
@@ -168,7 +168,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     }
 
     setEmailError('');
-    
+
     // Validation for login
     if (isLogin) {
       if (!password) {
@@ -282,186 +282,186 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
           <div className={styles.container13} />
           <div className={styles.container15} />
         </div>
-        
+
         <div className={styles.container16}>
           <div className={styles.logoWrapper}>
-             <Command size={48} className="text-slate-900" strokeWidth={1.5} />
+            <Command size={48} className="text-slate-900" strokeWidth={1.5} />
           </div>
           <div className={styles.heading1}>
-             <div className={styles.welcomeTo}>Welcome to</div>
-             <div className={styles.aiPoweredAgents}>Agent Builder</div>
+            <div className={styles.welcomeTo}>Welcome to</div>
+            <div className={styles.aiPoweredAgents}>Agent Builder</div>
           </div>
           <div className={styles.container18} />
-          
+
           <div className={styles.paragraph9}>
             Build micro agents using natural language and deploy them with one click.
           </div>
 
           <div className={styles.orbitSection}>
-             {/* Orbit Circle */}
-             <div className={styles.orbitCircle} />
-             <div className={styles.orbitDot} />
-             
-             {/* Center Element */}
-             <div className={styles.agentsGroup}>
-               <div className={styles.agentsText}>Agents</div>
-             </div>
+            {/* Orbit Circle */}
+            <div className={styles.orbitCircle} />
+            <div className={styles.orbitDot} />
 
-             {/* Floating Badges */}
-             <div className={`${styles.badge} ${styles.badgeChat}`}>
-               <MessageSquare size={20} className="text-white" color='#C27AFF' />
-               <span className={styles.voice}>Chat</span>
-             </div>
+            {/* Center Element */}
+            <div className={styles.agentsGroup}>
+              <div className={styles.agentsText}>Agents</div>
+            </div>
 
-             <div className={`${styles.badge} ${styles.badgeVoice}`}>
-               <Mic size={20} className="text-white" color='#3B82F6' />
-               <span className={styles.voice}>Voice</span>
-             </div>
+            {/* Floating Badges */}
+            <div className={`${styles.badge} ${styles.badgeChat}`}>
+              <MessageSquare size={20} className="text-white" color='#C27AFF' />
+              <span className={styles.voice}>Chat</span>
+            </div>
 
-             <div className={`${styles.badge} ${styles.badgeAgentic}`}>
-               <Bot size={20} className="text-white" color='#FB64B6' />
-               <span className={styles.voice}>Agentic</span>
-             </div>
+            <div className={`${styles.badge} ${styles.badgeVoice}`}>
+              <Mic size={20} className="text-white" color='#3B82F6' />
+              <span className={styles.voice}>Voice</span>
+            </div>
+
+            <div className={`${styles.badge} ${styles.badgeAgentic}`}>
+              <Bot size={20} className="text-white" color='#FB64B6' />
+              <span className={styles.voice}>Agentic</span>
+            </div>
           </div>
         </div>
       </div>
-      
+
       {/* Right Section */}
       <div className={styles.rightloginsection}>
         <div className={styles.loginContentWrapper}>
-          
+
           <div className={styles.headerSection}>
             <div className={styles.signIn}>{isLogin ? "Sign In" : "Sign Up"}</div>
             <div className={styles.enterYourCredentials}>
               {isLogin ? "Enter your credentials to access your account" : "Create an account to get started"}
             </div>
           </div>
-          
-          <div className={styles.formCard}>
-              {/* Full Name Field - Only for signup */}
-              {!isLogin && (
-                <div className={styles.inputGroup}>
-                  <div className={styles.labelRow}>
-                    <label className={styles.labelText}>Full Name</label>
-                  </div>
-                  <div className={styles.inputWrapper}>
-                    <UserIcon className={styles.inputIcon} />
-                    <input 
-                      type="text" 
-                      className={styles.inputField}
-                      placeholder="John Doe"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
 
-              {/* Email Field */}
+          <div className={styles.formCard}>
+            {/* Full Name Field - Only for signup */}
+            {!isLogin && (
               <div className={styles.inputGroup}>
                 <div className={styles.labelRow}>
-                  <label className={styles.labelText}>{isLogin ? "Email address" : "Work Email"}</label>
+                  <label className={styles.labelText}>Full Name</label>
                 </div>
                 <div className={styles.inputWrapper}>
-                  <Mail className={styles.inputIcon} />
-                  <input 
-                    type="email" 
-                    className={`${styles.inputField} ${emailError ? styles.inputFieldError : ''}`}
-                    placeholder={isLogin ? "name@company.com" : "you@company.com"}
-                    value={email}
-                    onChange={(e) => handleEmailChange(e.target.value)}
-                    onBlur={handleEmailBlur}
-                    aria-invalid={Boolean(emailError)}
-                    aria-describedby={emailError ? 'auth-email-error' : undefined}
+                  <UserIcon className={styles.inputIcon} />
+                  <input
+                    type="text"
+                    className={styles.inputField}
+                    placeholder="John Doe"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
                   />
                 </div>
-                {emailError && (
-                  <p id="auth-email-error" className={styles.fieldError} role="alert">
-                    {emailError}
-                  </p>
-                )}
               </div>
+            )}
 
-              {/* Company Name Field - Only for signup */}
-              {!isLogin && (
-                <div className={styles.inputGroup}>
-                  <div className={styles.labelRow}>
-                    <label className={styles.labelText}>Company Name</label>
-                  </div>
-                  <div className={styles.inputWrapper}>
-                    <Building2 className={styles.inputIcon} />
-                    <input 
-                      type="text" 
-                      className={styles.inputField}
-                      placeholder="Acme Inc."
-                      value={companyName}
-                      onChange={(e) => setCompanyName(e.target.value)}
-                    />
-                  </div>
-                </div>
+            {/* Email Field */}
+            <div className={styles.inputGroup}>
+              <div className={styles.labelRow}>
+                <label className={styles.labelText}>{isLogin ? "Email address" : "Work Email"}</label>
+              </div>
+              <div className={styles.inputWrapper}>
+                <Mail className={styles.inputIcon} />
+                <input
+                  type="email"
+                  className={`${styles.inputField} ${emailError ? styles.inputFieldError : ''}`}
+                  placeholder={isLogin ? "name@company.com" : "you@company.com"}
+                  value={email}
+                  onChange={(e) => handleEmailChange(e.target.value)}
+                  onBlur={handleEmailBlur}
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby={emailError ? 'auth-email-error' : undefined}
+                />
+              </div>
+              {emailError && (
+                <p id="auth-email-error" className={styles.fieldError} role="alert">
+                  {emailError}
+                </p>
               )}
+            </div>
 
-              {/* Password Field */}
+            {/* Company Name Field - Only for signup */}
+            {!isLogin && (
               <div className={styles.inputGroup}>
-                {/* <div className={styles.labelRow}>
+                <div className={styles.labelRow}>
+                  <label className={styles.labelText}>Company Name</label>
+                </div>
+                <div className={styles.inputWrapper}>
+                  <Building2 className={styles.inputIcon} />
+                  <input
+                    type="text"
+                    className={styles.inputField}
+                    placeholder="Acme Inc."
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Password Field */}
+            <div className={styles.inputGroup}>
+              {/* <div className={styles.labelRow}>
                   <label className={styles.labelText}>Password</label>
                   {isLogin && (
                     <span className={styles.forgotPassword}>Forgot Password?</span>
                   )}
                 </div> */}
-                <div className={styles.inputWrapper}>
-                  <Lock className={styles.inputIcon} />
-                  <input 
-                    type="password" 
-                    className={styles.inputField}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                </div>
+              <div className={styles.inputWrapper}>
+                <Lock className={styles.inputIcon} />
+                <input
+                  type="password"
+                  className={styles.inputField}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
+            </div>
 
-              {/* Terms Checkbox - Only for signup */}
-              {!isLogin && (
-                <div className={styles.checkboxGroup}>
-                  <button
-                    type="button"
-                    className={`${styles.checkbox} ${agreeToTerms ? styles.checked : ''}`}
-                    onClick={() => setAgreeToTerms(!agreeToTerms)}
-                  >
-                    {agreeToTerms && <Check size={14} />}
-                  </button>
-                  <span className={styles.checkboxLabel}>
-                    I agree to the <a href="/terms" className={styles.linkText}>Terms of Service</a> and <a href="/privacy" className={styles.linkText}>Privacy Policy</a>
-                  </span>
-                </div>
+            {/* Terms Checkbox - Only for signup */}
+            {!isLogin && (
+              <div className={styles.checkboxGroup}>
+                <button
+                  type="button"
+                  className={`${styles.checkbox} ${agreeToTerms ? styles.checked : ''}`}
+                  onClick={() => setAgreeToTerms(!agreeToTerms)}
+                >
+                  {agreeToTerms && <Check size={14} />}
+                </button>
+                <span className={styles.checkboxLabel}>
+                  I agree to the <a href="/terms" className={styles.linkText}>Terms of Service</a> and <a href="/privacy" className={styles.linkText}>Privacy Policy</a>
+                </span>
+              </div>
+            )}
+
+            {/* Sign In Button */}
+            <button className={styles.submitButton} onClick={() => handleSubmit()}>
+              {isLoading ? (
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                  className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
+                />
+              ) : (
+                <>
+                  <span>{isLogin ? "Sign in" : "Create account"}</span>
+                  <ArrowRight size={20} />
+                </>
               )}
+            </button>
 
-              {/* Sign In Button */}
-              <button className={styles.submitButton} onClick={() => handleSubmit()}>
-                {isLoading ? (
-                  <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                    className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
-                  />
-                ) : (
-                  <>
-                    <span>{isLogin ? "Sign in" : "Create account"}</span>
-                    <ArrowRight size={20} />
-                  </>
-                )}
-              </button>
-
-              {/* Divider */}
-              {/* <div className={styles.divider}>
+            {/* Divider */}
+            {/* <div className={styles.divider}>
                 <div className={styles.line} />
                 <span>Or continue with</span>
                 <div className={styles.line} />
               </div> */}
 
-              {/* SSO Buttons */}
-              {/* <div className={styles.ssoButtons}>
+            {/* SSO Buttons */}
+            {/* <div className={styles.ssoButtons}>
                 <div className={styles.ssoButton} onClick={() => handleOAuth('google')}>
                   <Chrome size={20} />
                   <span className={styles.ssoText}>SSO</span>
