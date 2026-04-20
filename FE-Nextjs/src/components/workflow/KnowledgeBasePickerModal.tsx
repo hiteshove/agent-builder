@@ -30,6 +30,13 @@ export const KnowledgeBasePickerModal: React.FC<KnowledgeBasePickerModalProps> =
         new Set(initialSelected.map(f => f.id))
     );
 
+    // Sync selected tools when the panel opens or initial selection changes
+    React.useEffect(() => {
+        if (isOpen) {
+            setSelectedIds(new Set(initialSelected.map(f => f.id)));
+        }
+    }, [isOpen, initialSelected]);
+
     // Filter documents based on current folder and search
     const currentDocuments = useMemo(() => {
         if (searchQuery) {

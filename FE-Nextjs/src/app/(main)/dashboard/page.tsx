@@ -19,6 +19,15 @@ import { KnowledgeBasePickerModal } from '@/components/workflow/KnowledgeBasePic
 import type { KnowledgeBaseFile } from '@/types/api';
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed';
+
+const friendlyErrorMessage = (error: unknown, fallback: string): string => {
+  const raw = error instanceof Error ? error.message : '';
+  if (raw.includes('network') || raw.includes('ECONNREFUSED')) return 'Network error — please check your connection and try again.';
+  if (raw.includes('401') || raw.includes('403')) return 'Session expired — please log in again.';
+  if (raw.includes('404')) return 'Resource not found — it may have been deleted.';
+  if (raw.includes('500')) return 'Server encountered an issue — please try again later.';
+  return raw || fallback;
+};
 const MIN_QUEUE_REFRESH_DELAY_MS = 5_000;
 const QUEUE_REFRESH_BUFFER_MS = 1_500;
 const QUEUE_REFRESH_BACKOFF_STEP_MS = 10_000;
@@ -106,7 +115,7 @@ function DashboardContent() {
             }
         } catch (error: unknown) {
             console.error('Failed to fetch agents:', error);
-            dispatch(setError(getErrorMessage(error) || 'Failed to fetch agents'));
+            dispatch(setError(friendlyErrorMessage(error, 'Failed to fetch agents')));
             toast.error('Failed to load agents');
         } finally {
             isFetchingAgentsRef.current = false;
@@ -205,6 +214,10 @@ function DashboardContent() {
                         `${matchedAgent.name} creation failed. Possible causes: file download issue, embedding failure, or backend/AI service error.`,
                         { id: `agent-failed-${queueItem.id}` },
                     );
+                    setTimeout(() => {
+                        dispatch(removeFromCreationQueue(queueItem.id));
+                        failedQueueItemsRef.current.delete(queueItem.id);
+                    }, 5000);
                 }
                 return;
             }
@@ -346,7 +359,7 @@ function DashboardContent() {
             dispatch(updateAgent(updatedAgent));
             toast.success(newStatus === 'running' ? `${agent.name} started` : `${agent.name} stopped`);
         } catch {
-            toast.error('Failed to update agent status');
+            toast.error(friendlyErrorMessage(undefined, 'Couldn\'t update agent status — please try again.'));
         }
     };
 
@@ -364,7 +377,7 @@ function DashboardContent() {
             dispatch(updateAgent(updatedAgent));
             toast.success("Agent updated successfully!");
         } catch {
-            toast.error('Failed to update agent');
+            toast.error(friendlyErrorMessage(undefined, 'Something went wrong while saving — please try again.'));
         }
     };
 
@@ -379,7 +392,7 @@ function DashboardContent() {
             dispatch(removeAgent(agent.id));
             toast.success(`${agent.name} deleted`);
         } catch {
-            toast.error('Failed to delete agent');
+            toast.error(friendlyErrorMessage(undefined, `Couldn\'t delete ${agent.name} — please try again.`));
         }
     };
 
@@ -418,7 +431,7 @@ function DashboardContent() {
                 setKbFilesForRetry(files);
                 setIsRetryKbPickerOpen(true);
             } catch (error) {
-                toast.error(getErrorMessage(error) || 'Failed to load knowledge base files');
+                toast.error(friendlyErrorMessage(error, 'Couldn\'t load knowledge base files — please try again.'));
             }
             return;
         }
@@ -467,7 +480,7 @@ function DashboardContent() {
             toast.success(`${agent.name} retry started.`);
             await fetchAgents();
         } catch (error) {
-            const message = getErrorMessage(error) || 'Failed to retry agent creation';
+            const message = friendlyErrorMessage(error, 'Agent retry failed — please check your files and try again.');
             toast.error(message);
             const queueItem = creationQueue.find((item) => item.agentId === agent.id);
             if (queueItem) {
@@ -526,6 +539,7 @@ function DashboardContent() {
                 onCreateAgent={handleAgentCreated}
                 onStartStopAgent={handleStartStopAgent}
                 onRetryAgentCreation={handleRetryAgentCreation}
+                onEditAndRetry={(agent) => handleRetryAgentCreation(agent, 'new')}
                 onEditAgent={handleEditAgent}
                 onDeleteAgent={handleDeleteAgent}
                 workspaces={workspaces}
