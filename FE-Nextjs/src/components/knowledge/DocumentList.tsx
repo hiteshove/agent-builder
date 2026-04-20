@@ -3,7 +3,7 @@
 import React from "react";
 import { MoreVertical, Trash2, Download, FolderPlus, Eye, CheckSquare, Square } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { cn } from "@/lib/utils";
+import { cn, formatDate, formatRelativeTime } from "@/lib/utils";
 import { KnowledgeBaseFile } from "@/types/api";
 import { FileIcon } from "./FileIcon";
 
@@ -72,7 +72,14 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                         <div className="flex-1 min-w-0">
                             <h4 className="text-sm font-medium text-[var(--text-primary)] truncate">{doc.name || "Untitled"}</h4>
                             <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                                <span>{doc.uploadedAt}</span>
+                                {doc.uploadedAt && (
+                                    <span
+                                        title={formatDate(doc.uploadedAt)}
+                                        className="cursor-default"
+                                    >
+                                        {formatRelativeTime(doc.uploadedAt)}
+                                    </span>
+                                )}
                                 <span>•</span>
                                 <span>{doc.type === 'folder' ? `${getFolderCount(doc.id)} items` : formatFileSize(doc.size || doc.fileSize || 0)}</span>
                             </div>

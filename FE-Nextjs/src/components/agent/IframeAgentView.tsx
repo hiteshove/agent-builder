@@ -13,6 +13,7 @@ import {
     Sparkles,
     X,
     Bot,
+    Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ChatInterface } from '../chat/ChatInterface';
@@ -333,30 +334,55 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                             <div className="p-8 pb-6">
                                 <div className="flex items-center gap-3 mb-6">
                                     <div className="w-10 h-10 rounded-xl bg-[var(--accent-secondary)]/10 flex items-center justify-center border border-[var(--border-primary)]">
-                                        <Globe className="w-5 h-5 text-[var(--accent-secondary)]" />
+                                        {(() => {
+                                            const raw = agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
+                                            return raw.toLowerCase() === 'local' ? (
+                                                <BookOpen className="w-5 h-5 text-[var(--accent-secondary)]" />
+                                            ) : (
+                                                <Globe className="w-5 h-5 text-[var(--accent-secondary)]" />
+                                            );
+                                        })()}
                                     </div>
                                     <div className="flex-1 min-w-0">
                                         <p className="text-xs text-[var(--text-muted)] font-medium truncate">
                                             {displayInfo.url}
+                                            {(() => {
+                                                const raw = agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
+                                                const sourceLabel = raw === "Not set" ? raw : String(raw).replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, char => char.toUpperCase());
+                                                const modeLabel = (agent.workflowConfig?.logic?.decisionTree?.toLowerCase() ?? "").includes("page index") ? "Page Index" : "RAG";
+                                                return ` • ${sourceLabel} • ${modeLabel}`;
+                                            })()}
                                         </p>
                                     </div>
-                                    <a
-                                        href={displayInfo.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-                                    >
-                                        <ExternalLink className="w-4 h-4" />
-                                    </a>
+                                    {(() => {
+                                        const raw = agent.typeConfig?.sourcesType || agent.workflowConfig?.knowledgeBase?.dataSource || "Not set";
+                                        if (raw.toLowerCase() !== 'local' && displayInfo.url) {
+                                            return (
+                                                <a
+                                                    href={displayInfo.url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="p-2 rounded-lg hover:bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                                                >
+                                                    <ExternalLink className="w-4 h-4" />
+                                                </a>
+                                            );
+                                        }
+                                        return null;
+                                    })()}
                                 </div>
 
                                 {/* Title Area */}
                                 <h1
-                                    className="text-3xl font-bold text-[var(--text-primary)] mb-3 tracking-tight"
+                                    className="text-3xl font-bold text-[var(--text-primary)] mb-1 tracking-tight"
                                     style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
                                 >
                                     {displayInfo.title}
                                 </h1>
+                                <div className="text-xs text-[var(--text-muted)] mb-5 flex items-center gap-1.5 font-medium">
+                                    <Calendar className="w-3.5 h-3.5" />
+                                    {agent.createdAt ? `Created ${new Date(agent.createdAt).toLocaleString()}` : "Created date unknown"}
+                                </div>
                                 <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-6">
                                     {displayInfo.description}
                                 </p>

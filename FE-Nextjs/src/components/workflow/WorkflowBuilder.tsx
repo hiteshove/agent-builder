@@ -53,19 +53,22 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
   const [showSidebar, setShowSidebar] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [formData, setFormData] = useState<Record<string, string>>({
-    'Agent name': draftData?.name || '',
-    'description': draftData?.description || '',
-    'Tone of voice': '',
-    'Data source': '',
-    'Source URL': '',
-    'Local files': '',
-    'Sync frequency': '',
-    'Decision tree': '',
-    'Api connectors': '',
-    'Safety guardrails': '',
-    'Output format': '',
-    'Webhook config': ''
+  const [formData, setFormData] = useState<Record<string, string>>(() => {
+    const wc = draftData?.workflowConfig;
+    return {
+      'Agent name': wc?.identity?.name || draftData?.name || '',
+      'description': wc?.identity?.description || draftData?.description || '',
+      'Tone of voice': wc?.identity?.toneOfVoice || '',
+      'Data source': wc?.knowledgeBase?.dataSource || draftData?.typeConfig?.sourcesType || '',
+      'Source URL': wc?.knowledgeBase?.sourceUrl || draftData?.typeConfig?.sourcesDetail || '',
+      'Local files': (wc?.knowledgeBase?.files?.length ? `${wc.knowledgeBase.files.length} file(s)` : ''),
+      'Sync frequency': wc?.knowledgeBase?.syncFrequency || '',
+      'Decision tree': wc?.logic?.decisionTree || '',
+      'Api connectors': wc?.logic?.apiConnectors || '',
+      'Safety guardrails': wc?.logic?.safetyGuardrails || '',
+      'Output format': wc?.output?.format || '',
+      'Webhook config': wc?.output?.webhookConfig || '',
+    };
   });
 
   // Knowledge Base picker state
@@ -103,10 +106,23 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
   }, [currentWorkspace?.id]);
 
   useEffect(() => {
-    if (!isKBPickerOpen) return;
-    void loadKnowledgeBaseFiles();
+    const draftFiles = draftData?.workflowConfig?.knowledgeBase?.files;
+    if (isKBPickerOpen || (draftFiles && draftFiles.length > 0)) {
+      void loadKnowledgeBaseFiles();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isKBPickerOpen, currentWorkspace?.id]);
+  }, [isKBPickerOpen, currentWorkspace?.id, draftData?.workflowConfig?.knowledgeBase?.files]);
+
+  useEffect(() => {
+    const draftFiles = draftData?.workflowConfig?.knowledgeBase?.files;
+    if (draftFiles && draftFiles.length > 0 && kbFiles.length > 0 && selectedKBFiles.length === 0) {
+      const foundFiles = kbFiles.filter(f => draftFiles.includes(f.id));
+      if (foundFiles.length > 0) {
+        setSelectedKBFiles(foundFiles);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kbFiles, draftData?.workflowConfig?.knowledgeBase?.files]);
 
   const handleConnectSource = (_sourceId: string) => {
     toast.info(`Connecting to data source...`);
@@ -136,7 +152,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
 
     // Step 3: Only require Decision tree and Safety guardrails (API connectors is hidden)
     if (stepId === 3) {
-      return formData['Decision tree']?.trim().length > 0 && formData['Safety guardrails']?.trim().length > 0;
+      return formData['Decision tree']?.trim().length > 0;
     }
 
     if (stepId === 4) {
@@ -151,6 +167,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
   };
 
   const isAllComplete = completedSteps.length === 4 || workflowSteps.every(s => isStepValid(s.id));
+
+  const isRetryMode = draftData?.status === 'error' && !!draftData?.id;
+  const isEditMode = !isRetryMode && !!draftData?.id;
 
   const handleFinalize = async () => {
     setIsSubmitting(true);
@@ -187,10 +206,22 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
         },
       });
 
-      // API call to create agent based on mode
-      const createdAgent = isMock
-        ? await mockApi.createAgent(payload)
-        : (await api.createAgent(payload)).data;
+      let createdAgent;
+      if (!!draftData?.id) {
+        // Edit existing agent mode (healthy or failed)
+        createdAgent = isMock
+          ? await mockApi.createAgent(payload)
+          : (await api.updateAgent(draftData.id, {
+             name: payload.workflowConfig?.identity?.name,
+             description: payload.workflowConfig?.identity?.description,
+             workflowConfig: payload.workflowConfig,
+            })).data;
+      } else {
+        // Normal agent creation
+        createdAgent = isMock
+          ? await mockApi.createAgent(payload)
+          : (await api.createAgent(payload)).data;
+      }
 
       if (createdAgent) {
         const normalizedAgent = normalizeCreatedAgent(createdAgent, payload);
@@ -204,14 +235,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
             estimatedQueueSeconds: normalizedAgent.typeConfig?.estimatedQueueSeconds,
             estimatedDurationSeconds: normalizedAgent.typeConfig?.estimatedDurationSeconds,
           }));
-          toast.success('Agent queued for creation.');
+          toast.success(isRetryMode ? 'Agent re-queued for creation.' : isEditMode ? 'Agent update queued.' : 'Agent queued for creation.');
         } else if (normalizedAgent.status === 'error') {
           dispatch(updateCreationQueueItem({ id: tempId, status: 'failed', agentId: normalizedAgent.id }));
-          toast.error('Agent creation failed. Please check knowledge file accessibility and AI service health, then retry.');
+          setTimeout(() => dispatch(removeFromCreationQueue(tempId)), 5000);
+          toast.error(!!draftData?.id ? 'Agent update failed — please check your data and try again.' : 'Agent creation failed — please check your knowledge base files and try again.');
         } else {
           dispatch(updateCreationQueueItem({ id: tempId, status: 'completed', agentId: normalizedAgent.id }));
           setTimeout(() => dispatch(removeFromCreationQueue(tempId)), 3000);
-          toast.success('Agent created successfully!');
+          toast.success(isRetryMode ? 'Agent retried successfully!' : isEditMode ? 'Agent updated successfully!' : 'Agent created successfully!');
         }
 
         onComplete({
@@ -224,7 +256,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
     } catch (error: unknown) {
       console.error('Agent creation failed:', error);
       dispatch(updateCreationQueueItem({ id: tempId, status: 'failed' }));
-      toast.error(error instanceof Error ? error.message : 'Failed to create agent. Please try again.');
+      toast.error(error instanceof Error ? error.message : 'Something went wrong — please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -443,7 +475,7 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
               <ArrowLeft className="w-4 h-4 stroke-[1.5px]" />
             </button>
             <div className="flex flex-col">
-              <span className="text-[16px] font-bold text-[var(--text-primary)] leading-tight">Agent creator</span>
+              <span className="text-[16px] font-bold text-[var(--text-primary)] leading-tight">{!!draftData?.id ? 'Edit Agent' : 'Agent creator'}</span>
               <span className="text-[10px] text-[var(--text-muted)] font-bold uppercase tracking-[0.1em] mt-0.5">STEP {activeStep} OF 4</span>
             </div>
           </div>
@@ -516,9 +548,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
                 )}
               >
                 {isSubmitting ? (
-                  <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Creating Agent...</>
+                  <><Loader2 className="w-4 h-4 animate-spin mr-2" /> {!!draftData?.id ? 'Updating Agent...' : 'Creating Agent...'}</>
                 ) : (
-                  'Create Agent'
+                  !!draftData?.id ? 'Update Agent' : 'Create Agent'
                 )}
               </Button>
             </motion.div>

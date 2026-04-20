@@ -40,7 +40,7 @@ interface SettingsProps {
   };
   onSignOut: () => void;
   onBack?: () => void;
-  onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null }) => void;
+  onUpdateProfile?: (data: { displayName?: string; avatarUrl?: string | null; avatarFile?: File | null }) => void;
 }
 
 type SettingsSection = 'profile' | 'appearance' | 'ai' | 'workspace' | 'team' | 'security' | 'billing' | 'connectors';
@@ -66,10 +66,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
   const availableSections = useMemo<SettingsSection[]>(() => {
     const sectionIds: SettingsSection[] = ['profile', 'appearance', 'ai'];
 
-    if (canViewWorkspaceSettings) {
-      sectionIds.push('workspace');
-    }
-
+    // Workspace tab removed per requirements
     if (canViewTeamSettings) {
       sectionIds.push('team');
     }
@@ -96,6 +93,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
   // Profile state - initialized from Redux profile (which was initialized from session + localStorage)
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl || null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,11 +103,13 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
       // Create a local URL for preview
       const localUrl = URL.createObjectURL(file);
       setAvatarUrl(localUrl);
+      setAvatarFile(file);
     }
   };
 
   const handleRemoveAvatar = () => {
     setAvatarUrl(null);
+    setAvatarFile(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -119,7 +119,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
     setIsSaving(true);
     try {
       if (onUpdateProfile) {
-        await onUpdateProfile({ displayName, avatarUrl });
+        await onUpdateProfile({ displayName, avatarUrl, avatarFile });
       }
     } finally {
       setIsSaving(false);
@@ -128,13 +128,15 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
 
   const hasChanges =
     displayName !== (user?.displayName || '') ||
-    avatarUrl !== (user?.avatarUrl || null);
+    avatarUrl !== (user?.avatarUrl || null) ||
+    avatarFile !== null;
 
   const sections = [
     { id: 'profile', label: 'Profile', icon: User },
     { id: 'appearance', label: 'Appearance', icon: Palette },
     { id: 'ai', label: 'AI configuration', icon: Cpu },
-    ...(canViewWorkspaceSettings ? [{ id: 'workspace', label: 'Workspace', icon: Building2 }] : []),
+    // Workspace removed
+
     ...(canViewTeamSettings ? [{ id: 'team', label: 'Team', icon: Users }] : []),
     { id: 'connectors', label: 'Connectors', icon: Plug },
     { id: 'security', label: 'Security', icon: ShieldCheck },
@@ -211,7 +213,10 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                 <input
                   type="text"
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/[^a-zA-Z0-9\s.]/g, '');
+                    setDisplayName(value);
+                  }}
                   className="w-full px-4 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] transition-all text-sm"
                   placeholder="Enter your name"
                 />
@@ -561,7 +566,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
             ))}
           </div>
 
-          <div className="mt-auto pt-6 px-4">
+          {/* <div className="mt-auto pt-6 px-4">
             <div className="p-4 rounded-[24px] bg-[var(--bg-tertiary)] border border-[var(--border-secondary)]">
               <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)] mb-2">Workspace</p>
               <div className="flex items-center gap-2 mb-3">
@@ -573,7 +578,7 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
               </div>
               <Button variant="outline" className="w-full rounded-xl text-[10px] h-8 bg-[var(--bg-card)] border-[var(--border-primary)]">Manage workspace</Button>
             </div>
-          </div>
+          </div> */}
         </div>
 
         {/* Settings Content */}

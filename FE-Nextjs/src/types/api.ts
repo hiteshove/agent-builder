@@ -170,6 +170,7 @@ export type KnowledgeBaseFile = {
   uploadedAt: string;
   uploadedBy: string;
   childCount?: number;
+  url?: string; // Preview URL (blob)
 };
 
 export type KnowledgeBaseUploadSummary = {

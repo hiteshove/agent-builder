@@ -11,7 +11,8 @@ import { IframeAgentView } from '@/components/agent/IframeAgentView';
 import { ApiAgentView } from '@/components/agent/ApiAgentView';
 import { toast } from 'sonner';
 import { Agent } from '@/types/api';
-import { ArrowLeft, Trash2, Share2, Loader2 } from 'lucide-react';
+import { ArrowLeft, Trash2, Share2, Loader2, BookOpen, Globe, Calendar, Sparkles, BarChart3 } from 'lucide-react';
+import { AgentAnalyticsDialog } from '@/components/agent/AgentAnalyticsDialog';
 import { AgentDashboardView } from '@/components/agent/AgentDashboardView';
 import { api } from '@/lib/api-client';
 import { MOCK_AGENTS } from '@/lib/mock-data/agents';
@@ -41,6 +42,7 @@ function AgentPageContent({ id }: { id: string }) {
     const agents = useSelector((state: RootState) => state.agent.agents);
     const [agent, setAgent] = useState<Agent | null>(null);
     const [loading, setLoading] = useState(true);
+    const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
     const fetchAttempted = useRef(false);
 
     useEffect(() => {
@@ -179,7 +181,7 @@ function AgentPageContent({ id }: { id: string }) {
 
     return (
         <div className="flex flex-col h-full bg-[var(--bg-primary)]">
-            <div className="flex items-center justify-between px-10 py-5 border-b border-[var(--border-primary)] bg-[var(--bg-card)] z-10 sticky top-0">
+            <div className="flex items-center justify-between px-10 py-5 border-b border-[var(--border-primary)] bg-[var(--bg-card)] z-10 sticky top-0 shadow-sm">
                 <div className="flex items-center gap-6">
                     <button
                         onClick={() => router.push(`/dashboard${isMock ? '?mock=true' : ''}`)}
@@ -192,13 +194,15 @@ function AgentPageContent({ id }: { id: string }) {
                             <img src={agent.avatar} alt={agent.name} className="w-full h-full object-cover rounded-[14px]" />
                         </div>
                         <div>
-                            <div className="flex items-center gap-3">
-                                <h3 className="font-bold text-[17px] text-[var(--text-primary)] tracking-tight">{agent.name}</h3>
-                                {agent.type && (
-                                    <span className="px-2 py-0.5 rounded-lg text-[9px] bg-[var(--bg-tertiary)] text-[var(--text-muted)] font-extrabold uppercase tracking-widest">
-                                        {agent.type}
-                                    </span>
-                                )}
+                            <div className="flex flex-col">
+                                <div className="flex items-center gap-3">
+                                    <h3 className="font-bold text-[17px] text-[var(--text-primary)] tracking-tight">{agent.name}</h3>
+                                    {agent.type && (
+                                        <span className="px-2 py-0.5 rounded-lg text-[9px] bg-[var(--bg-tertiary)] text-[var(--text-muted)] font-extrabold uppercase tracking-widest">
+                                            {agent.type}
+                                        </span>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -208,35 +212,25 @@ function AgentPageContent({ id }: { id: string }) {
                     <button
                         onClick={() => handleDelete(agent.id)}
                         className="p-3 hover:bg-red-500/10 hover:text-red-500 rounded-2xl transition-all text-[var(--text-muted)]"
+                        title="Delete Agent"
                     >
                         <Trash2 className="w-5 h-5" />
                     </button>
                     <button
+                        onClick={() => setIsAnalyticsOpen(true)}
+                        className="px-5 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] text-[var(--text-primary)] text-[14px] font-bold hover:bg-[var(--bg-tertiary)] transition-all flex items-center gap-2"
+                        title="View Analytics"
+                    >
+                        <BarChart3 className="w-4 h-4" />
+                        Analytics
+                    </button>
+                    <button
                         onClick={() => handleShare(agent.id)}
-                        className="px-6 py-2.5 rounded-full bg-[var(--accent-primary)] text-[var(--text-inverse)] text-[14px] font-bold hover:opacity-90 transition-all shadow-lg active:scale-95 flex items-center gap-2"
+                        className="px-5 py-2.5 rounded-full bg-[var(--accent-primary)] text-[var(--text-inverse)] text-[14px] font-bold hover:opacity-90 transition-all shadow-md active:scale-95 flex items-center gap-2"
                     >
                         <Share2 className="w-4 h-4" />
                         Share
                     </button>
-                </div>
-            </div>
-
-            <div className="border-b border-[var(--border-primary)] bg-[var(--bg-card)] px-10 py-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
-                        Created: {formatDateLabel(agent.createdAt)}
-                    </span>
-                    <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
-                        Mode: {getKnowledgeModeLabel(agent)}
-                    </span>
-                    <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
-                        Source: {getSourceTypeLabel(agent)}
-                    </span>
-                    {agent.typeConfig?.sourcesDetail && (
-                        <span className="rounded-full border border-[var(--border-primary)] px-3 py-1 text-[var(--text-muted)]">
-                            Source Detail: {agent.typeConfig.sourcesDetail}
-                        </span>
-                    )}
                 </div>
             </div>
 
@@ -246,6 +240,12 @@ function AgentPageContent({ id }: { id: string }) {
                 {agent.type === 'api' && <ApiAgentView agent={agent} />}
                 {agent.type === 'dashboard' && <AgentDashboardView agent={agent} />}
             </div>
+
+            <AgentAnalyticsDialog
+                agent={agent}
+                isOpen={isAnalyticsOpen}
+                onClose={() => setIsAnalyticsOpen(false)}
+            />
         </div>
     );
 }

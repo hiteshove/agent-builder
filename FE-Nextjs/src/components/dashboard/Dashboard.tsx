@@ -22,6 +22,8 @@ interface DashboardProps {
   onCreateAgent: (agentData: Partial<Agent>) => void;
   onStartStopAgent?: (agent: Agent) => void;
   onRetryAgentCreation?: (agent: Agent, mode?: 'existing' | 'new') => void;
+  onEditAndRetry?: (agent: Agent) => void;
+  onOpenWorkflowBuilder?: (agent: Agent) => void;
   onEditAgent?: (agent: Agent, data: { name: string; description: string }) => void;
   onDeleteAgent?: (agent: Agent) => void;
   workspaces: Workspace[];
@@ -42,6 +44,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onCreateAgent,
   onStartStopAgent,
   onRetryAgentCreation,
+  onEditAndRetry,
   onEditAgent,
   onDeleteAgent,
   workspaces,
@@ -81,17 +84,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
       return (b.lastActiveTimestamp || 0) - (a.lastActiveTimestamp || 0);
     });
 
+  // Exclude error-status agents from stats
+  const healthyAgents = visibleAgents.filter(a => a.status !== 'error');
   const dashboardStats = {
-    totalAgents: stats?.totalAgents ?? visibleAgents.length,
-    activeTasks: stats?.activeTasks ?? visibleAgents.reduce((total, agent) => total + (agent.executionCount || agent.tasksCompleted || 0), 0),
+    totalAgents: stats?.totalAgents ?? healthyAgents.length,
+    activeTasks: stats?.activeTasks ?? healthyAgents.reduce((total, agent) => total + (agent.executionCount || agent.tasksCompleted || 0), 0),
     storageUsedMb: stats?.storageUsedMb ?? 0,
   };
 
   const [showWorkflowBuilder, setShowWorkflowBuilder] = useState(false);
+  const [workflowDraftData, setWorkflowDraftData] = useState<Agent | undefined>(undefined);
 
   const handleCreateAgent = (agentData: Partial<Agent>) => {
     onCreateAgent(agentData);
     setShowWorkflowBuilder(false);
+    setWorkflowDraftData(undefined);
+  };
+
+  const handleOpenWorkflowBuilder = (agent?: Agent) => {
+    setWorkflowDraftData(agent);
+    setShowWorkflowBuilder(true);
   };
 
   return (
@@ -106,12 +118,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
             className="absolute inset-0 z-50 bg-[var(--bg-primary)]"
           >
             <WorkflowBuilder
-              onBack={() => setShowWorkflowBuilder(false)}
+              onBack={() => { setShowWorkflowBuilder(false); setWorkflowDraftData(undefined); }}
               onComplete={handleCreateAgent}
+              draftData={workflowDraftData}
             />
           </motion.div>
         ) : (
-          <main className="flex-1 overflow-y-auto bg-[var(--bg-secondary)] custom-scrollbar w-full relative">
+          <main className="flex-1 overflow-y-scroll bg-[var(--bg-secondary)]">
             {/* Aurora Background Ported from Home */}
             <div className="absolute inset-0 pointer-events-none z-0">
               <motion.div
@@ -159,7 +172,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div className="absolute inset-0 opacity-[0.02] mix-blend-overlay pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
             </div>
 
-            <div className="relative z-10 p-12 md:p-14 lg:p-16 flex flex-col gap-12 max-w-full mx-auto">
+            <div className="relative z-10 p-12 md:p-14 lg:p-16 flex flex-col gap-12 max-w-full mx-auto overflow-y-auto h-fit">
               {/* Aesthetic Hero Header */}
               <header className="relative w-full">
                 <motion.div
@@ -211,7 +224,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     />
                     <div className="flex items-center gap-3">
                       <button
-                        onClick={() => setShowWorkflowBuilder(true)}
+                        onClick={() => handleOpenWorkflowBuilder()}
                         className="flex items-center justify-center gap-3 px-8 h-[48px] rounded-full bg-[var(--accent-primary)] text-[var(--text-inverse)] text-[14px] font-semibold hover:bg-[var(--accent-primary-hover)] transition-all shadow-xl shadow-[var(--shadow-color)] active:scale-95 whitespace-nowrap"
                       >
                         <Plus className="w-4 h-4" />
@@ -352,7 +365,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         <p className="text-sm text-[var(--text-muted)] max-w-sm">Create your first agent to get started with AI-powered automation.</p>
                       </div>
                       <button
-                        onClick={() => setShowWorkflowBuilder(true)}
+                        onClick={() => handleOpenWorkflowBuilder()}
                         className="flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent-primary)] text-[var(--text-inverse)] text-sm font-semibold hover:opacity-90 transition-all active:scale-95"
                       >
                         <Plus className="w-4 h-4" />
@@ -363,7 +376,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                   {/* Agent Grid */}
                   {!error && (visibleAgents.length > 0 || !loading) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-12 overflow-y-auto">
                       {filteredAgents.map((agent, i) => (
                         <motion.div
                           key={agent.id}
@@ -376,7 +389,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             onClick={() => onSelectAgent(agent)}
                             onStartStop={onStartStopAgent}
                             onRetryCreation={onRetryAgentCreation}
-                            onEdit={onEditAgent}
+                            onOpenWorkflowBuilder={handleOpenWorkflowBuilder}
                             onDelete={onDeleteAgent}
                           />
                         </motion.div>
@@ -385,7 +398,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       {/* Create New Placeholder Card - Compact Version */}
                       {visibleAgents.length > 0 && (
                         <motion.button
-                          onClick={() => setShowWorkflowBuilder(true)}
+                          onClick={() => handleOpenWorkflowBuilder()}
                           whileHover={{
                             y: -4,
                             transition: { duration: 0.2 }

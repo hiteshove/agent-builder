@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -46,7 +46,6 @@ interface PremiumDropdownProps {
     options: string[];
     placeholder?: string;
 }
-
 export const PremiumDropdown: React.FC<PremiumDropdownProps> = ({
     field,
     value,
@@ -55,12 +54,27 @@ export const PremiumDropdown: React.FC<PremiumDropdownProps> = ({
     placeholder,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const [openUpwards, setOpenUpwards] = useState(false);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+
+    const handleToggle = () => {
+        if (buttonRef.current) {
+            const rect = buttonRef.current.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            const spaceAbove = rect.top;
+
+            // dropdown height approx 200px
+            setOpenUpwards(spaceBelow < 200 && spaceAbove > spaceBelow);
+        }
+        setIsOpen((prev) => !prev);
+    };
 
     return (
         <div className="relative w-full">
             <button
+                ref={buttonRef}
                 type="button"
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={handleToggle}
                 className={cn(
                     "w-full bg-[#F9FAFB] rounded-[12px] border border-black/[0.02] flex items-center justify-between h-[48px] px-6 transition-all duration-300",
                     "hover:bg-white hover:border-black/5 hover:shadow-[0_10px_30px_rgba(0,0,0,0.04)]",
@@ -81,10 +95,15 @@ export const PremiumDropdown: React.FC<PremiumDropdownProps> = ({
                     <>
                         <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
                         <motion.div
-                            initial={{ opacity: 0, y: -10 }}
+                            initial={{ opacity: 0, y: openUpwards ? 10 : -10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -10 }}
-                            className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-black/10 overflow-hidden z-50 max-h-[200px] overflow-y-auto"
+                            exit={{ opacity: 0, y: openUpwards ? 10 : -10 }}
+                            className={cn(
+                                "absolute left-0 right-0 bg-white rounded-xl shadow-xl border border-black/10 overflow-hidden z-50 max-h-[200px] overflow-y-auto",
+                                openUpwards
+                                    ? "bottom-full mb-2"
+                                    : "top-full mt-2"
+                            )}
                         >
                             {options.map((option) => (
                                 <button

@@ -169,11 +169,11 @@ export const KnowledgeBase: React.FC = () => {
       setIsLoading(false);
       return;
     }
-    
+
     // Prevent duplicate calls
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
-    
+
     const fetchDocuments = async () => {
       setIsLoading(true);
       try {
@@ -408,7 +408,7 @@ export const KnowledgeBase: React.FC = () => {
     // Filter out invalid file types
     const validFiles = fileArray.filter(validateFileType);
     const invalidFiles = fileArray.filter(f => !validateFileType(f));
-    
+
     if (invalidFiles.length > 0) {
       const invalidNames = invalidFiles.map(f => f.name).join(', ');
       toast.error(`Invalid file type(s): ${invalidNames}. Allowed: PDF, CSV, TXT, TEXT, MD`);
@@ -607,7 +607,7 @@ export const KnowledgeBase: React.FC = () => {
           </div>
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2 text-sm text-[var(--text-muted)] overflow-hidden">
-              <button onClick={() => navigateUp(-1)} className="hover:text-[var(--text-primary)] flex items-center px-2 py-1 rounded hover:bg-[var(--bg-tertiary)] transition-colors"><Image src="/home.svg" alt="Home" width={16} height={16} className="mr-2 opacity-60" /> Home</button>
+              <button onClick={() => navigateUp(-1)} className="hover:text-[var(--text-primary)] flex items-center px-2 py-1 rounded hover:bg-[var(--bg-tertiary)] transition-colors"><Image src="/home.svg" alt="Home" width={16} height={16} className="mr-2 opacity-60" /> KB</button>
               {folderPath.map((folder, index) => (
                 <React.Fragment key={folder.id}>
                   <ChevronRight className="w-4 h-4 shrink-0 opacity-40" />

@@ -64,7 +64,7 @@ export default function WorkspaceSettings({
             name: workspaceWithUi.name,
             icon: workspaceWithUi.icon ?? 'folder',
             color: workspaceWithUi.color ?? '#10b981',
-            agentCount: workspaceWithUi.agentCount ?? 0,
+            agentCount: workspaceWithUi._count?.agents ?? 0,
           };
         });
         dispatch(setWorkspaces(mappedWorkspaces));
@@ -208,87 +208,87 @@ export default function WorkspaceSettings({
 
 
       {canViewWorkspace && (
-      <div className={styles.workspaceList}>
-        {loading && workspaces.length === 0 ? (
-          <div className={styles.loading}>Loading workspaces...</div>
-        ) : workspaces.length === 0 ? (
-          <div className={styles.empty}>
-            <p>No workspaces found.</p>
-            {canCreateWorkspace ? (
-              <Button variant="default" size="sm" onClick={handleOpenCreate}>
-                Create your first workspace
-              </Button>
-            ) : (
-              <p className={styles.subtitle}>You do not have permission to create workspaces.</p>
-            )}
-          </div>
-        ) : (
-          workspaces.map((workspace) => {
-            const isCurrent = currentWorkspace?.id === workspace.id;
-            const isDeleting = actionState?.id === workspace.id && actionState.type === 'delete';
-            const isSwitching = actionState?.id === workspace.id && actionState.type === 'switch';
+        <div className={styles.workspaceList}>
+          {loading && workspaces.length === 0 ? (
+            <div className={styles.loading}>Loading workspaces...</div>
+          ) : workspaces.length === 0 ? (
+            <div className={styles.empty}>
+              <p>No workspaces found.</p>
+              {canCreateWorkspace ? (
+                <Button variant="default" size="sm" onClick={handleOpenCreate}>
+                  Create your first workspace
+                </Button>
+              ) : (
+                <p className={styles.subtitle}>You do not have permission to create workspaces.</p>
+              )}
+            </div>
+          ) : (
+            workspaces.map((workspace) => {
+              const isCurrent = currentWorkspace?.id === workspace.id;
+              const isDeleting = actionState?.id === workspace.id && actionState.type === 'delete';
+              const isSwitching = actionState?.id === workspace.id && actionState.type === 'switch';
 
-            return (
-              <div key={workspace.id} className={styles.workspaceCard}>
-                <div className={styles.workspaceIcon}>
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M3 9L12 2L21 9V20C21 20.5304 20.7893 21.0391 20.4142 21.4142C20.0391 21.7893 19.5304 22 19 22H5C4.46957 22 3.96086 21.7893 3.58579 21.4142C3.21071 21.0391 3 20.5304 3 20V9Z"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path d="M9 22V12H15V22" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-
-                <div className={styles.workspaceInfo}>
-                  <div className={styles.workspaceHeader}>
-                    <h3 className={styles.workspaceName}>{workspace.name}</h3>
-                    {isCurrent && <span className={styles.activeBadge}>Active</span>}
+              return (
+                <div key={workspace.id} className={styles.workspaceCard}>
+                  <div className={styles.workspaceIcon}>
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M3 9L12 2L21 9V20C21 20.5304 20.7893 21.0391 20.4142 21.4142C20.0391 21.7893 19.5304 22 19 22H5C4.46957 22 3.96086 21.7893 3.58579 21.4142C3.21071 21.0391 3 20.5304 3 20V9Z"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M9 22V12H15V22" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </div>
-                  {/* {workspace.description && (
+
+                  <div className={styles.workspaceInfo}>
+                    <div className={styles.workspaceHeader}>
+                      <h3 className={styles.workspaceName}>{workspace.name}</h3>
+                      {isCurrent && <span className={styles.activeBadge}>Active</span>}
+                    </div>
+                    {/* {workspace.description && (
                      <p className={styles.workspaceDescription}>{workspace.description}</p>
                     )} */}
-                </div>
+                  </div>
 
-                <div className={styles.workspaceActions}>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleSwitchWorkspace(workspace)}
-                    disabled={isSwitching || isDeleting || isCurrent}
-                  >
-                    {isCurrent ? 'Current' : isSwitching ? 'Switching...' : 'Switch'}
-                  </Button>
-                  {canEditWorkspace && (
+                  <div className={styles.workspaceActions}>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      onClick={() => handleEditWorkspace(workspace)}
-                      disabled={isDeleting}
+                      onClick={() => handleSwitchWorkspace(workspace)}
+                      disabled={isSwitching || isDeleting || isCurrent}
                     >
-                      Edit
+                      {isCurrent ? 'Current' : isSwitching ? 'Switching...' : 'Switch'}
                     </Button>
-                  )}
-                  {canDeleteWorkspace && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={styles.dangerButton}
-                      onClick={() => handleDeleteWorkspace(workspace)}
-                      disabled={isDeleting}
-                    >
-                      {isDeleting ? 'Removing...' : 'Remove'}
-                    </Button>
-                  )}
+                    {canEditWorkspace && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleEditWorkspace(workspace)}
+                        disabled={isDeleting}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {canDeleteWorkspace && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={styles.dangerButton}
+                        onClick={() => handleDeleteWorkspace(workspace)}
+                        disabled={isDeleting}
+                      >
+                        {isDeleting ? 'Removing...' : 'Remove'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })
-        )}
-      </div>
+              );
+            })
+          )}
+        </div>
       )}
 
       <CreateWorkspaceDialog

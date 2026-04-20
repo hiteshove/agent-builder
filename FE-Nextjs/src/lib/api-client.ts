@@ -119,6 +119,13 @@ export const api = {
   },
 
   /**
+   * Update current authenticated user profile
+   */
+  updateMe: async (formData: FormData): Promise<ApiResponse<User>> => {
+    return patch<User>("/users/me", formData);
+  },
+
+  /**
    * Logout current user
    */
   logout: (): void => {
@@ -435,6 +442,35 @@ export const api = {
       return { success: true };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : 'Download failed' };
+    }
+  },
+
+  /**
+   * Get a knowledge base file as a blob URL for previewing
+   * Reuses the download path with ?preview=true
+   */
+  getKnowledgeBaseFileBlob: async (
+    fileId: string
+  ): Promise<string | null> => {
+    try {
+      const token = getAuthToken();
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL || '/api'}/knowledge-base/download/${fileId}?preview=true`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token || ''}`,
+          },
+        }
+      );
+
+      if (!response.ok) return null;
+
+      const blob = await response.blob();
+      return window.URL.createObjectURL(blob);
+    } catch (error) {
+      console.error('Failed to fetch file blob:', error);
+      return null;
     }
   },
 

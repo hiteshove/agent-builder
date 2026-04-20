@@ -1,11 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { XCircle, Folder } from "lucide-react";
 import { motion } from "motion/react";
 import { KnowledgeBaseFile } from "@/types/api";
 import { FileIcon } from "./FileIcon";
 import { FilePreview } from "./FilePreview";
+import { api } from "@/lib/api-client";
+import { formatRelativeTime } from "@/lib/utils";
 
 interface RightPaneProps {
     selectedFile: KnowledgeBaseFile;
@@ -26,6 +28,38 @@ export const RightPane: React.FC<RightPaneProps> = ({
     getFolderContents,
     formatFileSize,
 }) => {
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        let isMounted = true;
+        let currentBlobUrl: string | null = null;
+
+        const fetchPreview = async () => {
+            if (selectedFile.type === 'folder') {
+                setPreviewUrl(null);
+                return;
+            }
+
+            const url = await api.getKnowledgeBaseFileBlob(selectedFile.id);
+            if (isMounted) {
+                setPreviewUrl(url);
+                currentBlobUrl = url;
+            } else if (url) {
+                window.URL.revokeObjectURL(url);
+            }
+        };
+
+        fetchPreview();
+
+        return () => {
+            isMounted = false;
+            if (currentBlobUrl) {
+                window.URL.revokeObjectURL(currentBlobUrl);
+            }
+        };
+    }, [selectedFile.id, selectedFile.type]);
+
+    const fileWithUrl = { ...selectedFile, url: previewUrl || undefined };
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -42,7 +76,7 @@ export const RightPane: React.FC<RightPaneProps> = ({
                     <div className="min-w-0">
                         <h2 className="text-base font-semibold text-[var(--text-primary)] truncate max-w-[200px]">{selectedFile.name}</h2>
                         <p className="text-xs text-[var(--text-muted)]">
-                            {selectedFile.type === 'folder' ? `${getFolderCount(selectedFile.id)} items` : formatFileSize(selectedFile.size || selectedFile.fileSize || 0)} • {selectedFile.uploadedAt}
+                            {selectedFile.type === 'folder' ? `${getFolderCount(selectedFile.id)} items` : formatFileSize(selectedFile.size || selectedFile.fileSize || 0)} • {formatRelativeTime(selectedFile.uploadedAt)}
                         </p>
                     </div>
                 </div>
@@ -80,7 +114,7 @@ export const RightPane: React.FC<RightPaneProps> = ({
                     </div>
                 ) : (
                     <div className="space-y-4">
-                        <FilePreview file={selectedFile} formatFileSize={formatFileSize} />
+                        <FilePreview file={fileWithUrl} formatFileSize={formatFileSize} />
                     </div>
                 )}
             </div>
