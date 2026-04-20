@@ -213,7 +213,10 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
                 <input
                   type="text"
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/[^a-zA-Z0-9\s.]/g, '');
+                    setDisplayName(value);
+                  }}
                   className="w-full px-4 py-2.5 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-input)] text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] transition-all text-sm"
                   placeholder="Enter your name"
                 />

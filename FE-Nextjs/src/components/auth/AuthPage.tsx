@@ -10,7 +10,9 @@ import {
   Bot,
   Building2,
   User as UserIcon,
-  Check
+  Check,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
@@ -32,6 +34,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
   const [emailError, setEmailError] = useState('');
   const [isEmailTouched, setIsEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [agreeToTerms, setAgreeToTerms] = useState(false);
@@ -163,7 +166,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     if (currentEmailError) {
       setIsEmailTouched(true);
       setEmailError(currentEmailError);
-      toast.error(currentEmailError);
+      toast.error(currentEmailError, { id: 'auth-toast' });
       return;
     }
 
@@ -172,17 +175,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     // Validation for login
     if (isLogin) {
       if (!password) {
-        toast.error("Please fill in all fields");
+        toast.error("Please fill in all fields", { id: 'auth-toast' });
         return;
       }
     } else {
       // Validation for signup
       if (!password || !fullName.trim() || !companyName.trim()) {
-        toast.error("Please fill in all fields");
+        toast.error("Please fill in all fields", { id: 'auth-toast' });
         return;
       }
       if (!agreeToTerms) {
-        toast.error("Please agree to the terms and conditions");
+        toast.error("Please agree to the terms and conditions", { id: 'auth-toast' });
         return;
       }
     }
@@ -197,7 +200,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
         });
 
         if (result?.error) {
-          toast.error(getFriendlyAuthErrorMessage(result.error, result.status, 'login'));
+          toast.error(getFriendlyAuthErrorMessage(result.error, result.status, 'login'), { id: 'auth-toast' });
           return;
         }
 
@@ -216,7 +219,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
           );
         }
 
-        toast.success("Welcome back!");
+        toast.success("Welcome back!", { id: 'auth-toast' });
         router.replace('/chat');
         router.refresh();
       } else {
@@ -230,11 +233,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
         });
 
         if (response.error) {
-          toast.error(getFriendlyAuthErrorMessage(response.error, response.status, 'signup'));
+          toast.error(getFriendlyAuthErrorMessage(response.error, response.status, 'signup'), { id: 'auth-toast' });
           return;
         }
 
-        toast.success("Account created successfully!");
+        toast.success("Account created successfully!", { id: 'auth-toast' });
 
         // Fetch user profile from backend
         const me = await api.getAboutMe();
@@ -258,7 +261,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
         ? 'Unable to sign in right now. Please try again.'
         : 'Unable to create your account right now. Please try again.';
       const technicalMessage = err instanceof Error ? err.message : undefined;
-      toast.error(getFriendlyAuthErrorMessage(technicalMessage, undefined, isLogin ? 'login' : 'signup') || fallbackMessage);
+      toast.error(getFriendlyAuthErrorMessage(technicalMessage, undefined, isLogin ? 'login' : 'signup') || fallbackMessage, { id: 'auth-toast' });
       console.error("Auth error:", err);
     } finally {
       setIsLoading(false);
@@ -269,7 +272,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     try {
       await signIn(provider, { callbackUrl: '/chat' });
     } catch (_err: unknown) {
-      toast.error(`Failed to sign in with ${provider}`);
+      toast.error(`Failed to sign in with ${provider}`, { id: 'auth-toast' });
     }
   };
 
@@ -351,7 +354,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
                     className={styles.inputField}
                     placeholder="John Doe"
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/[^a-zA-Z0-9\s.]/g, '');
+                      setFullName(value);
+                    }}
                   />
                 </div>
               </div>
@@ -395,7 +401,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
                     className={styles.inputField}
                     placeholder="Acme Inc."
                     value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/[^a-zA-Z0-9\s.]/g, '');
+                      setCompanyName(value);
+                    }}
                   />
                 </div>
               </div>
@@ -412,12 +421,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
               <div className={styles.inputWrapper}>
                 <Lock className={styles.inputIcon} />
                 <input
-                  type="password"
-                  className={styles.inputField}
+                  type={showPassword ? "text" : "password"}
+                  className={styles.passwordField}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
+                <button
+                  type="button"
+                  className={styles.eyeIcon}
+                  onClick={() => setShowPassword(!showPassword)}
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
             </div>
 
