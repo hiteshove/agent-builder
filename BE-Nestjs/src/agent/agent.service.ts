@@ -705,27 +705,119 @@ export class AgentService {
     });
     if (!existing) throw new NotFoundException('Agent not found');
 
+    const workflowConfig = updateAgentDto.workflowConfig as any;
     const updateData: any = {};
-    if (updateAgentDto.name !== undefined) updateData.name = updateAgentDto.name;
-    if (updateAgentDto.description !== undefined) updateData.description = updateAgentDto.description;
+
+    if (updateAgentDto.name !== undefined) {
+      updateData.name = updateAgentDto.name;
+    } else if (workflowConfig?.identity?.name !== undefined) {
+      updateData.name = workflowConfig.identity.name;
+    }
+
+    if (updateAgentDto.description !== undefined) {
+      updateData.description = updateAgentDto.description;
+    } else if (workflowConfig?.identity?.description !== undefined) {
+      updateData.description = workflowConfig.identity.description;
+    }
+
+    if (workflowConfig) {
+      updateData.workflowConfig = workflowConfig;
+      updateData.role = workflowConfig?.identity?.toneOfVoice;
+      updateData.syncFrequency = workflowConfig?.knowledgeBase?.syncFrequency;
+      updateData.type = this.FORMAT_TO_TYPE[workflowConfig?.output?.format ?? ''] ?? existing.type ?? 'chat';
+    }
+
     if (updateAgentDto.isActive !== undefined) {
       updateData.isActive = updateAgentDto.isActive;
       updateData.status = updateAgentDto.isActive ? 'running' : 'stopped';
     }
 
-    const agent = await (this.prisma as any).agent.update({
-      where: { id },
-      data: updateData,
-      select: { id: true, name: true, isActive: true, status: true },
+    const files = Array.isArray(workflowConfig?.knowledgeBase?.files)
+      ? [...new Set((workflowConfig.knowledgeBase.files as string[]).filter(Boolean))]
+      : undefined;
+
+    const updatedAgent = await this.prisma.$transaction(async (tx) => {
+      if (workflowConfig) {
+        await (tx as any).agentMetaData.upsert({
+          where: { agentId: id },
+          create: {
+            agentId: id,
+            sourcesType: workflowConfig?.knowledgeBase?.dataSource,
+            sourcesDetail: workflowConfig?.knowledgeBase?.sourceUrl,
+            webhookUrl: workflowConfig?.output?.webhookConfig,
+          },
+          update: {
+            sourcesType: workflowConfig?.knowledgeBase?.dataSource,
+            sourcesDetail: workflowConfig?.knowledgeBase?.sourceUrl,
+            webhookUrl: workflowConfig?.output?.webhookConfig,
+          },
+        });
+      }
+
+      if (files !== undefined) {
+        if (files.length > 0) {
+          const validFiles = await tx.knowledgeBaseFile.findMany({
+            where: {
+              id: { in: files },
+              workspaceId: agentForScope.workspaceId,
+              deletedAt: null,
+            },
+            select: { id: true },
+          });
+          if (validFiles.length !== files.length) {
+            throw new BadRequestException('Some selected knowledge base files are not available');
+          }
+        }
+
+        await (tx as any).agentKnowledgeBaseFile.deleteMany({
+          where: { agentId: id },
+        });
+
+        if (files.length > 0) {
+          await (tx as any).agentKnowledgeBaseFile.createMany({
+            data: files.map((knowledgeBaseFileId) => ({
+              agentId: id,
+              knowledgeBaseFileId,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      return (tx as any).agent.update({
+        where: { id },
+        data: updateData,
+        include: {
+          typeConfig: true,
+          queueJob: true,
+        },
+      });
     });
 
     return {
       success: true,
       agent: {
-        id: agent.id,
-        isActive: agent.isActive,
-        status: agent.status,
-        name: agent.name,
+        id: updatedAgent.id,
+        name: updatedAgent.name,
+        description: updatedAgent.description,
+        isActive: updatedAgent.isActive,
+        status: updatedAgent.status,
+        type: updatedAgent.type,
+        role: updatedAgent.role,
+        syncFrequency: updatedAgent.syncFrequency,
+        workflowConfig: updatedAgent.workflowConfig,
+        typeConfig: updatedAgent.typeConfig
+          ? {
+              sourcesType: updatedAgent.typeConfig.sourcesType,
+              sourcesDetail: updatedAgent.typeConfig.sourcesDetail,
+              webhookUrl: updatedAgent.typeConfig.webhookUrl,
+              title: updatedAgent.typeConfig.title,
+              description: updatedAgent.typeConfig.description,
+              tags: updatedAgent.typeConfig.tags ?? [],
+            }
+          : undefined,
+        createdAt: updatedAgent.createdAt,
+        updatedAt: updatedAgent.updatedAt,
       },
     };
   }

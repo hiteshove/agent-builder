@@ -108,6 +108,11 @@ export class UpdateAgentDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkflowConfigDto)
+  workflowConfig?: WorkflowConfigDto;
 }
 
 export class QueryAgentDto {

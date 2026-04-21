@@ -21,7 +21,7 @@ import type { Agent, KnowledgeBaseFile } from '@/types/api';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
 import { mockApi } from '@/lib/mock-mode';
-import { buildCreateAgentRequest, normalizeCreatedAgent } from '@/lib/agent-contract';
+import { buildCreateAgentRequest, normalizeCreatedAgent, normalizeUpdatedAgent } from '@/lib/agent-contract';
 import { FileIcon } from '@/components/knowledge/FileIcon';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
@@ -179,8 +179,10 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
 
     const isMock = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mock') === 'true';
 
-    // Add to creation queue
-    dispatch(addToCreationQueue({ id: tempId, name: agentName }));
+    // Creation queue is only for new-agent ingestion flow, not metadata edits.
+    if (!isEditMode) {
+      dispatch(addToCreationQueue({ id: tempId, name: agentName }));
+    }
 
     try {
       const payload = buildCreateAgentRequest(currentWorkspace?.id || '', {
@@ -206,27 +208,54 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
         },
       });
 
-      let createdAgent;
-      if (!!draftData?.id) {
-        // Edit existing agent mode (healthy or failed)
-        createdAgent = isMock
-          ? await mockApi.createAgent(payload)
-          : (await api.updateAgent(draftData.id, {
-             name: payload.workflowConfig?.identity?.name,
-             description: payload.workflowConfig?.identity?.description,
-             workflowConfig: payload.workflowConfig,
-            })).data;
+      let resultingAgent;
+      if (isRetryMode && draftData?.id) {
+        const selectedRetryFileIds = selectedKBFiles.map((file) => file.id);
+        if (isMock) {
+          await mockApi.updateAgent(draftData.id, {
+            status: 'queued',
+            isActive: false,
+            workflowConfig: payload.workflowConfig,
+            name: payload.workflowConfig?.identity?.name,
+            description: payload.workflowConfig?.identity?.description,
+          });
+          resultingAgent = await mockApi.getAgentById(draftData.id);
+        } else {
+          resultingAgent = (await api.retryAgentCreation(draftData.id, {
+            fileIds: selectedRetryFileIds.length > 0 ? selectedRetryFileIds : undefined,
+          })).data;
+        }
+      } else if (!!draftData?.id) {
+        // Edit existing agent mode
+        if (isMock) {
+          await mockApi.updateAgent(draftData.id, {
+            name: payload.workflowConfig?.identity?.name,
+            description: payload.workflowConfig?.identity?.description,
+            workflowConfig: payload.workflowConfig,
+          });
+          resultingAgent = await mockApi.getAgentById(draftData.id);
+        } else {
+          resultingAgent = (await api.updateAgent(draftData.id, {
+            name: payload.workflowConfig?.identity?.name,
+            description: payload.workflowConfig?.identity?.description,
+            workflowConfig: payload.workflowConfig,
+          })).data;
+        }
       } else {
         // Normal agent creation
-        createdAgent = isMock
+        resultingAgent = isMock
           ? await mockApi.createAgent(payload)
           : (await api.createAgent(payload)).data;
       }
 
-      if (createdAgent) {
-        const normalizedAgent = normalizeCreatedAgent(createdAgent, payload);
+      if (resultingAgent) {
+        const normalizedAgent = isEditMode
+          ? normalizeUpdatedAgent(resultingAgent, draftData)
+          : normalizeCreatedAgent(resultingAgent, payload);
 
-        if (normalizedAgent.status === 'queued') {
+        if (isEditMode) {
+          toast.success('Agent updated successfully!');
+        } else if (normalizedAgent.status === 'queued') {
           dispatch(updateCreationQueueItem({
             id: tempId,
             status: 'queued',
@@ -235,15 +264,15 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
             estimatedQueueSeconds: normalizedAgent.typeConfig?.estimatedQueueSeconds,
             estimatedDurationSeconds: normalizedAgent.typeConfig?.estimatedDurationSeconds,
           }));
-          toast.success(isRetryMode ? 'Agent re-queued for creation.' : isEditMode ? 'Agent update queued.' : 'Agent queued for creation.');
+          toast.success(isRetryMode ? 'Agent re-queued for creation.' : 'Agent queued for creation.');
         } else if (normalizedAgent.status === 'error') {
           dispatch(updateCreationQueueItem({ id: tempId, status: 'failed', agentId: normalizedAgent.id }));
           setTimeout(() => dispatch(removeFromCreationQueue(tempId)), 5000);
-          toast.error(!!draftData?.id ? 'Agent update failed — please check your data and try again.' : 'Agent creation failed — please check your knowledge base files and try again.');
+          toast.error('Agent creation failed — please check your knowledge base files and try again.');
         } else {
           dispatch(updateCreationQueueItem({ id: tempId, status: 'completed', agentId: normalizedAgent.id }));
           setTimeout(() => dispatch(removeFromCreationQueue(tempId)), 3000);
-          toast.success(isRetryMode ? 'Agent retried successfully!' : isEditMode ? 'Agent updated successfully!' : 'Agent created successfully!');
+          toast.success('Agent created successfully!');
         }
 
         onComplete({
@@ -255,7 +284,9 @@ export const WorkflowBuilder: React.FC<WorkflowBuilderProps> = ({ onComplete, on
       }
     } catch (error: unknown) {
       console.error('Agent creation failed:', error);
-      dispatch(updateCreationQueueItem({ id: tempId, status: 'failed' }));
+      if (!isEditMode) {
+        dispatch(updateCreationQueueItem({ id: tempId, status: 'failed' }));
+      }
       toast.error(error instanceof Error ? error.message : 'Something went wrong — please try again.');
     } finally {
       setIsSubmitting(false);
