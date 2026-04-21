@@ -69,12 +69,13 @@ const makeRequest = async <T = unknown>(
       };
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        const axiosError = error as AxiosError<{ message?: string }>;
+        const axiosError = error as AxiosError<{ message?: string; errorCode?: string }>;
         return {
           error:
             axiosError.response?.data?.message ||
             axiosError.message ||
             "Request failed",
+          errorCode: axiosError.response?.data?.errorCode,
           status: axiosError.response?.status || 0,
         };
       }

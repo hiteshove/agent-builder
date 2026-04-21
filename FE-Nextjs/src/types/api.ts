@@ -12,6 +12,7 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type ApiResponse<T = unknown> = {
   data?: T;
   error?: string;
+  errorCode?: string;
   status: number;
 };
 

@@ -132,7 +132,15 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
         // Refresh the members list
         fetchMembers();
       } else {
-        setInviteError(response.error || 'Failed to send invitation');
+        const friendlyError =
+          response.errorCode === 'ALREADY_INVITED'
+            ? 'This user was already invited and cannot be re-invited.'
+            : response.errorCode === 'ALREADY_MEMBER'
+              ? 'This user is already or was previously a team member and cannot be re-invited.'
+              : response.errorCode === 'SELF_INVITE_NOT_ALLOWED'
+                ? 'You cannot invite yourself.'
+                : response.error || 'Failed to send invitation';
+        setInviteError(friendlyError);
       }
     } catch (err) {
       console.error('Failed to invite member:', err);

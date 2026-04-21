@@ -204,6 +204,7 @@ export class CompanyService {
         },
       });
     }
+
     const passwordSetupLink = await this.buildPasswordSetupLinkForInvite({
       userId: user.id,
       email: user.email,
@@ -419,7 +420,10 @@ export class CompanyService {
       select: { email: true },
     });
     if (inviter?.email?.toLowerCase() === email) {
-      throw new BadRequestException('You cannot invite yourself');
+      throw new BadRequestException({
+        message: 'You cannot invite yourself',
+        errorCode: 'SELF_INVITE_NOT_ALLOWED',
+      });
     }
 
     const invitedDomain = this.getEmailDomain(email);
@@ -460,6 +464,33 @@ export class CompanyService {
           provider: 'LOCAL',
           isActive: false,
         },
+      });
+    }
+
+    const existingMembership = await (this.prisma as any).userCompany.findFirst({
+      where: { companyId, userId: user.id },
+      select: { id: true },
+    });
+    if (existingMembership) {
+      throw new BadRequestException({
+        message: 'This user is already or was previously a company member and cannot be re-invited',
+        errorCode: 'ALREADY_MEMBER',
+      });
+    }
+
+    const existingInvite = await (this.prisma as any).invite.findFirst({
+      where: {
+        companyId,
+        userId: user.id,
+        purpose: 'invite_password_setup',
+      },
+      select: { id: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (existingInvite) {
+      throw new BadRequestException({
+        message: 'This user has already been invited and cannot be re-invited',
+        errorCode: 'ALREADY_INVITED',
       });
     }
     const passwordSetupLink = await this.buildPasswordSetupLinkForInvite({
