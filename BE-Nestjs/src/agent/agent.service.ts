@@ -348,7 +348,7 @@ export class AgentService {
   async retryCreation(id: string, userId: string, retryDto?: RetryAgentCreationDto) {
     const agent = await this.prisma.agent.findUnique({
       where: { id },
-      select: { id: true, workspaceId: true, status: true, name: true },
+      select: { id: true, workspaceId: true, status: true, name: true, workflowConfig: true },
     });
     if (!agent) throw new NotFoundException('Agent not found');
 
@@ -426,11 +426,23 @@ export class AgentService {
       });
     }
 
+    const existingWorkflowConfig = (agent.workflowConfig as any) ?? {};
+    const workflowConfigWithUpdatedFiles = hasRequestedFileIds
+      ? {
+          ...existingWorkflowConfig,
+          knowledgeBase: {
+            ...(existingWorkflowConfig.knowledgeBase ?? {}),
+            files: fileIds,
+          },
+        }
+      : undefined;
+
     await (this.prisma as any).agent.update({
       where: { id },
       data: {
         status: 'queued',
         isActive: false,
+        ...(workflowConfigWithUpdatedFiles ? { workflowConfig: workflowConfigWithUpdatedFiles } : {}),
         queueJob: {
           upsert: {
             create: {
