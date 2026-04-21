@@ -74,6 +74,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     mode: 'login' | 'signup'
   ): string => {
     const normalizedError = (rawError || 'Something went wrong on our side. Please try again in a moment.');
+    const normalizedErrorLower = normalizedError.toLowerCase();
+
+    if (
+      normalizedErrorLower.includes('password is not strong enough') ||
+      normalizedErrorLower.includes('must contain') ||
+      normalizedErrorLower.includes('uppercase') ||
+      normalizedErrorLower.includes('lowercase') ||
+      normalizedErrorLower.includes('number') ||
+      normalizedErrorLower.includes('special')
+    ) {
+      return 'Password must include uppercase, lowercase, number, and special character.';
+    }
+
+    if (normalizedErrorLower.includes('password') && normalizedErrorLower.includes('8')) {
+      return 'Password must be at least 8 characters long.';
+    }
 
     if (status === 400) {
       return mode === 'login'
@@ -104,48 +120,44 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     }
 
     if (
-      normalizedError.includes('network') ||
-      normalizedError.includes('failed to fetch') ||
-      normalizedError.includes('timeout')
+      normalizedErrorLower.includes('network') ||
+      normalizedErrorLower.includes('failed to fetch') ||
+      normalizedErrorLower.includes('timeout')
     ) {
       return 'Unable to connect right now. Please check your internet and try again.';
     }
 
-    if (normalizedError.includes('status code 400')) {
+    if (normalizedErrorLower.includes('status code 400')) {
       return mode === 'login'
         ? 'Please check your email and password and try again.'
         : 'Please check your details and try again.';
     }
 
-    if (normalizedError.includes('status code 401')) {
+    if (normalizedErrorLower.includes('status code 401')) {
       return 'Incorrect email or password.';
     }
 
-    if (normalizedError.includes('already exists')) {
+    if (normalizedErrorLower.includes('already exists')) {
       return 'An account with this email already exists.';
     }
 
-    if (normalizedError.includes('must be an email')) {
+    if (normalizedErrorLower.includes('must be an email')) {
       return 'Please enter a valid email address.';
     }
 
-    if (normalizedError.includes('password') && normalizedError.includes('8')) {
-      return 'Password must be at least 8 characters long.';
-    }
-
-    if (normalizedError.includes('fullname') && normalizedError.includes('empty')) {
+    if (normalizedErrorLower.includes('fullname') && normalizedErrorLower.includes('empty')) {
       return 'Please enter your full name.';
     }
 
-    if (normalizedError.includes('companyname') && normalizedError.includes('empty')) {
+    if (normalizedErrorLower.includes('companyname') && normalizedErrorLower.includes('empty')) {
       return 'Please enter your company name.';
     }
 
-    if (normalizedError.includes('agreetoterms')) {
+    if (normalizedErrorLower.includes('agreetoterms')) {
       return 'Please agree to the Terms of Service and Privacy Policy.';
     }
 
-    if (normalizedError.includes('invalid credentials')) {
+    if (normalizedErrorLower.includes('invalid credentials')) {
       return 'Incorrect email or password.';
     }
 
@@ -156,6 +168,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
     return mode === 'login'
       ? 'Unable to sign in right now. Please try again.'
       : 'Unable to create your account right now. Please try again.';
+  };
+
+  const getPasswordValidationError = (value: string): string => {
+    if (!value) return 'Password is required';
+    if (value.length < 8) return 'Password must be at least 8 characters long.';
+    if (!/[A-Z]/.test(value)) return 'Password must include at least one uppercase letter.';
+    if (!/[a-z]/.test(value)) return 'Password must include at least one lowercase letter.';
+    if (!/\d/.test(value)) return 'Password must include at least one number.';
+    if (!/[^A-Za-z0-9]/.test(value)) return 'Password must include at least one special character.';
+    return '';
   };
 
   const handleSubmit = async (e?: React.FormEvent) => {
@@ -182,6 +204,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin: _onLogin }) => {
       // Validation for signup
       if (!password || !fullName.trim() || !companyName.trim()) {
         toast.error("Please fill in all fields", { id: 'auth-toast' });
+        return;
+      }
+      const passwordError = getPasswordValidationError(password);
+      if (passwordError) {
+        toast.error(passwordError, { id: 'auth-toast' });
         return;
       }
       if (!agreeToTerms) {

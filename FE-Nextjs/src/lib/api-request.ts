@@ -25,6 +25,22 @@ const makeRequest = async <T = unknown>(
   data?: unknown,
   config: ApiRequestConfig = {}
 ): Promise<ApiResponse<T>> => {
+  const parseErrorMessage = (raw: unknown): string => {
+    if (Array.isArray(raw)) {
+      const messages = raw
+        .map((entry) => (typeof entry === "string" ? entry : JSON.stringify(entry)))
+        .filter(Boolean);
+      return messages.join(" ");
+    }
+    if (typeof raw === "string") {
+      return raw;
+    }
+    if (raw && typeof raw === "object" && "message" in (raw as Record<string, unknown>)) {
+      return parseErrorMessage((raw as Record<string, unknown>).message);
+    }
+    return "Request failed";
+  };
+
   const { params, headers, skipCache } = config;
   const cacheKey = generateCacheKey(endpoint, method, data, params);
 
@@ -71,10 +87,7 @@ const makeRequest = async <T = unknown>(
       if (axios.isAxiosError(error)) {
         const axiosError = error as AxiosError<{ message?: string; errorCode?: string }>;
         return {
-          error:
-            axiosError.response?.data?.message ||
-            axiosError.message ||
-            "Request failed",
+          error: parseErrorMessage(axiosError.response?.data?.message) || axiosError.message || "Request failed",
           errorCode: axiosError.response?.data?.errorCode,
           status: axiosError.response?.status || 0,
         };
