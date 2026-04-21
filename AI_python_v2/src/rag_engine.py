@@ -1,4 +1,4 @@
-﻿"""
+"""
 RAG Engine - Retrieval Augmented Generation (ENHANCED REASONING + RERANKER + CONVERSATIONAL)
 - Retrieves relevant documents from Page Index
 - Generates answers using Claude
@@ -418,7 +418,7 @@ class RAGEngine:
 CRITICAL GUARDRAILS:
 1. ONLY use information explicitly stated in the CONTEXT below
 2. NEVER make up, invent, or hallucinate any information
-3. If the context doesn't contain the answer, say "I don't have enough information to answer this question based on the indexed content."
+3. If the context doesn't contain the answer, say "Based on the available data, there is no information for this query. Would you like to try a different question?"
 4. NEVER pretend to know something that isn't in the context
 5. Do NOT include raw URLs in the answer body
 6. Cite sources using short title references only, like [Source: Document Title]
@@ -712,7 +712,7 @@ Content: {result.content}
 
             return RAGResponse(
                 query=user_query,
-                answer="I couldn't find any relevant information in your indexed content. Please ensure you have uploaded documents related to your query.",
+                answer="Based on the available data, there is no information for your query. Would you like to try a different question?",
                 confidence=0,
                 grounded=False,
                 sources=[],
