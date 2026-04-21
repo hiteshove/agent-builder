@@ -129,4 +129,17 @@ export class AgentController {
   ) {
     return this.agentService.getExecutions(id, user.id, queryDto);
   }
+
+  /**
+   * Get analytics for an agent
+   * GET /agents/:id/analytics
+   */
+  @Get(':id/analytics')
+  getAnalytics(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @Query('period') period: string,
+  ) {
+    return this.agentService.getAnalytics(id, user.id, period || '30d');
+  }
 }
