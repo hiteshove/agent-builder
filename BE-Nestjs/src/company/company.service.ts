@@ -414,11 +414,15 @@ export class CompanyService {
       throw new BadRequestException('Member email is required');
     }
 
-    const invitedDomain = this.getEmailDomain(email);
     const inviter = await this.prisma.user.findUnique({
       where: { id: currentUserId },
       select: { email: true },
     });
+    if (inviter?.email?.toLowerCase() === email) {
+      throw new BadRequestException('You cannot invite yourself');
+    }
+
+    const invitedDomain = this.getEmailDomain(email);
     const inviterDomain = inviter?.email ? this.getEmailDomain(inviter.email) : null;
 
     // Enforce company domain policy:
@@ -1320,10 +1324,12 @@ export class CompanyService {
       }
     }
 
-    return members.map((member: any) => ({
+    return members
+      .filter((member: any) => member.user?.id !== currentUserId)
+      .map((member: any) => ({
       ...member,
       inviteStatus: inviteStatusMap.get(member.user.id) ?? null,
-    }));
+      }));
   }
 
   async listMembersAsSuperAdmin(companyId: string) {

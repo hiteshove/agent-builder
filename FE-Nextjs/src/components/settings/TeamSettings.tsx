@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Users, UserPlus, Mail, Shield, Crown, Loader2, Settings2, ChevronDown, ChevronUp, RefreshCw, UserX, MoreHorizontal } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
+import { useSelector } from 'react-redux';
+import type { RootState } from '@/store';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,6 +40,7 @@ type PermissionOverrideState = {
 };
 
 export default function TeamSettings({ userRole, canInviteMembers }: TeamSettingsProps) {
+  const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
   const [members, setMembers] = useState<CompanyMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +77,10 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
       const membersResponse = await api.getCompanyMembers();
 
       if (membersResponse.data) {
-        setMembers(membersResponse.data);
+        const filteredMembers = currentUserId
+          ? membersResponse.data.filter((member) => member.user.id !== currentUserId)
+          : membersResponse.data;
+        setMembers(filteredMembers);
       } else {
         setError(membersResponse.error || 'Failed to load team members');
       }
@@ -84,7 +90,7 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     fetchMembers();
