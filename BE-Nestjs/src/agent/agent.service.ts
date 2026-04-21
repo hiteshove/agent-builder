@@ -197,7 +197,8 @@ export class AgentService {
     const normalizedAgentStatus: 'running' | 'error' | 'queued' = (() => {
       if (callback.status === 'failed') return 'error';
       if (callback.status === 'queued') return 'queued';
-      return 'running'; // AI "ready/running" are mapped to frontend-safe running.
+      if (callback.status === 'ready') return 'running';
+      return 'queued'; // Keep "running" callbacks as in-progress, not completed.
     })();
 
     const now = new Date();

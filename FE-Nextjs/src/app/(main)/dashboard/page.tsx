@@ -222,6 +222,11 @@ function DashboardContent() {
                 return;
             }
 
+            const isCreationComplete = matchedAgent.status === 'running' && matchedAgent.isActive === true;
+            if (!isCreationComplete) {
+                return;
+            }
+
             if (completedQueueItemsRef.current.has(queueItem.id)) {
                 return;
             }
