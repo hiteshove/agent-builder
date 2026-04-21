@@ -86,8 +86,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Exclude error-status agents from stats
   const healthyAgents = visibleAgents.filter(a => a.status !== 'error');
+  const runningAgents = visibleAgents.filter(
+    (agent) => agent.status === 'running' && agent.isActive === true
+  );
   const dashboardStats = {
-    totalAgents: stats?.totalAgents ?? healthyAgents.length,
+    totalAgents: runningAgents.length,
     activeTasks: stats?.activeTasks ?? healthyAgents.reduce((total, agent) => total + (agent.executionCount || agent.tasksCompleted || 0), 0),
     storageUsedMb: stats?.storageUsedMb ?? 0,
   };

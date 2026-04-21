@@ -559,6 +559,7 @@ export class AgentService {
               : agent.description,
           type: agent.type,
           role: agent.role,
+          workspaceId: agent.workspaceId,
           isActive: agent.isActive,
           status: agent.status,
           executionCount: agent._count.executions,
@@ -747,6 +748,9 @@ export class AgentService {
     const files = Array.isArray(workflowConfig?.knowledgeBase?.files)
       ? [...new Set((workflowConfig.knowledgeBase.files as string[]).filter(Boolean))]
       : undefined;
+    const shouldReingestFiles = files !== undefined;
+    const estimatedQueueSeconds = 240;
+    const estimatedCompletionAt = new Date(Date.now() + estimatedQueueSeconds * 1000);
 
     const updatedAgent = await this.prisma.$transaction(async (tx) => {
       if (workflowConfig) {
@@ -796,6 +800,26 @@ export class AgentService {
         }
       }
 
+      // If file selection changed, re-queue ingestion so embeddings are rebuilt from latest files.
+      if (shouldReingestFiles && files.length > 0) {
+        updateData.status = 'queued';
+        updateData.isActive = false;
+        updateData.queueJob = {
+          upsert: {
+            create: {
+              estimatedCompletionAt,
+              estimatedQueueSeconds,
+              completedAt: null,
+            },
+            update: {
+              estimatedCompletionAt,
+              estimatedQueueSeconds,
+              completedAt: null,
+            },
+          },
+        };
+      }
+
       return (tx as any).agent.update({
         where: { id },
         data: updateData,
@@ -805,6 +829,46 @@ export class AgentService {
         },
       });
     });
+
+    if (shouldReingestFiles && files.length > 0) {
+      const kbFiles = await this.prisma.knowledgeBaseFile.findMany({
+        where: {
+          id: { in: files },
+          workspaceId: agentForScope.workspaceId,
+          deletedAt: null,
+        },
+        select: {
+          id: true,
+          filename: true,
+          mimeType: true,
+          sourceUrl: true,
+        },
+      });
+
+      const ingestionFiles: AgentIngestionSourceFile[] = kbFiles.map((file) => ({
+        fileId: file.id,
+        filename: file.filename,
+        mimeType: file.mimeType,
+        downloadUrl: this.buildIngestionDownloadUrl(file.id, file.sourceUrl),
+      }));
+
+      await this.agentIngestionQueue.add(
+        AGENT_INGESTION_JOB,
+        {
+          agentId: id,
+          userId,
+          workspaceId: agentForScope.workspaceId,
+          files: ingestionFiles,
+        },
+        {
+          jobId: `agent_ingestion_update_${id}_${Date.now()}`,
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 5000 },
+          removeOnComplete: { age: 600 },
+          removeOnFail: { age: 3600 },
+        },
+      );
+    }
 
     return {
       success: true,

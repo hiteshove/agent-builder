@@ -114,6 +114,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
     // AI Service chat session management
     const [chatSessionId, setChatSessionId] = useState<string | null>(null);
     const [chatSuggestions, setChatSuggestions] = useState<ChatSuggestion[]>([]);
+    const [isSessionInitializing, setIsSessionInitializing] = useState(false);
     const sessionInitAttempts = useRef(0);
     const hasUserMessages = messages.some((message) => message.role === 'user');
 
@@ -139,6 +140,7 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
 
         const initSession = async () => {
             sessionInitAttempts.current += 1;
+            setIsSessionInitializing(true);
             try {
                 // If we already have a session ID locally for this agent, we can try to restore its history.
                 // However, the getOrCreateSession fetches a new session or returns local stored basic info.
@@ -199,6 +201,8 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                     // Retry once more after a small delay
                     setTimeout(initSession, 1500);
                 }
+            } finally {
+                setIsSessionInitializing(false);
             }
         };
 
@@ -291,9 +295,26 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
         }
 
         // Real mode: use AI service only
-        if (chatSessionId) {
+        let activeSessionId = chatSessionId;
+        if (!isMock && !activeSessionId) {
             try {
-                const chatRes = await chatService.sendMessage(chatSessionId, trimmed);
+                setIsSessionInitializing(true);
+                const session = await chatService.getOrCreateSession(agent.id);
+                activeSessionId = session.sessionId;
+                setChatSessionId(session.sessionId);
+                if (session.suggestions && session.suggestions.length > 0) {
+                    setChatSuggestions(session.suggestions);
+                }
+            } catch (err) {
+                console.error('AI chat session bootstrap failed:', err);
+            } finally {
+                setIsSessionInitializing(false);
+            }
+        }
+
+        if (activeSessionId) {
+            try {
+                const chatRes = await chatService.sendMessage(activeSessionId, trimmed);
                 const botMsg: ChatMessage = {
                     id: `bot-${Date.now()}`,
                     role: 'bot',
@@ -328,17 +349,8 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
             }
         }
 
-        // No session available yet
-        toast.error('Chat session is not ready yet. Please wait a moment and try again.');
-        setMessages((prev) => [
-            ...prev,
-            {
-                id: `bot-nosession-${Date.now()}`,
-                role: 'bot',
-                content: 'The chat session is still initializing. Please wait a moment and try again.',
-                timestamp: new Date(),
-            },
-        ]);
+        // No session available yet after bootstrap attempt
+        toast.error('Unable to initialize chat session. Please try again.');
         setIsTyping(false);
     };
 
@@ -1003,12 +1015,12 @@ export const IframeAgentView: React.FC<IframeAgentViewProps> = ({ agent, mode = 
                                         handleSendMessage(inputValue);
                                     }
                                 }}
-                                disabled={isTyping}
+                                disabled={isTyping || isSessionInitializing}
                             />
                             <button
                                 className="p-2 rounded-xl bg-[var(--bg-tertiary)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] transition-colors active:scale-95 disabled:opacity-40"
                                 onClick={() => handleSendMessage(inputValue)}
-                                disabled={isTyping || !inputValue.trim()}
+                                disabled={isTyping || isSessionInitializing || !inputValue.trim()}
                             >
                                 <Send className="w-4 h-4" />
                             </button>
