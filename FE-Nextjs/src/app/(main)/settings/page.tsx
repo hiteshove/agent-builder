@@ -50,15 +50,15 @@ export default function SettingsPage() {
 
     const handleUpdateProfile = async (data: { displayName?: string; avatarUrl?: string | null; avatarFile?: File | null }) => {
         try {
-            const formData = new FormData();
-            if (data.displayName) {
-                formData.append('name', data.displayName);
+            const payload: { name?: string; profilePictureUrl?: string } = {};
+            if (typeof data.displayName === 'string') {
+                payload.name = data.displayName.trim();
             }
-            if (data.avatarFile) {
-                formData.append('avatar', data.avatarFile);
+            if (data.avatarUrl !== undefined) {
+                payload.profilePictureUrl = data.avatarUrl ?? '';
             }
 
-            const response = await api.updateMe(formData);
+            const response = await api.updateMe(payload);
             
             if (response.error) {
                 toast.error(response.error || "Failed to update profile");
@@ -67,8 +67,8 @@ export default function SettingsPage() {
 
             // Dispatch Redux action to update profile state (persists to localStorage)
             dispatch(updateProfile({
-                displayName: data.displayName,
-                avatarUrl: response.data?.profilePictureUrl || data.avatarUrl,
+                displayName: response.data?.name ?? data.displayName,
+                avatarUrl: response.data?.profilePictureUrl ?? (payload.profilePictureUrl === '' ? null : (data.avatarUrl ?? null)),
             }));
             
             toast.success("Profile updated successfully!");

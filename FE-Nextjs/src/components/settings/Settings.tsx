@@ -100,10 +100,15 @@ export const Settings: React.FC<SettingsProps> = ({ user, onSignOut, onBack, onU
   const handleAvatarUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      // Create a local URL for preview
-      const localUrl = URL.createObjectURL(file);
-      setAvatarUrl(localUrl);
-      setAvatarFile(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = reader.result;
+        if (typeof result === 'string') {
+          setAvatarUrl(result);
+          setAvatarFile(file);
+        }
+      };
+      reader.readAsDataURL(file);
     }
   };
 

@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUrl, MinLength } from 'class-validator';
+import { IsOptional, IsString, MinLength } from 'class-validator';
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -7,7 +7,7 @@ export class UpdateProfileDto {
   name?: string;
 
   @IsOptional()
-  @IsUrl()
+  @IsString()
   profilePictureUrl?: string;
 }
 

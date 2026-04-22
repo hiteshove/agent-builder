@@ -121,8 +121,8 @@ export const api = {
   /**
    * Update current authenticated user profile
    */
-  updateMe: async (formData: FormData): Promise<ApiResponse<User>> => {
-    return patch<User>("/users/me", formData);
+  updateMe: async (profileData: { name?: string; profilePictureUrl?: string }): Promise<ApiResponse<User>> => {
+    return patch<User>("/users/me", profileData);
   },
 
   /**
