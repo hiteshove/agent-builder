@@ -1355,12 +1355,10 @@ export class CompanyService {
       }
     }
 
-    return members
-      .filter((member: any) => member.user?.id !== currentUserId)
-      .map((member: any) => ({
+    return members.map((member: any) => ({
       ...member,
       inviteStatus: inviteStatusMap.get(member.user.id) ?? null,
-      }));
+    }));
   }
 
   async listMembersAsSuperAdmin(companyId: string) {

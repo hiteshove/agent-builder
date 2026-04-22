@@ -77,10 +77,7 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
       const membersResponse = await api.getCompanyMembers();
 
       if (membersResponse.data) {
-        const filteredMembers = currentUserId
-          ? membersResponse.data.filter((member) => member.user.id !== currentUserId)
-          : membersResponse.data;
-        setMembers(filteredMembers);
+        setMembers(membersResponse.data);
       } else {
         setError(membersResponse.error || 'Failed to load team members');
       }
@@ -90,7 +87,7 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
     } finally {
       setLoading(false);
     }
-  }, [currentUserId]);
+  }, []);
 
   useEffect(() => {
     fetchMembers();
@@ -557,7 +554,14 @@ export default function TeamSettings({ userRole, canInviteMembers }: TeamSetting
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--text-primary)] truncate">{member.user.name || 'No name'}</p>
+                        <p className="text-sm font-medium text-[var(--text-primary)] truncate flex items-center gap-2">
+                          <span className="truncate">{member.user.name || 'No name'}</span>
+                          {currentUserId && member.user.id === currentUserId && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] shrink-0">
+                              You
+                            </span>
+                          )}
+                        </p>
                         <p className="text-xs text-[var(--text-muted)] truncate">{member.user.email}</p>
                       </div>
                     </div>
