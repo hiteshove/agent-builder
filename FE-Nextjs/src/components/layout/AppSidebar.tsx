@@ -8,7 +8,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
-  UserPlus,
   Settings,
   FolderOpen,
   Briefcase,
@@ -293,7 +292,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                                 {workspace.name}
                               </span>
                               <span className="text-[10px] text-zinc-500 leading-none">
-                                {workspace?._count?.agents ?? 0} {workspace?._count?.agents === 1 ? 'agent' : 'agents'}
+                                {workspace?.agentCount ?? 0} {workspace?.agentCount === 1 ? 'agent' : 'agents'}
                               </span>
                             </div>
 
@@ -391,7 +390,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                           {currentWorkspace?.name}
                         </p>
                         <p className="text-[10px] text-zinc-500 font-medium leading-none">
-                          {currentWorkspace?._count?.agents} {currentWorkspace?._count?.agents === 1 ? 'agent' : 'agents'}
+                          {currentWorkspace?.agentCount ?? 0} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
                         </p>
                       </motion.div>
                     )}
