@@ -265,6 +265,187 @@ class RAGResponse:
 # RERANKER CLASS
 # ============================================================================
 
+
+
+# ============================================================================
+# CONVERSATION MEMORY - GENERIC (Works for ANY domain)
+# ============================================================================
+
+class ConversationMemory:
+    """
+    Generic conversation memory - no domain-specific hardcoding.
+    Works for cars, electronics, medical, or any knowledge base.
+    """
+    
+    def __init__(self, max_turns: int = 10):
+        self.max_turns = max_turns
+        self.history: List[Dict[str, str]] = []
+    
+    def add_turn(self, role: str, content: str):
+        """Add a conversation turn"""
+        self.history.append({"role": role, "content": content})
+        
+        # Keep only last N turns
+        if len(self.history) > self.max_turns * 2:
+            self.history = self.history[-self.max_turns * 2:]
+    
+    def load_from_history(self, chat_history: List[Dict[str, str]]):
+        """Load from provided chat history"""
+        self.history = []
+        for turn in chat_history[-self.max_turns * 2:]:
+            self.add_turn(turn.get("role", "user"), turn.get("content", ""))
+    
+    def get_history_text(self) -> str:
+        """Get conversation history as formatted text"""
+        if not self.history:
+            return ""
+        
+        lines = []
+        for turn in self.history[-6:]:  # Last 3 exchanges
+            role = "User" if turn["role"] == "user" else "Assistant"
+            lines.append(f"{role}: {turn['content']}")
+        
+        return "\n".join(lines)
+    
+    def get_recent_history(self, n_turns: int = 3) -> List[Dict[str, str]]:
+        """Get recent conversation turns"""
+        return self.history[-n_turns * 2:] if self.history else []
+    
+    def is_empty(self) -> bool:
+        """Check if history is empty"""
+        return len(self.history) == 0
+
+
+class QueryEnricher:
+    """
+    Generic query enrichment using LLM.
+    Resolves pronouns and references based on conversation context.
+    """
+    
+    ENRICHMENT_PROMPT = """You are a query enrichment assistant. Your job is to rewrite a user's query to be more specific by replacing pronouns and references with actual values from the conversation history.
+
+CONVERSATION HISTORY:
+{history}
+
+CURRENT QUERY: {query}
+
+RULES:
+1. If the query contains pronouns like "it", "this", "that", "the part", "the product", "my item" etc., replace them with the actual item/product/entity mentioned earlier
+2. If the query refers to something mentioned before ("same one", "that thing", "the one you mentioned"), include that specific reference
+3. If the query is already specific, return it unchanged
+4. Keep the rewritten query natural and concise
+5. Do NOT add information that was never mentioned
+6. If you cannot determine what a pronoun refers to, keep the original query
+
+Return ONLY the rewritten query, nothing else. No explanations."""
+
+    def __init__(self, client, model: str = "claude-sonnet-4-20250514"):
+        self.client = client
+        self.model = model
+    
+    def enrich_query(self, query: str, memory: ConversationMemory) -> str:
+        """Enrich query using LLM to resolve references"""
+        
+        # If no history, return original query
+        if memory.is_empty():
+            return query
+        
+        # If query is already specific (long enough), skip enrichment
+        if len(query.split()) > 10:
+            return query
+        
+        history_text = memory.get_history_text()
+        
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=200,
+                messages=[{
+                    "role": "user",
+                    "content": self.ENRICHMENT_PROMPT.format(
+                        history=history_text,
+                        query=query
+                    )
+                }]
+            )
+            enriched = response.content[0].text.strip()
+            
+            # Sanity check - enriched query shouldn't be too different
+            if len(enriched) > len(query) * 3:
+                logger.warning("Enriched query too long, using original")
+                return query
+            
+            if enriched and enriched != query:
+                logger.info(f"Query enriched: '{query}' -> '{enriched}'")
+                return enriched
+            
+            return query
+            
+        except Exception as e:
+            logger.error(f"Query enrichment failed: {e}")
+            return query
+    
+    def build_search_query(self, query: str, memory: ConversationMemory) -> str:
+        """Build search query with context - same as enrich for now"""
+        return self.enrich_query(query, memory)
+
+
+class ContextAwareRAG:
+    """
+    Context-aware RAG that maintains conversation memory.
+    Generic - works for any domain.
+    """
+    
+    CONTEXT_SYSTEM_PROMPT = """You are a helpful assistant with access to a knowledge base. 
+
+CONVERSATION HISTORY:
+{history}
+
+IMPORTANT CONTEXT RULES:
+1. Remember what was discussed earlier in this conversation
+2. When the user says "it", "this", "that", "the same", refer to the most recently discussed item
+3. When user asks for "more details" or "all details", provide information about the item currently being discussed
+4. If user asks about something mentioned earlier, recall that information
+5. Maintain continuity - don't ask for information the user already provided
+
+KNOWLEDGE BASE RESULTS:
+{context}
+
+USER QUESTION: {query}
+
+RESPONSE RULES:
+1. Answer based on the knowledge base results AND conversation context
+2. If the current results don't contain the answer but it was mentioned earlier, use that information
+3. If you truly don't have the information, say: "Based on the available data, there is no information for this query. Would you like to try a different question?"
+4. Be conversational and remember the context
+5. Do NOT include raw URLs
+6. Cite sources using short title references like [Source: Document Title]"""
+
+    def __init__(self):
+        self.memory = ConversationMemory(max_turns=10)
+    
+    def get_memory(self) -> ConversationMemory:
+        return self.memory
+    
+    def load_history(self, chat_history: List[Dict[str, str]]):
+        """Load conversation history"""
+        self.memory.load_from_history(chat_history)
+    
+    def build_system_prompt(self, context: str, query: str) -> str:
+        """Build system prompt with conversation context"""
+        history_text = self.memory.get_history_text()
+        
+        return self.CONTEXT_SYSTEM_PROMPT.format(
+            history=history_text if history_text else "No previous conversation.",
+            context=context,
+            query=query
+        )
+    
+    def add_exchange(self, user_query: str, assistant_response: str):
+        """Add a Q&A exchange to memory"""
+        self.memory.add_turn("user", user_query)
+        self.memory.add_turn("assistant", assistant_response)
+
 class VoyageReranker:
     """Voyage AI Reranker for better relevance ordering"""
     
@@ -650,11 +831,23 @@ Content: {result.content}
               user_query: str,
               user_id: str = "default",
               n_results: int = 10,
-              skip_cache: bool = False) -> RAGResponse:
+              skip_cache: bool = False,
+              chat_history: List[Dict[str, str]] = None) -> RAGResponse:
         """
-        Process a RAG query with reranking and conversational responses
+        Process a RAG query with reranking, conversational responses, and context memory
         """
         start_time = time.time()
+
+        # Step 0: Load conversation memory and enrich query
+        memory = ConversationMemory(max_turns=10)
+        if chat_history:
+            memory.load_from_history(chat_history)
+            logger.info(f"Loaded {len(chat_history)} turns of chat history")
+        
+        # Enrich query with conversation context using LLM
+        enricher = QueryEnricher(self.client, self.model)
+        search_query = enricher.enrich_query(user_query, memory)
+
 
         # Step 1: Classify query
         query_type = self.classifier.classify(user_query)
@@ -692,7 +885,7 @@ Content: {result.content}
 
         # Step 3: Retrieve more candidates for reranking
         search_results = self.page_index.search(
-            query=user_query,
+            query=search_query,
             n_results=n_results
         )
         logger.info(f"Retrieved {len(search_results)} candidates")

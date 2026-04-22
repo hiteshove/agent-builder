@@ -799,3 +799,251 @@ class MultiTenantPageIndex:
 def create_multi_tenant_index(persist_directory: str = "./chroma_db",
                               batch_size: int = 100) -> MultiTenantPageIndex:
     return MultiTenantPageIndex(persist_directory, batch_size=batch_size)
+
+# ============================================================================
+# HYBRID PAGE INDEX - Intent Detection + LLM Formatting
+# ============================================================================
+
+import re
+import httpx
+from anthropic import Anthropic
+
+
+class IntentDetector:
+    """Detect user intent to handle non-search queries"""
+    
+    GREETING_PATTERNS = [
+        r"^hi$", r"^hello$", r"^hey$", r"^hii+$", r"^helo$",
+        r"^good\s*(morning|afternoon|evening|day)$",
+        r"^howdy$", r"^greetings$", r"^sup$", r"^yo$"
+    ]
+    
+    THANKS_PATTERNS = [
+        r"^thanks?$", r"^thank\s*you$", r"^thx$", r"^ty$",
+        r"^thanks?\s*(a lot|so much|very much)?$",
+        r"^appreciate\s*it$", r"^cheers$"
+    ]
+    
+    GOODBYE_PATTERNS = [
+        r"^bye$", r"^goodbye$", r"^see\s*ya$", r"^later$",
+        r"^take\s*care$", r"^cya$"
+    ]
+    
+    GIBBERISH_PATTERNS = [
+        r"^[a-z]{1,2}$",
+        r"^[^a-zA-Z0-9\s]+$",
+        r"^(.)\1{3,}$",
+    ]
+    
+    @classmethod
+    def detect(cls, query: str) -> tuple:
+        """Detect intent from query. Returns (intent, static_response)"""
+        query_clean = query.lower().strip()
+        
+        for pattern in cls.GREETING_PATTERNS:
+            if re.match(pattern, query_clean):
+                return "greeting", None
+        
+        for pattern in cls.THANKS_PATTERNS:
+            if re.match(pattern, query_clean):
+                return "thanks", "You're welcome! Let me know if you need help finding anything else."
+        
+        for pattern in cls.GOODBYE_PATTERNS:
+            if re.match(pattern, query_clean):
+                return "goodbye", "Goodbye! Feel free to come back anytime."
+        
+        for pattern in cls.GIBBERISH_PATTERNS:
+            if re.match(pattern, query_clean):
+                return "gibberish", "I didn't quite understand that. Could you please rephrase your question?"
+        
+        return "search", None
+
+
+class PageIndexQueryClassifier:
+    """Classify queries as vague or specific"""
+    
+    VAGUE_PATTERNS = [
+        "tell me about", "what is", "what are", "explain", "describe",
+        "information on", "information about", "details about",
+        "everything about", "overview of", "summary of", "help me with",
+        "show me", "list all", "give me"
+    ]
+    
+    SPECIFIC_INDICATORS = [
+        "how much", "how many", "what price", "what cost",
+        "when did", "when was", "where is", "who is",
+        "which one", "compare", "difference between",
+        "part number", "part #", "pn:", "fits"
+    ]
+    
+    @classmethod
+    def classify(cls, query: str) -> str:
+        query_lower = query.lower().strip()
+        
+        for pattern in cls.SPECIFIC_INDICATORS:
+            if pattern in query_lower:
+                return "specific"
+        
+        if re.search(r'\d{2}-\d{4,5}', query_lower):
+            return "specific"
+        
+        for pattern in cls.VAGUE_PATTERNS:
+            if query_lower.startswith(pattern) or f" {pattern}" in query_lower:
+                return "vague"
+        
+        if len(query.split()) <= 3:
+            return "vague"
+        
+        return "specific"
+
+
+class HybridPageIndex:
+    """Hybrid Page Index with LLM formatting"""
+    
+    PROMPT_GREETING = """You are a helpful assistant. The user just greeted you.
+Respond with a friendly, short greeting (1-2 sentences) and offer to help them find information."""
+
+    PROMPT_VAGUE = """You are a helpful assistant. Based on the search results below, briefly acknowledge what you found and ask ONE clarifying question.
+
+SEARCH RESULTS:
+{context}
+
+RULES:
+1. DO NOT list all the data
+2. Summarize what types of info you found
+3. Ask ONE clarifying question
+4. Keep response to 2-3 sentences"""
+
+    PROMPT_SPECIFIC = """You are a helpful assistant. Based on the search results, provide a clear answer.
+
+SEARCH RESULTS:
+{context}
+
+RULES:
+1. Answer directly and clearly
+2. Format information nicely
+3. If multiple results, list them clearly
+4. Keep response concise"""
+
+    PROMPT_NO_RESULTS = """You are a helpful assistant. The search found no results.
+Politely let the user know and suggest they try different search terms. Keep it brief (1-2 sentences)."""
+
+    def __init__(self, page_index: PageIndex, api_key: str = None, model: str = "claude-sonnet-4-20250514"):
+        self.page_index = page_index
+        self.model = model
+        http_client = httpx.Client(verify=False)
+        self.client = Anthropic(
+            api_key=api_key or os.getenv("ANTHROPIC_API_KEY"),
+            http_client=http_client
+        )
+        logger.info("HybridPageIndex initialized")
+    
+    def _build_context(self, results: List[SearchResult]) -> str:
+        if not results:
+            return "NO RESULTS"
+        parts = []
+        for i, r in enumerate(results[:5], 1):
+            parts.append(f"Result {i}: {r.title}\n{r.content[:400]}")
+        return "\n\n".join(parts)
+    
+    def _call_llm(self, system_prompt: str, user_query: str) -> str:
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=500,
+                system=system_prompt,
+                messages=[{"role": "user", "content": user_query}]
+            )
+            return response.content[0].text.strip()
+        except Exception as e:
+            logger.error(f"LLM error: {e}")
+            return None
+    
+    def hybrid_search(self, query: str, n_results: int = 5) -> dict:
+        """Hybrid search with intent detection and LLM formatting"""
+        import time
+        start_time = time.time()
+        
+        # Step 1: Detect intent
+        intent, static_response = IntentDetector.detect(query)
+        logger.info(f"Intent: {intent}")
+        
+        if intent == "greeting":
+            answer = self._call_llm(self.PROMPT_GREETING, query)
+            if not answer:
+                answer = "Hello! How can I help you today?"
+            return {
+                "query": query,
+                "answer": answer,
+                "results": [],
+                "totalResults": 0,
+                "latencyMs": int((time.time() - start_time) * 1000),
+                "intent": intent,
+                "queryType": "n/a",
+                "formatted": True
+            }
+        
+        if static_response:
+            return {
+                "query": query,
+                "answer": static_response,
+                "results": [],
+                "totalResults": 0,
+                "latencyMs": int((time.time() - start_time) * 1000),
+                "intent": intent,
+                "queryType": "n/a",
+                "formatted": False
+            }
+        
+        # Step 2: Classify query
+        query_type = PageIndexQueryClassifier.classify(query)
+        logger.info(f"Query type: {query_type}")
+        
+        # Step 3: Vector search
+        search_results = self.page_index.search(query=query, n_results=n_results)
+        logger.info(f"Search returned {len(search_results)} results")
+        
+        # Step 4: Format with LLM
+        if not search_results:
+            answer = self._call_llm(self.PROMPT_NO_RESULTS, query)
+            if not answer:
+                answer = "Based on the available data, there is no information for your query. Would you like to try a different question?"
+        else:
+            context = self._build_context(search_results)
+            if query_type == "vague":
+                prompt = self.PROMPT_VAGUE.format(context=context)
+            else:
+                prompt = self.PROMPT_SPECIFIC.format(context=context)
+            answer = self._call_llm(prompt, query)
+            if not answer:
+                answer = f"I found {len(search_results)} results for your query."
+        
+        # Format results
+        formatted_results = []
+        for r in search_results:
+            formatted_results.append({
+                "url": r.url or "",
+                "title": r.title or "",
+                "contentSnippet": r.content[:300] + "..." if len(r.content) > 300 else r.content,
+                "relevanceScore": round(r.score, 4),
+                "docType": r.metadata.get("doc_type", "unknown") if r.metadata else "unknown"
+            })
+        
+        latency_ms = int((time.time() - start_time) * 1000)
+        logger.info(f"Hybrid search completed in {latency_ms}ms")
+        
+        return {
+            "query": query,
+            "answer": answer,
+            "results": formatted_results,
+            "totalResults": len(search_results),
+            "latencyMs": latency_ms,
+            "intent": intent,
+            "queryType": query_type,
+            "formatted": True
+        }
+
+
+def create_hybrid_page_index(page_index: PageIndex, api_key: str = None) -> HybridPageIndex:
+    """Factory function for HybridPageIndex"""
+    return HybridPageIndex(page_index, api_key)

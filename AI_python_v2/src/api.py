@@ -49,8 +49,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from page_index import MultiTenantPageIndex, create_multi_tenant_index
+from page_index import MultiTenantPageIndex, create_multi_tenant_index, HybridPageIndex, create_hybrid_page_index
 from rag_engine import RAGEngine, create_rag_engine
+
 from file_processor import FileProcessor, create_file_processor
 
 logging.basicConfig(level=logging.INFO)
@@ -329,12 +330,19 @@ class StatusResponse(BaseModel):
     completedAt: Optional[str] = None
 
 
+class ChatMessage(BaseModel):
+    """Single chat message for conversation history"""
+    role: str  # "user" or "assistant"
+    content: str
+
+
 class QueryRequest(BaseModel):
     query: str
     agentId: str
     workspaceId: str
     nResults: int = Field(default=5, ge=1, le=20)
     skipCache: bool = False
+    chatHistory: Optional[List[ChatMessage]] = None  # Conversation history
 
 
 class SourceInfo(BaseModel):
@@ -347,12 +355,16 @@ class SourceInfo(BaseModel):
 
 # Response for Vector Search (no LLM)
 class SearchResponse(BaseModel):
-    """Response for vector search only - no LLM, returns raw chunks"""
+    """Response for hybrid search - LLM formatted results"""
     query: str
+    answer: str = ""
     results: List[SourceInfo]
     totalResults: int
     latencyMs: int
-    agentType: str = "page_index"
+    intent: str = "search"
+    queryType: str = "specific"
+    formatted: bool = False
+    agentType: str = "hybrid_page_index"
 
 
 # Response for RAG (with LLM)
@@ -633,62 +645,73 @@ async def get_ingestion_status(agent_id: str, job_id: str):
 # =============================================================================
 # ENDPOINT 3: VECTOR SEARCH ONLY (NO LLM - FREE)
 # =============================================================================
+# =============================================================================
+# ENDPOINT 3: HYBRID SEARCH (WITH LLM FORMATTING)
+# =============================================================================
 
 @app.post("/agents/{agent_id}/query/search", response_model=SearchResponse, tags=["Query API"])
 async def query_search(agent_id: str, request: QueryRequest):
     """
-    VECTOR SEARCH ONLY (NO TOKEN, NO LLM)
-
-    Returns matching document chunks from ChromaDB.
-    - Fast response
-    - No API cost (no LLM call)
-    - Returns raw text chunks with relevance scores
-
-    Use this for:
-    - Quick lookups
-    - Cost-sensitive applications
-    - When you want raw source text
+    HYBRID SEARCH WITH LLM FORMATTING
+    
+    - Intent detection (greetings, thanks, etc.)
+    - Query classification (vague vs specific)
+    - Vector search with Claude Sonnet formatting
+    - Professional, conversational responses
     """
-    start_time = time.time()
-
     if agent_id != request.agentId:
         raise HTTPException(status_code=400, detail="Agent ID mismatch")
-
+    
     collection_name = get_agent_collection_name(request.workspaceId, request.agentId)
     agent_index = page_index.get_user_index(collection_name)
     stats = agent_index.get_stats()
-
+    
+    # Check if any content indexed
     if stats.get("total_chunks", 0) == 0:
         return SearchResponse(
             query=request.query,
+            answer="No content has been indexed yet. Please upload some documents first.",
             results=[],
             totalResults=0,
-            latencyMs=int((time.time() - start_time) * 1000),
-            agentType="page_index"
+            latencyMs=0,
+            intent="search",
+            queryType="n/a",
+            formatted=True,
+            agentType="hybrid_page_index"
         )
-
-    # Perform vector search only
-    search_results = agent_index.search(
+    
+    # Create hybrid engine and search
+    hybrid_engine = create_hybrid_page_index(agent_index)
+    response = hybrid_engine.hybrid_search(
         query=request.query,
         n_results=request.nResults
     )
-
-    # Convert to SourceInfo format
-    results = []
-    for result in search_results:
-        # Extract content snippet (first 500 chars)
-        content_snippet = result.content[:500] if result.content else ""
-        if len(result.content) > 500:
-            content_snippet += "..."
-
-        results.append(SourceInfo(
-            url=result.url or "",
-            title=result.title or "",
-            contentSnippet=content_snippet,
-            relevanceScore=round(1 - result.score, 4) if result.score else 0,  # Convert distance to similarity
-            docType=result.metadata.get("doc_type", "unknown") if result.metadata else "unknown"
-        ))
-
+    
+    # Convert results to SourceInfo format
+    results = [
+        SourceInfo(
+            url=r.get("url", ""),
+            title=r.get("title", ""),
+            contentSnippet=r.get("contentSnippet", ""),
+            relevanceScore=r.get("relevanceScore", 0),
+            docType=r.get("docType", "unknown")
+        )
+        for r in response.results
+    ]
+    
+    logger.info(f"Hybrid search completed: intent={response.intent}, type={response.queryType}, results={response.totalResults}")
+    
+    return SearchResponse(
+        query=response.query,
+        answer=response.answer,
+        results=results,
+        totalResults=response.totalResults,
+        latencyMs=response.latencyMs,
+        intent=response.intent,
+        queryType=response.queryType,
+        formatted=response.formatted,
+        agentType=response.agentType
+    )
     latency_ms = int((time.time() - start_time) * 1000)
     logger.info(f"Search query completed: {len(results)} results in {latency_ms}ms")
 
@@ -749,11 +772,17 @@ async def query_rag(agent_id: str, request: QueryRequest):
             agentType="rag"
         )
 
+    # Convert chat history to list of dicts
+    chat_history = None
+    if request.chatHistory:
+        chat_history = [{"role": msg.role, "content": msg.content} for msg in request.chatHistory]
+    
     response = rag_engine.query(
         user_query=request.query,
         user_id=collection_name,
         n_results=request.nResults,
-        skip_cache=request.skipCache
+        skip_cache=request.skipCache,
+        chat_history=chat_history
     )
 
     sources = [
