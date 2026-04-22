@@ -84,14 +84,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
       return (b.lastActiveTimestamp || 0) - (a.lastActiveTimestamp || 0);
     });
 
-  // Exclude error-status agents from stats
-  const healthyAgents = visibleAgents.filter(a => a.status !== 'error');
-  const runningAgents = visibleAgents.filter(
-    (agent) => agent.status === 'running' && agent.isActive === true
-  );
+  // Count successfully created agents in dashboard totals.
+  // Exclude only failed agents and queued agents.
+  const successfulAgents = visibleAgents.filter((agent) => agent.status !== 'error');
   const dashboardStats = {
-    totalAgents: runningAgents.length,
-    activeTasks: stats?.activeTasks ?? healthyAgents.reduce((total, agent) => total + (agent.executionCount || agent.tasksCompleted || 0), 0),
+    totalAgents: successfulAgents.length,
+    activeTasks: stats?.activeTasks ?? successfulAgents.reduce((total, agent) => total + (agent.executionCount || agent.tasksCompleted || 0), 0),
     storageUsedMb: stats?.storageUsedMb ?? 0,
   };
 

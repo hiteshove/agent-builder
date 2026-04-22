@@ -103,7 +103,6 @@ export const WorkspaceSelector: React.FC<WorkspaceSelectorProps> = ({
                 {workspaces.map((workspace) => {
                   const WorkspaceIcon = iconMap[workspace.icon];
                   const isActive = workspace.id === currentWorkspace.id;
-
                   return (
                     <button
                       key={workspace.id}

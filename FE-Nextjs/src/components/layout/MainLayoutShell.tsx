@@ -42,32 +42,34 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
     const [showCreateWorkspacePrompt, setShowCreateWorkspacePrompt] = useState(false);
     const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
 
-    const runningAgentCountByWorkspaceId = useMemo(() => {
+    const successfulAgentCountByWorkspaceId = useMemo(() => {
         const counts = new Map<string, number>();
         agents.forEach((agent) => {
             if (!agent.workspaceId) return;
-            if (agent.status !== 'running' || agent.isActive !== true) return;
+            // Count successfully created agents for workspace totals.
+            // Exclude agents that failed creation or are still in queue.
+            if (agent.status === 'error' || agent.status === 'queued') return;
             counts.set(agent.workspaceId, (counts.get(agent.workspaceId) || 0) + 1);
         });
         return counts;
     }, [agents]);
 
-    const workspacesWithRunningCounts = useMemo(
+    const workspacesWithSuccessfulCounts = useMemo(
         () =>
             workspaces.map((workspace) => ({
                 ...workspace,
-                agentCount: runningAgentCountByWorkspaceId.get(workspace.id) || 0,
+                agentCount: successfulAgentCountByWorkspaceId.get(workspace.id) || 0,
             })),
-        [workspaces, runningAgentCountByWorkspaceId],
+        [workspaces, successfulAgentCountByWorkspaceId],
     );
 
-    const currentWorkspaceWithRunningCount = useMemo(() => {
+    const currentWorkspaceWithSuccessfulCount = useMemo(() => {
         if (!currentWorkspace) return undefined;
         return (
-            workspacesWithRunningCounts.find((workspace) => workspace.id === currentWorkspace.id) ||
+            workspacesWithSuccessfulCounts.find((workspace) => workspace.id === currentWorkspace.id) ||
             currentWorkspace
         );
-    }, [currentWorkspace, workspacesWithRunningCounts]);
+    }, [currentWorkspace, workspacesWithSuccessfulCounts]);
 
     // Initialize user profile from session + localStorage (once)
     useEffect(() => {
@@ -277,8 +279,8 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
             <ManageWorkspacesDialog
                 isOpen={isManageWorkspacesOpen}
                 onClose={() => setIsManageWorkspacesOpen(false)}
-                workspaces={workspacesWithRunningCounts}
-                currentWorkspace={currentWorkspaceWithRunningCount || workspacesWithRunningCounts[0]}
+                workspaces={workspacesWithSuccessfulCounts}
+                currentWorkspace={currentWorkspaceWithSuccessfulCount || workspacesWithSuccessfulCounts[0]}
                 onCreateWorkspace={handleCreateWorkspace}
                 onEditWorkspace={handleEditWorkspace}
                 onDeleteWorkspace={handleDeleteWorkspace}
@@ -289,8 +291,8 @@ export const MainLayoutShell: React.FC<MainLayoutShellProps> = ({ children }) =>
 
             <AppSidebar
                 user={userProfile}
-                workspaces={workspacesWithRunningCounts}
-                currentWorkspace={currentWorkspaceWithRunningCount || workspacesWithRunningCounts[0]}
+                workspaces={workspacesWithSuccessfulCounts}
+                currentWorkspace={currentWorkspaceWithSuccessfulCount || workspacesWithSuccessfulCounts[0]}
                 onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
                 onOpenManageWorkspaces={() => {
                     if (!canViewWorkspaceSettings) {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
 import { Dashboard } from '@/components/dashboard/Dashboard';
 import { useSelector, useDispatch } from 'react-redux';
 import { RootState } from '@/store';
@@ -92,6 +92,33 @@ function DashboardContent() {
     const failedQueueItemsRef = React.useRef<Set<string>>(new Set());
     const isFetchingAgentsRef = React.useRef(false);
 
+    const successfulAgentCountByWorkspaceId = useMemo(() => {
+        const counts = new Map<string, number>();
+        agents.forEach((agent) => {
+            if (!agent.workspaceId) return;
+            if (agent.status === 'error' || agent.status === 'queued') return;
+            counts.set(agent.workspaceId, (counts.get(agent.workspaceId) || 0) + 1);
+        });
+        return counts;
+    }, [agents]);
+
+    const workspacesWithSuccessfulCounts = useMemo(
+        () =>
+            workspaces.map((workspace) => ({
+                ...workspace,
+                agentCount: successfulAgentCountByWorkspaceId.get(workspace.id) || 0,
+            })),
+        [workspaces, successfulAgentCountByWorkspaceId],
+    );
+
+    const currentWorkspaceWithSuccessfulCount = useMemo(() => {
+        if (!currentWorkspace) return undefined;
+        return (
+            workspacesWithSuccessfulCounts.find((workspace) => workspace.id === currentWorkspace.id) ||
+            currentWorkspace
+        );
+    }, [currentWorkspace, workspacesWithSuccessfulCounts]);
+
     // Fetch agents — mock or real API
     const fetchAgents = useCallback(async () => {
         if (!isMock && !currentWorkspace?.id) return;
@@ -110,8 +137,14 @@ function DashboardContent() {
                 const response = await api.getAgents(currentWorkspace!.id);
                 if (response.data) {
                     const dashboardData = normalizeDashboardResponse(response.data);
+                    // Ensure all agents have the current workspace ID set
+                    // This is necessary for workspaceId-based counting in MainLayoutShell
+                    const agentsWithWorkspaceId = dashboardData.agents.map(agent => ({
+                        ...agent,
+                        workspaceId: agent.workspaceId || currentWorkspace!.id,
+                    }));
                     dispatch(setStats(dashboardData.stats));
-                    dispatch(setAgents(dashboardData.agents));
+                    dispatch(setAgents(agentsWithWorkspaceId));
                 }
             }
         } catch (error: unknown) {
@@ -404,6 +437,7 @@ function DashboardContent() {
             role: agentData.role || 'General',
             lastActive: 'Never',
             type: agentData.type || 'chat',
+            workspaceId: currentWorkspace?.id, // Set workspace ID for proper counting
         };
         dispatch(addAgent(newAgent));
         toast.success("Agent created successfully!");
@@ -586,8 +620,8 @@ function DashboardContent() {
             <ManageWorkspacesDialog
                 isOpen={isManageWorkspacesOpen}
                 onClose={() => setIsManageWorkspacesOpen(false)}
-                workspaces={workspaces}
-                currentWorkspace={currentWorkspace || workspaces[0]}
+                workspaces={workspacesWithSuccessfulCounts}
+                currentWorkspace={currentWorkspaceWithSuccessfulCount || workspacesWithSuccessfulCounts[0]}
                 onCreateWorkspace={handleCreateWorkspace}
                 onEditWorkspace={handleEditWorkspace}
                 onDeleteWorkspace={handleDeleteWorkspace}
@@ -616,8 +650,8 @@ function DashboardContent() {
                 onEditAndRetry={(agent) => handleRetryAgentCreation(agent, 'new')}
                 onEditAgent={handleEditAgent}
                 onDeleteAgent={handleDeleteAgent}
-                workspaces={workspaces}
-                currentWorkspace={currentWorkspace || workspaces[0]}
+                workspaces={workspacesWithSuccessfulCounts}
+                currentWorkspace={currentWorkspaceWithSuccessfulCount || workspacesWithSuccessfulCounts[0]}
                 onSelectWorkspace={(w) => dispatch(setCurrentWorkspace(w))}
                 onOpenManageWorkspaces={() => setIsManageWorkspacesOpen(true)}
                 onRefreshAgents={fetchAgents}

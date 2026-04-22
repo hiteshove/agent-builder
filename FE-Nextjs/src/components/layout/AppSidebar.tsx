@@ -256,7 +256,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       {workspaces.map((workspace) => {
                         const WorkspaceIcon = iconMap[workspace.icon];
                         const isActive = workspace.id === currentWorkspace.id;
-
+                        
                         return (
                           <button
                             key={workspace.id}
@@ -293,7 +293,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                                 {workspace.name}
                               </span>
                               <span className="text-[10px] text-zinc-500 leading-none">
-                                {workspace?.agentCount ?? 0} {workspace?.agentCount === 1 ? 'agent' : 'agents'}
+                                {workspace?._count?.agents ?? 0} {workspace?._count?.agents === 1 ? 'agent' : 'agents'}
                               </span>
                             </div>
 
@@ -391,7 +391,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                           {currentWorkspace?.name}
                         </p>
                         <p className="text-[10px] text-zinc-500 font-medium leading-none">
-                          {currentWorkspace?.agentCount} {currentWorkspace?.agentCount === 1 ? 'agent' : 'agents'}
+                          {currentWorkspace?._count?.agents} {currentWorkspace?._count?.agents === 1 ? 'agent' : 'agents'}
                         </p>
                       </motion.div>
                     )}
