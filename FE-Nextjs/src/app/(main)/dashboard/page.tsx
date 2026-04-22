@@ -16,7 +16,7 @@ import { api } from '@/lib/api-client';
 import { useMockMode, mockApi } from '@/lib/mock-mode';
 import { getCreationQueueRemainingMs, normalizeDashboardResponse, normalizeUpdatedAgent } from '@/lib/agent-contract';
 import { KnowledgeBasePickerModal } from '@/components/workflow/KnowledgeBasePickerModal';
-import type { KnowledgeBaseFile } from '@/types/api';
+import type { KnowledgeBaseFile, Company } from '@/types/api';
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : 'Request failed';
 
@@ -80,6 +80,7 @@ function DashboardContent() {
     const dispatch = useDispatch();
     const router = useRouter();
     const [isManageWorkspacesOpen, setIsManageWorkspacesOpen] = useState(false);
+    const [companies, setCompanies] = useState<Company[]>([]);
     const [nextQueueRefreshAtMs, setNextQueueRefreshAtMs] = useState<number | null>(null);
     const [queueRefreshBackoffStep, setQueueRefreshBackoffStep] = useState(0);
     const [currentTimeMs, setCurrentTimeMs] = useState(Date.now());
@@ -127,6 +128,21 @@ function DashboardContent() {
     useEffect(() => {
         fetchAgents();
     }, [fetchAgents]);
+
+    // Fetch companies for workspace creation
+    useEffect(() => {
+        const fetchCompanies = async () => {
+            try {
+                const response = await api.getMyCompanies();
+                if (response.data) {
+                    setCompanies(response.data);
+                }
+            } catch (error) {
+                console.error('Failed to fetch companies:', error);
+            }
+        };
+        fetchCompanies();
+    }, []);
 
     useEffect(() => {
         const queuedAgents = agents.filter((agent) => agent.status === 'queued');
@@ -287,20 +303,39 @@ function DashboardContent() {
             toast.error("You do not have permission to create workspaces.");
             return false;
         }
+
+        if (companies.length === 0) {
+            toast.error("No company found. Please contact support.");
+            return false;
+        }
+
         try {
-            const newWorkspace: Workspace = {
-                id: Math.random().toString(36).substr(2, 9),
+            const company = companies[0]; // Use the first company
+            const response = await api.createWorkspace({
                 name: workspaceData.name,
-                icon: workspaceData.icon as Workspace['icon'],
+                companyId: company.id,
+            });
+
+            if (response.error) {
+                toast.error("Failed to create workspace");
+                return false;
+            }
+
+            const newWorkspace: Workspace = {
+                id: response.data?.id || Math.random().toString(36).substr(2, 9),
+                name: workspaceData.name,
+                icon: workspaceData.icon as 'folder' | 'briefcase' | 'code' | 'users',
                 color: workspaceData.color,
                 agentCount: 0,
             };
+
             dispatch(addWorkspace(newWorkspace));
             dispatch(setCurrentWorkspace(newWorkspace));
-            toast.success("Workspace created");
+            toast.success("Workspace created successfully!");
             return true;
         } catch (error) {
             console.error('Failed to create workspace:', error);
+            toast.error("An unexpected error occurred while creating workspace");
             return false;
         }
     };
@@ -310,23 +345,45 @@ function DashboardContent() {
             toast.error("You do not have permission to edit workspaces.");
             return false;
         }
+
         try {
+            const response = await api.updateWorkspace(workspaceId, data);
+
+            if (response.error) {
+                toast.error("Failed to update workspace");
+                return false;
+            }
+
             dispatch(updateWorkspace({ id: workspaceId, data }));
-            toast.success("Workspace updated!");
+            toast.success("Workspace updated successfully!");
             return true;
         } catch (error) {
             console.error('Failed to update workspace:', error);
+            toast.error("An unexpected error occurred while updating workspace");
             return false;
         }
     };
 
-    const handleDeleteWorkspace = (workspaceId: string) => {
+    const handleDeleteWorkspace = async (workspaceId: string) => {
         if (!canDeleteWorkspace) {
             toast.error("You do not have permission to delete workspaces.");
             return;
         }
-        dispatch(removeWorkspace(workspaceId));
-        toast.success("Workspace deleted!");
+
+        try {
+            const response = await api.deleteWorkspace(workspaceId);
+
+            if (response.error) {
+                toast.error("Failed to delete workspace");
+                return;
+            }
+
+            dispatch(removeWorkspace(workspaceId));
+            toast.success("Workspace deleted successfully!");
+        } catch (error) {
+            console.error('Failed to delete workspace:', error);
+            toast.error("An unexpected error occurred while deleting workspace");
+        }
     };
 
     const handleAgentCreated = (agentData: Partial<Agent>) => {
