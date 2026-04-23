@@ -33,7 +33,7 @@ export class AgentIngestionProcessor extends WorkerHost {
 
   async process(job: Job<AgentIngestionJobData>) {
     const { agentId, userId, workspaceId, files } = job.data;
-    const aiServiceBaseUrl = this.configService.get<string>('AI_SERVICE_URL', 'http://localhost:8001');
+    const aiServiceBaseUrl = this.configService.get<string>('AI_SERVICE_URL', 'http://ai-service:8001');
     const ingestionPath = this.configService.get<string>('AI_INGESTION_PATH', '/agents/{agentId}/ingest');
     const ingestionUrl = `${aiServiceBaseUrl}${ingestionPath.replace('{agentId}', agentId)}`;
     const backendToken = this.configService.get<string>('AI_INGESTION_BACKEND_TOKEN', '');

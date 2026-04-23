@@ -115,6 +115,60 @@ export class ChatService {
       .trim();
   }
 
+  private normalizeHistoryRole(role: string): 'user' | 'assistant' {
+    return role === 'bot' || role === 'assistant' ? 'assistant' : 'user';
+  }
+
+  private buildChatHistoryFromMessages(
+    messages: Array<{ role: string; response: string }>,
+  ): Array<{ role: 'user' | 'assistant'; content: string }> {
+    return messages
+      .filter((msg) => typeof msg.response === 'string' && msg.response.trim().length > 0)
+      .map((msg) => ({
+        role: this.normalizeHistoryRole(msg.role),
+        content: msg.response.trim(),
+      }));
+  }
+
+  private normalizeProvidedChatHistory(
+    chatHistory?: Array<{ role: string; content: string; timestamp?: string }>,
+  ): Array<{ role: 'user' | 'assistant'; content: string }> {
+    if (!Array.isArray(chatHistory)) return [];
+
+    const enriched = chatHistory
+      .filter(
+        (item) =>
+          item &&
+          typeof item.role === 'string' &&
+          typeof item.content === 'string' &&
+          item.content.trim().length > 0,
+      )
+      .map((item, index) => {
+        const parsed = item.timestamp ? Date.parse(item.timestamp) : NaN;
+        return {
+          role: item.role,
+          content: item.content,
+          parsedTimestamp: Number.isNaN(parsed) ? null : parsed,
+          index,
+        };
+      })
+      .sort((a, b) => {
+        // If both timestamps are present, order by timestamp.
+        if (a.parsedTimestamp !== null && b.parsedTimestamp !== null) {
+          return a.parsedTimestamp - b.parsedTimestamp;
+        }
+        // Keep original order when timestamps are missing/invalid.
+        return a.index - b.index;
+      })
+      .slice(-10)
+      .map((item) => ({
+        role: this.normalizeHistoryRole(item.role),
+        content: item.content.trim(),
+      }));
+
+    return enriched;
+  }
+
   async startSession(dto: StartChatSessionDto, userId: string) {
     const agent = await this.prisma.agent.findFirst({
       where: {
@@ -214,6 +268,25 @@ export class ChatService {
       },
     });
 
+    const providedHistory = this.normalizeProvidedChatHistory(dto.chatHistory);
+    const dbHistory =
+      providedHistory.length > 0
+        ? []
+        : await (this.prisma as any).chatMessage.findMany({
+            where: { sessionId: session.id },
+            orderBy: { timestamp: 'asc' },
+            take: 10,
+            select: {
+              role: true,
+              response: true,
+            },
+          });
+
+    const chatHistory =
+      providedHistory.length > 0
+        ? providedHistory
+        : this.buildChatHistoryFromMessages(dbHistory as Array<{ role: string; response: string }>);
+
     const isPageIndexMode = this.isPageIndexMode(agent.workflowConfig);
     const queryPath = isPageIndexMode ? 'query/search' : 'query/rag';
     const aiQueryUrl = `${this.getAiBaseUrl()}/agents/${session.agentId}/${queryPath}`;
@@ -225,6 +298,7 @@ export class ChatService {
           query: dto.message,
           agentId: session.agentId,
           workspaceId: agent.workspaceId,
+          chatHistory,
           nResults: 5,
           skipCache: false,
         },
