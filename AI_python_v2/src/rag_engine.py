@@ -934,11 +934,22 @@ Content: {result.content}
         # Step 6: Build context
         context = self._build_context(search_results)
 
+
+        # Step 6.5: Build conversation history for LLM
+        history_context = ""
+        if chat_history and len(chat_history) > 0:
+            history_lines = []
+            for turn in chat_history[-6:]:
+                role_label = "User" if turn.get("role") == "user" else "Assistant"
+                content_text = turn.get("content", "")
+                history_lines.append(f"{role_label}: {content_text}")
+            history_context = "\n\nCONVERSATION HISTORY:\n" + "\n".join(history_lines)
+            history_context += "\n\nIMPORTANT: Use conversation history to understand context. When user says it/that/this, refer to items discussed above.\n"
         # Step 7: Select system prompt based on query type
         if query_type == "vague":
-            system_prompt = self.SYSTEM_PROMPT_VAGUE.format(context=context)
+            system_prompt = self.SYSTEM_PROMPT_VAGUE.format(context=context) + history_context
         else:
-            system_prompt = self.SYSTEM_PROMPT_SPECIFIC.format(context=context)
+            system_prompt = self.SYSTEM_PROMPT_SPECIFIC.format(context=context) + history_context
 
         # Step 8: Generate answer with Claude
         try:
