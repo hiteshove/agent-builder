@@ -2,7 +2,7 @@
 
 A powerful Agent Builder application with a NestJS backend, Next.js frontend, and Python AI/RAG service.
 
-## 🚀 Quick Start (Production/Deployment)
+##  Quick Start (Production/Deployment)
 
 If you just want to run the application without building the code, follow these steps:
 
@@ -97,7 +97,7 @@ If you want to contribute to the code or build it locally:
 
 ---
 
-## 🤖 AI Service API
+##  AI Service API
 
 The AI Service provides RAG (Retrieval-Augmented Generation) capabilities:
 
@@ -113,7 +113,7 @@ The AI Service provides RAG (Retrieval-Augmented Generation) capabilities:
 
 ---
 
-## 📦 Project Structure
+##  Project Structure
 
 * `AI_python_v2/`: AI RAG Service (FastAPI + ChromaDB)
 * `BE-Nestjs/`: Backend API (NestJS)
@@ -123,7 +123,7 @@ The AI Service provides RAG (Retrieval-Augmented Generation) capabilities:
 
 ---
 
-## 📋 Default Credentials
+##  Default Credentials
 
 | Service | Username/Email | Password |
 |---------|----------------|----------|

@@ -390,6 +390,28 @@ Return ONLY the rewritten query, nothing else. No explanations."""
         return self.enrich_query(query, memory)
 
 
+class EntityExtractor:
+    """Extract structured entities from user queries for post-filtering."""
+    
+    def __init__(self, client=None):
+        self.client = client or anthropic.Anthropic()
+    
+    def extract(self, query: str) -> Dict[str, Any]:
+        """Extract make, model, year, part_number from query"""
+        try:
+            response = self.client.messages.create(
+                model="claude-sonnet-4-20250514",
+                max_tokens=200,
+                system="Extract vehicle/part entities from the query. Return ONLY a JSON object with fields: make, model, year, part_number. Use null for missing values. Return ONLY valid JSON.",
+                messages=[{"role": "user", "content": query}]
+            )
+            import json
+            result = json.loads(response.content[0].text.strip())
+            return {k: v for k, v in result.items() if v is not None}
+        except Exception as e:
+            logger.debug(f"Entity extraction failed: {e}")
+            return {}
+
 class ContextAwareRAG:
     """
     Context-aware RAG that maintains conversation memory.
@@ -698,6 +720,9 @@ Keep it short and conversational.
         
         # Query classifier
         self.classifier = QueryClassifier()
+
+        # Entity extractor for metadata filtering
+        self.entity_extractor = EntityExtractor(client=self.client)
         
         logger.info(f"RAG Engine initialized (cache={cache_enabled}, reranker={reranker_enabled})")
     
@@ -883,12 +908,46 @@ Content: {result.content}
                     reranked=cached_response.get("reranked", False)
                 )
 
-        # Step 3: Retrieve more candidates for reranking
+        # Step 2.5: Extract entities for post-filtering
+        entities = self.entity_extractor.extract(search_query)
+        if entities:
+            logger.info(f"Extracted entities: {entities}")
+
+        # Step 3: Retrieve candidates
         search_results = self.page_index.search(
             query=search_query,
-            n_results=n_results
+            n_results=n_results * 3  # Get more for filtering
         )
-        logger.info(f"Retrieved {len(search_results)} candidates")
+        logger.info(f"Retrieved {len(search_results)} initial candidates")
+
+        # Step 3.5: Post-filter by entities if extracted
+        if entities and search_results:
+            filtered = []
+            for r in search_results:
+                content_lower = r.content.lower() if hasattr(r, "content") else ""
+                match = True
+                # Check part_number match
+                if "part_number" in entities:
+                    if entities["part_number"].lower() not in content_lower:
+                        match = False
+                # Check model match
+                if match and "model" in entities:
+                    if entities["model"].lower() not in content_lower:
+                        match = False
+                # Check make match
+                if match and "make" in entities:
+                    if entities["make"].lower() not in content_lower:
+                        match = False
+                if match:
+                    filtered.append(r)
+            if filtered:
+                logger.info(f"Post-filtered to {len(filtered)} results")
+                search_results = filtered[:n_results]
+            else:
+                logger.info("No matches after entity filter, using semantic results")
+                search_results = search_results[:n_results]
+        else:
+            search_results = search_results[:n_results]
 
         # Step 4: Handle no results
         if not search_results:
